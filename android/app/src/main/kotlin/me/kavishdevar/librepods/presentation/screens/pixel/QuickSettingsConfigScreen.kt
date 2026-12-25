@@ -330,6 +330,6 @@ private fun requestPinTile(
             }
         }
     } catch (e: Exception) {
-        Toast.makeText(context, e.localizedMessage ?: "Error", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, e.localizedMessage ?: context.getString(R.string.generic_error), Toast.LENGTH_SHORT).show()
     }
 }

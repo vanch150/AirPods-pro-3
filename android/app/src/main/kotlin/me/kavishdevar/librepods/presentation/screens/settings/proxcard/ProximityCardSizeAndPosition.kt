@@ -55,11 +55,12 @@ fun ProximityCardSizeAndPositionRoute(
     val context = LocalContext.current
     val proximityCardWindow = (context.applicationContext as LibrePodsApplication).proximityCardWindow
 
-    val currentSettings = settings.proximityCardSettings
+    val initialSettings = remember { settings.proximityCardSettings }
+    val previewName = stringResource(R.string.preview_airpods_name)
 
     DisposableEffect(Unit) {
         proximityCardWindow.show(
-            name = "[Test] AirPods Pro",
+            name = previewName,
             batteries = setOf(
                 Battery(
                     BatteryComponent.LEFT,
@@ -103,7 +104,7 @@ fun ProximityCardSizeAndPositionRoute(
         resetSettings = {
             viewModel.updateSettings {
                 it.copy(
-                    proximityCardSettings = currentSettings
+                    proximityCardSettings = initialSettings
                 )
             }
         },

@@ -27,6 +27,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -287,7 +288,7 @@ fun AppleSettingsScreen(
                 }
                 item(key = "listening_mode") {
                     NoiseControlSettings(
-                        modifier = Modifier.height(100.dp),
+                        modifier = if (design.system == DesignSystem.Apple) Modifier.height(100.dp) else Modifier.fillMaxWidth(),
                         showOffListeningMode = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
                         noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 3,
                         onNoiseControlModeChanged = {
@@ -331,21 +332,23 @@ fun AppleSettingsScreen(
                                 userAdjusted = false
                             }
 
-                            StyledSlider(
-                                value = sliderValue,
-                                onValueChange = {
-                                    sliderValue = it
-                                    userAdjusted = true
-                                },
-                                valueRange = 0f..100f,
-                                snapPoints = listOf(0f, 50f, 100f),
-                                startImageVector = LocalIcons.current.SpeakerMin,
-                                endImageVector = LocalIcons.current.SpeakerMax,
-                                independent = true,
-                                description = stringResource(R.string.adaptive_audio_description)
-                            )
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                StyledSlider(
+                                    value = sliderValue,
+                                    onValueChange = {
+                                        sliderValue = it
+                                        userAdjusted = true
+                                    },
+                                    valueRange = 0f..100f,
+                                    snapPoints = listOf(0f, 50f, 100f),
+                                    startImageVector = LocalIcons.current.SpeakerMin,
+                                    endImageVector = LocalIcons.current.SpeakerMax,
+                                    independent = true,
+                                    description = stringResource(R.string.adaptive_audio_description)
+                                )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
                         }
                     }
                 }
@@ -439,7 +442,7 @@ fun AppleSettingsScreen(
                     adaptiveVolumeCapability = adaptiveVolumeCapability,
                     conversationAwarenessCapability = conversationAwarenessCapability,
                     loudSoundReductionCapability = loudSoundReductionCapability,
-                    customEqCapability = metadata.version3.isNotBlank() && metadata.version3.first().digitToInt() >= 9,
+                    customEqCapability = (metadata.version3.firstOrNull()?.digitToIntOrNull() ?: 0) >= 9,
                     adaptiveVolumeChecked = adaptiveVolumeChecked,
                     onAdaptiveVolumeCheckedChange = { checked ->
                         setControlCommandBoolean(
@@ -469,7 +472,7 @@ fun AppleSettingsScreen(
             item(key = "spacer_connection") { Spacer(modifier = Modifier.height(16.dp)) }
             item(key = "connection") {
                 ConnectionSettings(
-                    automaticEarDetectionEnabled = state.controlStates[ControlCommandIdentifier.EAR_DETECTION_CONFIG]?.getOrNull(0) == 0x01.toByte() || settings.earDetectionEnabled,
+                    automaticEarDetectionEnabled = state.controlStates[ControlCommandIdentifier.EAR_DETECTION_CONFIG]?.getOrNull(0)?.let { it == 0x01.toByte() } ?: settings.earDetectionEnabled,
                     onAutomaticEarDetectionChanged = { enabled -> setControlCommandBoolean(ControlCommandIdentifier.EAR_DETECTION_CONFIG, enabled); updateSettings { it.copy(earDetectionEnabled = enabled) } },
                     automaticConnectionEnabled = state.controlStates[ControlCommandIdentifier.SMART_ROUTING_MODE]?.getOrNull(0) == 0x01.toByte(),
                     onAutomaticConnectionChanged = { setControlCommandBoolean(ControlCommandIdentifier.SMART_ROUTING_MODE, it) },

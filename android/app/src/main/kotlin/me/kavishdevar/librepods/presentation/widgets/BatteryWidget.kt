@@ -55,6 +55,7 @@ class BatteryWidget : AppWidgetProvider() {
 
             val device = AirPodsRuntimeHub.primaryAppleDevice()
             val batteries = device?.state?.value?.battery.orEmpty()
+                .filter { it.level in 1..100 && it.status != BatteryStatus.DISCONNECTED }
 
             val leftBattery = batteries.find { it.component == BatteryComponent.LEFT }
             val rightBattery = batteries.find { it.component == BatteryComponent.RIGHT }

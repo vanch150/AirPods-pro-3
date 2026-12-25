@@ -3,10 +3,15 @@ package me.kavishdevar.librepods.pixel
 import kotlinx.serialization.cbor.Cbor
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
+import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.data.app.IslandSettings
+import me.kavishdevar.librepods.data.app.OverlayBackgroundColor
+import me.kavishdevar.librepods.data.app.OverlayType
+import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -118,5 +123,48 @@ class PixelForkUnitTest {
         val (noneLevel, noneCharging) = AirPodsRuntimeHub.lowestBudBattery(empty)
         assertNull(noneLevel)
         assertFalse(noneCharging)
+
+        // Cached non-zero level with DISCONNECTED status must still be ignored
+        val disconnectedWithStaleLevel = setOf(
+            sampleBattery(BatteryComponent.LEFT, 55, BatteryStatus.DISCONNECTED),
+            sampleBattery(BatteryComponent.RIGHT, 88, BatteryStatus.NOT_CHARGING),
+            sampleBattery(BatteryComponent.CASE, 90, BatteryStatus.CHARGING)
+        )
+        val (liveLevel, liveCharging) = AirPodsRuntimeHub.lowestBudBattery(disconnectedWithStaleLevel)
+        assertEquals(88, liveLevel)
+        assertFalse(liveCharging)
+    }
+
+    @Test
+    fun overlayBackgroundColor_cborRoundTrip_succeedsForAllSubtypes() {
+        val variants: List<OverlayBackgroundColor> = listOf(
+            OverlayBackgroundColor.Default(OverlayType.Island),
+            OverlayBackgroundColor.Default(OverlayType.ProximityCard),
+            OverlayBackgroundColor.Surface,
+            OverlayBackgroundColor.SurfaceContainer,
+            OverlayBackgroundColor.Custom(0xFF1A2B3CL)
+        )
+        variants.forEach { bg ->
+            val island = IslandSettings(
+                compactBackgroundColor = bg,
+                expandedBackgroundColor = bg
+            )
+            val decodedIsland = cbor.decodeFromByteArray<IslandSettings>(cbor.encodeToByteArray(island))
+            assertEquals(island, decodedIsland)
+
+            val card = ProximityCardSettings(backgroundColor = bg)
+            val decodedCard = cbor.decodeFromByteArray<ProximityCardSettings>(cbor.encodeToByteArray(card))
+            assertEquals(card, decodedCard)
+        }
+    }
+
+    @Test
+    fun defaultAppRules_useLocaleNeutralAppLabels() {
+        val rules = defaultAppRules()
+        rules.forEach { rule ->
+            val hasCyrillic = rule.appLabel.any { it in '\u0400'..'\u04FF' }
+            assertFalse("Default rule ${rule.packageName} should stay locale-neutral", hasCyrillic)
+        }
+        assertEquals(AirPodsModel.AIRPODS_PRO_3, AirPodsModel.fromModelNumber("A3063"))
     }
 }

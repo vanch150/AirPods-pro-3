@@ -76,6 +76,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.Design
@@ -148,14 +149,15 @@ fun EqualizerScreen(
                         offsets[2].floatValue
                     )
                 }
-                    .debounce(100.milliseconds) // nice, should've been using this since the very beginning
+                    .drop(1)
+                    .debounce(100.milliseconds)
                     .collect { (lowF, midF, highF) ->
                         val low =
-                            100 - ((lowF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
+                            (100 - ((lowF / (2 * maxOffset) + 0.5f) * 100).roundToInt()).coerceIn(0, 100)
                         val mid =
-                            100 - ((midF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
+                            (100 - ((midF / (2 * maxOffset) + 0.5f) * 100).roundToInt()).coerceIn(0, 100)
                         val high =
-                            100 - ((highF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
+                            (100 - ((highF / (2 * maxOffset) + 0.5f) * 100).roundToInt()).coerceIn(0, 100)
 
                         setCustomEq(low, mid, high)
                     }
@@ -197,7 +199,7 @@ fun EqualizerScreen(
                         highOffset = offsets[2]
                     )
 
-                    val resetButtonEnabled = remember { derivedStateOf { !offsets.all { it.floatValue == 0f } } }
+                    val resetButtonEnabled = remember(offsets) { derivedStateOf { !offsets.all { it.floatValue == 0f } } }
 
                     StyledButton(
                         onClick = {

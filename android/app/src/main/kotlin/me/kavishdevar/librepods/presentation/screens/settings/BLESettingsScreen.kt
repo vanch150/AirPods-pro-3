@@ -14,12 +14,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
@@ -27,7 +28,8 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffol
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
-import kotlin.time.Duration.Companion.seconds
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun BLESettingsScreenRoute(
@@ -106,24 +108,27 @@ fun BLESettingsScreen(
                 )
             }
 
-            val sliderValue = remember { mutableFloatStateOf(reportDelay.toFloat()) }
+            var sliderValue by remember(reportDelay) { mutableFloatStateOf(reportDelay.toFloat()) }
+            var userAdjusted by remember { mutableStateOf(false) }
 
-            LaunchedEffect(sliderValue) {
-                snapshotFlow { sliderValue.floatValue }
-                    .debounce(1.seconds)
-                    .collect { newValue ->
-                        onReportDelayChanged(newValue.toLong())
-                    }
+            LaunchedEffect(sliderValue, userAdjusted) {
+                if (!userAdjusted) return@LaunchedEffect
+                delay(400.milliseconds)
+                onReportDelayChanged(sliderValue.roundToInt().toLong())
+                userAdjusted = false
             }
 
             StyledSlider(
                 label = stringResource(R.string.ble_report_delay),
-                value = sliderValue.floatValue,
-                onValueChange = { sliderValue.floatValue = it },
+                value = sliderValue,
+                onValueChange = {
+                    sliderValue = it
+                    userAdjusted = true
+                },
                 valueRange = 50f..2500f,
                 snapPoints = listOf(50f, 100f, 250f, 500f, 750f, 1000f, 1500f, 2000f, 2500f),
-                description = sliderValue.floatValue.toString() + "ms",
-                independent = true // i thought I got rid of all this lol <- TODO
+                description = "${sliderValue.roundToInt()} ${stringResource(R.string.ms_unit)}",
+                independent = true
             )
 
             Spacer(modifier = Modifier.height(bottomPadding))

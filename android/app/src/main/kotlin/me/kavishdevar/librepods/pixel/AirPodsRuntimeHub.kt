@@ -75,8 +75,11 @@ object AirPodsRuntimeHub {
     private val chimeGeneration = AtomicLong(0L)
     @Volatile
     private var desiredRadarBoost = false
+    @Volatile
+    private var activeChimeTrack: AudioTrack? = null
 
     private var chimeJob: Job? = null
+    private var radarBoostOffJob: Job? = null
     private var devicesMirrorJob: Job? = null
     private var sightingsMirrorJob: Job? = null
     private var genericSightingsMirrorJob: Job? = null
@@ -88,6 +91,11 @@ object AirPodsRuntimeHub {
         genericSightingsFlow: StateFlow<Map<String, GenericAppleSighting>>
     ) {
         _service.value = service
+        // Synchronously seed snapshots so cold-start onStartCommand actions never see empty maps
+        _devices.value = devicesFlow.value
+        _bleSightings.value = sightingsFlow.value
+        _genericBleSightings.value = genericSightingsFlow.value
+
         if (desiredRadarBoost) {
             service.setRadarBoost(true)
         }
@@ -127,8 +135,19 @@ object AirPodsRuntimeHub {
     }
 
     fun setRadarBoost(enabled: Boolean) {
-        desiredRadarBoost = enabled
-        _service.value?.setRadarBoost(enabled)
+        if (enabled) {
+            radarBoostOffJob?.cancel()
+            radarBoostOffJob = null
+            desiredRadarBoost = true
+            _service.value?.setRadarBoost(true)
+        } else {
+            radarBoostOffJob?.cancel()
+            radarBoostOffJob = scope.launch {
+                delay(1500L)
+                desiredRadarBoost = false
+                _service.value?.setRadarBoost(false)
+            }
+        }
     }
 
     fun primaryAppleDevice(preferredMac: MacAddress? = null): AppleDevice? {
@@ -185,6 +204,10 @@ object AirPodsRuntimeHub {
     ) {
         val device = primaryAppleDevice(mac)
         if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
+            if (modeValue == 1 && !isOffModeAllowed(device)) {
+                Log.w(TAG, "Ignoring Off listening mode request because ALLOW_OFF_OPTION is disabled")
+                return
+            }
             scope.launch {
                 device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, modeValue)
                 requestAllTilesUpdate(context)
@@ -340,16 +363,18 @@ object AirPodsRuntimeHub {
         val rPrefix = context.getString(R.string.battery_prefix_right)
         val cPrefix = context.getString(R.string.battery_prefix_case)
 
+        fun Battery.isValidLive(): Boolean = level in 1..100 && status != BatteryStatus.DISCONNECTED
+
         val parts = buildList {
-            batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.level in 1..100 }?.let {
+            batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.isValidLive() }?.let {
                 val bolt = if (it.isChargingNow()) "⚡" else ""
                 add("$lPrefix ${it.level}%$bolt")
             }
-            batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.level in 1..100 }?.let {
+            batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.isValidLive() }?.let {
                 val bolt = if (it.isChargingNow()) "⚡" else ""
                 add("$rPrefix ${it.level}%$bolt")
             }
-            batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.level in 1..100 }?.let {
+            batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.isValidLive() }?.let {
                 val bolt = if (it.isChargingNow()) "⚡" else ""
                 add("$cPrefix ${it.level}%$bolt")
             }
@@ -358,9 +383,10 @@ object AirPodsRuntimeHub {
     }
 
     fun lowestBudBattery(batteries: Set<Battery>): Pair<Int?, Boolean> {
-        val left = batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.level in 1..100 }
-        val right = batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.level in 1..100 }
-        val caseBat = batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.level in 1..100 }
+        fun Battery.isValidLive(): Boolean = level in 1..100 && status != BatteryStatus.DISCONNECTED
+        val left = batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.isValidLive() }
+        val right = batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.isValidLive() }
+        val caseBat = batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.isValidLive() }
 
         val buds = listOfNotNull(left, right)
         val picked = buds.minByOrNull { it.level } ?: caseBat
@@ -441,6 +467,7 @@ object AirPodsRuntimeHub {
             }
 
             try {
+                activeChimeTrack = track
                 track.play()
                 val frequencies = doubleArrayOf(2200.0, 2793.83, 3322.44)
                 var cycle = 0
@@ -469,6 +496,7 @@ object AirPodsRuntimeHub {
             } catch (e: Exception) {
                 Log.w(TAG, "Finder chime interrupted: ${e.message}")
             } finally {
+                if (activeChimeTrack === track) activeChimeTrack = null
                 try { track.stop() } catch (_: Exception) {}
                 try { track.release() } catch (_: Exception) {}
                 if (chimeGeneration.get() == myGen) {
@@ -480,6 +508,11 @@ object AirPodsRuntimeHub {
 
     fun stopFinderChime() {
         chimeGeneration.incrementAndGet()
+        activeChimeTrack?.let { t ->
+            try { t.pause() } catch (_: Exception) {}
+            try { t.flush() } catch (_: Exception) {}
+            try { t.stop() } catch (_: Exception) {}
+        }
         chimeJob?.cancel()
         chimeJob = null
         _isChimePlaying.value = false

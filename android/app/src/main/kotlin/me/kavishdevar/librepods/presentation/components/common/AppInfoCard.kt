@@ -52,7 +52,7 @@ fun AppInfoCard(
 
         styledListItem(
             contentText = stringResource(R.string.build_type),
-            supportingText = "FOSS · ${BuildConfig.BUILD_TYPE}",
+            supportingText = "${BuildConfig.ARCH_LABEL} · ${BuildConfig.BUILD_TYPE}",
             enabled = false
         )
     }

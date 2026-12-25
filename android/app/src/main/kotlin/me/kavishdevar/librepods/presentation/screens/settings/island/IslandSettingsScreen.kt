@@ -58,7 +58,7 @@ fun IslandSettingsRoute(
     val context = LocalContext.current
     val islandWindow = (context.applicationContext as LibrePodsApplication).islandWindow
 
-    val previousState = islandWindow.islandState
+    val previousState = remember { islandWindow.islandState }
 
     DisposableEffect(Unit) {
         onDispose {

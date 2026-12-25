@@ -53,9 +53,9 @@ fun IslandExpandedCustomizeRoute(
     val context = LocalContext.current
     val islandWindow = (context.applicationContext as LibrePodsApplication).islandWindow
 
-    val previousState = islandWindow.islandState
+    val previousState = remember { islandWindow.islandState }
 
-    val currentSettings = settings.islandSettings
+    val initialSettings = remember { settings.islandSettings }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -78,7 +78,7 @@ fun IslandExpandedCustomizeRoute(
         resetSettings = {
             viewModel.updateSettings {
                 it.copy(
-                    islandSettings = currentSettings
+                    islandSettings = initialSettings
                 )
             }
         },

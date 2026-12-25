@@ -105,6 +105,14 @@ fun FindAirPodsScreen(
     val primaryDevice = remember(devices) { AirPodsRuntimeHub.primaryAppleDevice() }
     val isConnected = primaryDevice?.connectionState?.collectAsState()?.value == ConnectionState.CONNECTED
 
+    val unknownAirPodsName = stringResource(R.string.find_unknown_airpods)
+    var hasLocPerm by remember {
+        mutableStateOf(
+            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
     val locationPermissions = rememberMultiplePermissionsState(
         listOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -112,6 +120,7 @@ fun FindAirPodsScreen(
         )
     ) { grants ->
         val granted = grants.values.any { it }
+        hasLocPerm = granted
         if (granted) {
             pixelPrefs.update { it.copy(saveLocationOnDisconnect = true) }
         }
@@ -157,6 +166,8 @@ fun FindAirPodsScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                hasLocPerm = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 hasBgLocation = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
                     context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
             }
@@ -208,7 +219,8 @@ fun FindAirPodsScreen(
                 isCaseBeacon = isCaseBeacon,
                 isResolvedMatch = isResolvedMatch,
                 deviceName = primaryDevice?.metadata?.collectAsState()?.value?.name
-                    ?: stringResource(R.string.find_unknown_airpods)
+                    ?.ifBlank { unknownAirPodsName }
+                    ?: unknownAirPodsName
             )
 
             // Sound chime & Takeover actions
@@ -356,23 +368,27 @@ fun FindAirPodsScreen(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = stringResource(R.string.find_last_location_title),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
                         )
-                        val hasLocPerm = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                         if (hasLocPerm) {
                             OutlinedButton(
                                 onClick = {
-                                    saveCurrentManualLocation(context, pixelPrefs, primaryDevice?.metadata?.value?.name ?: "AirPods Pro 3", primaryDevice?.macAddress?.value ?: "manual")
+                                    saveCurrentManualLocation(
+                                        context,
+                                        pixelPrefs,
+                                        primaryDevice?.metadata?.value?.name?.ifBlank { unknownAirPodsName } ?: unknownAirPodsName,
+                                        primaryDevice?.macAddress?.value ?: "manual"
+                                    )
                                 }
                             ) {
-                                Text(stringResource(R.string.find_save_now))
+                                Text(stringResource(R.string.find_save_now), maxLines = 1)
                             }
                         }
                     }
@@ -519,7 +535,7 @@ private fun RadarCard(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "${activeRssi.roundToInt()} dBm",
+                            text = "${activeRssi.roundToInt()} ${stringResource(R.string.dbm_unit)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )

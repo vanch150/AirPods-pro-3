@@ -57,7 +57,7 @@ import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.Design
@@ -132,26 +132,28 @@ fun AppColorSettingsScreen(
 ) {
     val scrollState = rememberScrollState()
 
-    val initialHsl = FloatArray(3).apply {
-        ColorUtils.colorToHSL(selectedColor.toArgb(), this)
+    val initialHsl = remember(selectedColor) {
+        FloatArray(3).apply {
+            ColorUtils.colorToHSL(selectedColor.toArgb(), this)
+        }
     }
 
-    var hue by remember { mutableFloatStateOf(initialHsl[0]) }
-    var saturation by remember { mutableFloatStateOf(initialHsl[1]) }
-    var lightness by remember { mutableFloatStateOf(initialHsl[2]) }
+    var hue by remember(selectedColor) { mutableFloatStateOf(initialHsl[0]) }
+    var saturation by remember(selectedColor) { mutableFloatStateOf(initialHsl[1]) }
+    var lightness by remember(selectedColor) { mutableFloatStateOf(initialHsl[2]) }
+    var hslUserAdjusted by remember { mutableStateOf(false) }
 
-    LaunchedEffect(hue, saturation, lightness) {
-        snapshotFlow { Triple(hue, saturation, lightness) }
-            .debounce(150.milliseconds)
-            .collect { (h, s, l) ->
-                onColorChanged(
-                    Color.hsl(
-                        hue = h.coerceIn(0f, 360f),
-                        saturation = s.coerceIn(0f, 1f),
-                        lightness = l.coerceIn(0f, 1f)
-                    )
-                )
-            }
+    LaunchedEffect(hue, saturation, lightness, hslUserAdjusted) {
+        if (!hslUserAdjusted) return@LaunchedEffect
+        delay(150.milliseconds)
+        onColorChanged(
+            Color.hsl(
+                hue = hue.coerceIn(0f, 360f),
+                saturation = saturation.coerceIn(0f, 1f),
+                lightness = lightness.coerceIn(0f, 1f)
+            )
+        )
+        hslUserAdjusted = false
     }
 
     val hueColors = remember {
@@ -182,16 +184,14 @@ fun AppColorSettingsScreen(
         )
     }
 
-    val contrastSliderValue = remember { mutableFloatStateOf(contrastValue) }
+    var contrastSliderValue by remember(contrastValue) { mutableFloatStateOf(contrastValue) }
+    var contrastUserAdjusted by remember { mutableStateOf(false) }
 
-    LaunchedEffect(
-        contrastSliderValue.floatValue
-    ) {
-        snapshotFlow { contrastSliderValue.floatValue }
-            .debounce(150.milliseconds)
-            .collect {
-                onContrastValueChange(it)
-            }
+    LaunchedEffect(contrastSliderValue, contrastUserAdjusted) {
+        if (!contrastUserAdjusted) return@LaunchedEffect
+        delay(150.milliseconds)
+        onContrastValueChange(contrastSliderValue)
+        contrastUserAdjusted = false
     }
 
     StyledScaffold(
@@ -279,6 +279,7 @@ fun AppColorSettingsScreen(
                                         gradientColors = hueColors,
                                         onValueChange = {
                                             hue = it
+                                            hslUserAdjusted = true
                                         }
                                     )
                                 }
@@ -294,6 +295,7 @@ fun AppColorSettingsScreen(
                                         gradientColors = saturationColors,
                                         onValueChange = {
                                             saturation = it
+                                            hslUserAdjusted = true
                                         }
                                     )
                                 }
@@ -309,6 +311,7 @@ fun AppColorSettingsScreen(
                                         gradientColors = lightnessColors,
                                         onValueChange = {
                                             lightness = it
+                                            hslUserAdjusted = true
                                         }
                                     )
                                 }
@@ -331,6 +334,7 @@ fun AppColorSettingsScreen(
                                             gradientColors = hueColors,
                                             onValueChange = {
                                                 hue = it
+                                                hslUserAdjusted = true
                                             }
                                         )
                                     }
@@ -350,6 +354,7 @@ fun AppColorSettingsScreen(
                                             gradientColors = saturationColors,
                                             onValueChange = {
                                                 saturation = it
+                                                hslUserAdjusted = true
                                             }
                                         )
                                     }
@@ -369,6 +374,7 @@ fun AppColorSettingsScreen(
                                             gradientColors = lightnessColors,
                                             onValueChange = {
                                                 lightness = it
+                                                hslUserAdjusted = true
                                             }
                                         )
                                     }
@@ -378,10 +384,11 @@ fun AppColorSettingsScreen(
                     }
 
                     StyledSlider(
-                        value = contrastSliderValue.floatValue,
+                        value = contrastSliderValue,
                         valueRange = -1f..1f,
                         onValueChange = {
-                            contrastSliderValue.floatValue = it
+                            contrastSliderValue = it
+                            contrastUserAdjusted = true
                         },
                         independent = true,
                         label = stringResource(R.string.contrast)

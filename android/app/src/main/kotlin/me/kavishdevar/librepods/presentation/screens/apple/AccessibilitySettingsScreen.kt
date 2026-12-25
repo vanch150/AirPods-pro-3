@@ -42,7 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
@@ -57,6 +57,7 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -241,27 +242,32 @@ fun AccessibilitySettingsScreen(
                 )
             }
 
-            val toneVolumeValue = remember { mutableFloatStateOf(state.controlStates[ControlCommandIdentifier.CHIME_VOLUME]?.getOrNull(0)?.toFloat() ?: 75f) }
+            val rawToneVolume = state.controlStates[ControlCommandIdentifier.CHIME_VOLUME]
+                ?.getOrNull(0)
+                ?.toInt()
+                ?.and(0xFF)
+                ?.coerceIn(15, 100)
+                ?.toFloat() ?: 75f
+            var toneVolumeValue by remember(rawToneVolume) { mutableFloatStateOf(rawToneVolume) }
+            var toneUserAdjusted by remember { mutableStateOf(false) }
 
-            LaunchedEffect(toneVolumeValue) {
-                snapshotFlow {
-                    toneVolumeValue.floatValue
-                }
-                    .debounce(100.milliseconds)
-                    .collect {
-                        viewModel.setControlCommand(
-                            ControlCommandIdentifier.CHIME_VOLUME,
-                            byteArrayOf(it.toInt().toByte(), 0x50)
-                        )
-                    }
+            LaunchedEffect(toneVolumeValue, toneUserAdjusted) {
+                if (!toneUserAdjusted) return@LaunchedEffect
+                delay(100.milliseconds)
+                viewModel.setControlCommand(
+                    ControlCommandIdentifier.CHIME_VOLUME,
+                    byteArrayOf(toneVolumeValue.roundToInt().coerceIn(15, 100).toByte(), 0x50)
+                )
+                toneUserAdjusted = false
             }
 
             StyledSlider(
                 label = stringResource(R.string.tone_volume),
-                description = if (toneVolumeValue.floatValue > 80f) stringResource(R.string.tone_volume_above_recommended_description) else stringResource(R.string.tone_volume_description),
-                value = toneVolumeValue.floatValue,
+                description = if (toneVolumeValue > 80f) stringResource(R.string.tone_volume_above_recommended_description) else stringResource(R.string.tone_volume_description),
+                value = toneVolumeValue,
                 onValueChange = {
-                    toneVolumeValue.floatValue = it
+                    toneVolumeValue = it
+                    toneUserAdjusted = true
                 },
                 valueRange = 15f..100f,
                 snapPoints = listOf(80f),

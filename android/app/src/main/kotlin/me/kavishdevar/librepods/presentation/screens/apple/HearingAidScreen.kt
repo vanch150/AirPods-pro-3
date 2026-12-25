@@ -72,17 +72,14 @@ fun HearingAidScreen(
     val backdrop = rememberLayerBackdrop()
 
     val showDialog = remember { mutableStateOf(false) }
-    val initialLoad = remember { mutableStateOf(true) }
 
     val uiState by viewModel.uiState.collectAsState()
 
     val state = uiState.state
 
-    val hearingAidEnabled = remember {
-        val aidStatus = state.controlStates[ControlCommandIdentifier.HEARING_AID]
-        val assistStatus = state.controlStates[ControlCommandIdentifier.HEARING_ASSIST_CONFIG]
-        mutableStateOf((aidStatus?.getOrNull(1) == 0x01.toByte()) && (assistStatus?.getOrNull(0) == 0x01.toByte()))
-    }
+    val aidStatus = state.controlStates[ControlCommandIdentifier.HEARING_AID]
+    val assistStatus = state.controlStates[ControlCommandIdentifier.HEARING_ASSIST_CONFIG]
+    val hearingAidEnabled = (aidStatus?.getOrNull(1) == 0x01.toByte()) && (assistStatus?.getOrNull(0) == 0x01.toByte())
 
     StyledScaffold(
         title = stringResource(R.string.hearing_aid),
@@ -102,30 +99,18 @@ fun HearingAidScreen(
 //            val adjustMediaEnabled = remember { mutableStateOf(false) }
 //            val adjustPhoneEnabled = remember { mutableStateOf(false) }
 
-            LaunchedEffect(hearingAidEnabled.value) {
-                if (hearingAidEnabled.value && !initialLoad.value) {
-                    showDialog.value = true
-                } else if (!hearingAidEnabled.value && !initialLoad.value) {
-                    viewModel.setControlCommand(ControlCommandIdentifier.HEARING_AID, byteArrayOf(0x01, 0x02))
-                    viewModel.setControlCommand(ControlCommandIdentifier.HEARING_ASSIST_CONFIG, 0x02.toByte())
-                    hearingAidEnabled.value = false
-                }
-                initialLoad.value = false
-            }
-
-//            fun onAdjustPhoneChange(value: Boolean) {
-//                // TODO
-//            }
-
-//            fun onAdjustMediaChange(value: Boolean) {
-//                // TODO
-//            }
-
             StyledList (title = stringResource(R.string.hearing_aid)) {
                 styledToggle(
                     label = stringResource(R.string.hearing_aid),
-                    checked = hearingAidEnabled.value,
-                    onCheckedChange = { hearingAidEnabled.value = it },
+                    checked = hearingAidEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            showDialog.value = true
+                        } else {
+                            viewModel.setControlCommand(ControlCommandIdentifier.HEARING_AID, byteArrayOf(0x01, 0x02))
+                            viewModel.setControlCommand(ControlCommandIdentifier.HEARING_ASSIST_CONFIG, 0x02.toByte())
+                        }
+                    },
                 )
                 styledListItem(
                     contentText = stringResource(R.string.adjustments),
@@ -202,7 +187,6 @@ fun HearingAidScreen(
                 viewModel.setControlCommand(ControlCommandIdentifier.HEARING_AID, byteArrayOf(0x01, 0x01))
             }
             viewModel.setControlCommand(ControlCommandIdentifier.HEARING_ASSIST_CONFIG, 0x01.toByte())
-            hearingAidEnabled.value = true
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     if (state.hearingAidData.isEmpty()) {
@@ -222,7 +206,6 @@ fun HearingAidScreen(
             }
         },
         onDismiss = {
-            hearingAidEnabled.value = false
             showDialog.value = false
         },
          backdrop = backdrop

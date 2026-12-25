@@ -125,20 +125,26 @@ fun ProximityCardContent(
 
     val context = LocalContext.current
 
-    val videoResId = remember(darkTheme) {
-        val config = Configuration(context.resources.configuration).apply {
-            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                if (darkTheme) Configuration.UI_MODE_NIGHT_YES
-                else Configuration.UI_MODE_NIGHT_NO
+    val resolvedVideoResId = remember(darkTheme, videoResId) {
+        if (videoResId == 0) return@remember 0
+        try {
+            val config = Configuration(context.resources.configuration).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    if (darkTheme) Configuration.UI_MODE_NIGHT_YES
+                    else Configuration.UI_MODE_NIGHT_NO
+            }
+
+            val themedContext = context.createConfigurationContext(config)
+
+            val themedRes = themedContext.resources.getIdentifier(
+                context.resources.getResourceEntryName(videoResId),
+                "raw",
+                context.packageName
+            )
+            if (themedRes != 0) themedRes else videoResId
+        } catch (_: Exception) {
+            videoResId
         }
-
-        val themedContext = context.createConfigurationContext(config)
-
-        themedContext.resources.getIdentifier(
-            context.resources.getResourceEntryName(videoResId),
-            "raw",
-            context.packageName
-        )
     }
 
     val draggableState = rememberDraggableState { delta ->
@@ -210,13 +216,74 @@ fun ProximityCardContent(
                 color = backgroundColor,
                 shape = shape
             ) {
-                if (settings.showCloseButton){
-                    Box(Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(28.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.SemiBold),
+                            color = textColor,
+                            maxLines = 2,
+                            softWrap = true,
+                            modifier = Modifier.padding(horizontal = 32.dp),
+                            textAlign = TextAlign.Center
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (settings.useVideo && resolvedVideoResId != 0) {
+                                VideoBatteryLayout(
+                                    batteryList = batteries,
+                                    videoResId = resolvedVideoResId,
+                                    surfaceColor = backgroundColor
+                                )
+                            } else {
+                                BatteryView(
+                                    batteryList = batteries,
+                                    primaryImageRes = primaryImageRes,
+                                    caseImageRes = caseImageRes,
+                                    surfaceColor = backgroundColor
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(settings.showConnectButton && !airPodsConnected) {
+                            StyledButton(
+                                onClick = onConnect,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                materialButtonStyle = MaterialButtonStyle.Outlined
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.connect),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = textColor
+                                )
+                            }
+                        }
+                    }
+
+                    if (settings.showCloseButton) {
                         Icon(
                             imageVector = LocalIcons.current.Close,
                             contentDescription = stringResource(R.string.hide_prox_card),
                             tint = textColor,
                             modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 24.dp, end = 24.dp)
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(textColor.copy(alpha = 0.2f))
                                 .clickable(
                                     onClick = {
                                         coroutineScope.launch {
@@ -225,68 +292,8 @@ fun ProximityCardContent(
                                         }
                                     }
                                 )
-                                .align(Alignment.TopEnd)
-                                .offset(x = (-24).dp, y = 24.dp)
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(textColor.copy(alpha = 0.2f))
                                 .padding(10.dp)
                         )
-                    }
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(28.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.SemiBold),
-                        color = textColor,
-                        maxLines = 2,
-                        softWrap = true,
-                        modifier = Modifier.padding(horizontal = 32.dp),
-                        textAlign = TextAlign.Center
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (settings.useVideo) {
-                            VideoBatteryLayout(
-                                batteryList = batteries,
-                                videoResId = videoResId,
-                                surfaceColor = backgroundColor
-                            )
-                        } else {
-                            BatteryView(
-                                batteryList = batteries,
-                                primaryImageRes = primaryImageRes,
-                                caseImageRes = caseImageRes,
-                                surfaceColor = backgroundColor
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(settings.showConnectButton && !airPodsConnected) {
-                        StyledButton(
-                            onClick = onConnect,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            materialButtonStyle = MaterialButtonStyle.Outlined
-                        ) {
-                            Text(
-                                text = stringResource(R.string.connect),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = textColor
-                            )
-                        }
                     }
                 }
             }
@@ -399,9 +406,10 @@ fun LoopingVideoView(
     @RawRes videoResId: Int,
     modifier: Modifier = Modifier
 ) {
+    if (videoResId == 0) return
     val context = LocalContext.current
-    var isVideoReady by remember { mutableStateOf(false) }
-    var aspectRatio by remember { mutableFloatStateOf(16f / 9f) }
+    var isVideoReady by remember(videoResId) { mutableStateOf(false) }
+    var aspectRatio by remember(videoResId) { mutableFloatStateOf(16f / 9f) }
 
     LaunchedEffect(videoResId) {
         val retriever = MediaMetadataRetriever()
@@ -416,7 +424,9 @@ fun LoopingVideoView(
             }
         } catch (_: Exception) {
         } finally {
-            retriever.release()
+            try {
+                retriever.release()
+            } catch (_: Exception) {}
         }
     }
 
@@ -429,36 +439,52 @@ fun LoopingVideoView(
                 isOpaque = false
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     private var mediaPlayer: MediaPlayer? = null
+                    private var renderSurface: AndroidSurface? = null
 
                     override fun onSurfaceTextureAvailable(
                         surfaceTexture: SurfaceTexture,
                         width: Int,
                         height: Int
                     ) {
-                        val surface = AndroidSurface(surfaceTexture)
-                        mediaPlayer = MediaPlayer().apply {
-                            val uri = Uri.parse("android.resource://${ctx.packageName}/$videoResId")
-                            setDataSource(ctx, uri)
-                            setSurface(surface)
-                            isLooping = true
-                            setOnInfoListener { _, what, _ ->
-                                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
-                                    isVideoReady = true
+                        try {
+                            val surface = AndroidSurface(surfaceTexture)
+                            renderSurface = surface
+                            mediaPlayer = MediaPlayer().apply {
+                                val uri = Uri.parse("android.resource://${ctx.packageName}/$videoResId")
+                                setDataSource(ctx, uri)
+                                setSurface(surface)
+                                isLooping = true
+                                setOnInfoListener { _, what, _ ->
+                                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                                        isVideoReady = true
+                                    }
+                                    false
                                 }
-                                false
+                                setOnPreparedListener { mp ->
+                                    mp.start()
+                                }
+                                prepareAsync()
                             }
-                            setOnPreparedListener { mp ->
-                                mp.start()
-                            }
-                            prepareAsync()
+                        } catch (_: Exception) {
+                            mediaPlayer?.release()
+                            mediaPlayer = null
+                            renderSurface?.release()
+                            renderSurface = null
                         }
                     }
 
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
 
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                        mediaPlayer?.release()
+                        try {
+                            mediaPlayer?.setSurface(null)
+                            mediaPlayer?.release()
+                        } catch (_: Exception) {}
                         mediaPlayer = null
+                        try {
+                            renderSurface?.release()
+                        } catch (_: Exception) {}
+                        renderSurface = null
                         return true
                     }
 

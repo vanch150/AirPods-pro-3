@@ -83,7 +83,7 @@ fun BatteryView(
             ) {
                 Image(
                     bitmap = ImageBitmap.imageResource(primaryImageRes),
-                    contentDescription = "Headset",
+                    contentDescription = stringResource(R.string.headset),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -98,7 +98,11 @@ fun BatteryView(
             val right = batteryList.find { it.component == BatteryComponent.RIGHT }
             val case = batteryList.find { it.component == BatteryComponent.CASE }
 
-            val singleDisplayed = remember { mutableStateOf(false) }
+            val singleDisplayed =
+                left != null && right != null &&
+                left.status == right.status &&
+                (left.level - right.level).absoluteValue < 3 &&
+                !LocalDebugMode.current
 
             Column(
                 modifier = Modifier
@@ -124,21 +128,13 @@ fun BatteryView(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (
-                        left != null && right != null &&
-                        left.status == right.status &&
-                        (left.level - right.level).absoluteValue < 3 &&
-                        !LocalDebugMode.current
-                    ) {
+                    if (singleDisplayed) {
                         BatteryIndicator(
                             battery = left,
                             surfaceColor = surfaceColor,
                             showIcon = false
                         )
-                        singleDisplayed.value = true
                     } else {
-                        singleDisplayed.value = false
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center
@@ -188,7 +184,7 @@ fun BatteryView(
                     BatteryIndicator(
                         battery = case,
                         surfaceColor = surfaceColor,
-                        showIcon = !singleDisplayed.value
+                        showIcon = !singleDisplayed
                     )
                 }
             }

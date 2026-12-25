@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.core.bluetooth.ble
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -8,6 +9,7 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +80,12 @@ class BLEManager(
         private const val RSSI_EMA_ALPHA = 0.35f
         private const val SIGHTING_STALE_MS = 12_000L
         private const val MAX_REJECTED_MACS = 512
+        private const val MAX_RPAS_PER_DEVICE = 8
+
+        @SuppressLint("GetInstance")
+        private val aesCipher = ThreadLocal.withInitial {
+            Cipher.getInstance("AES/ECB/NoPadding")
+        }
     }
 
     private val bluetoothAdapter: BluetoothAdapter? by lazy {
@@ -91,10 +99,8 @@ class BLEManager(
     private var encKeySnapshot: Map<MacAddress, ByteArray> = encKeyMap.toMap()
 
     private val rpasByPublicMac = ConcurrentHashMap<MacAddress, MutableSet<MacAddress>>()
-    private val caseAddressByPublicMac = ConcurrentHashMap<MacAddress, MutableSet<MacAddress>>()
     private val rejectedRandomMac = ConcurrentHashMap.newKeySet<MacAddress>()
 
-    private var flushJob: Job? = null
     private var retryScanJob: Job? = null
 
     // Strictly tracks bud advertisements for proximity/availability timeouts
@@ -135,6 +141,9 @@ class BLEManager(
                     if (lastSeen > 0L && nowElapsed - lastSeen > timeoutDuration.inWholeMilliseconds) {
                         when (device) {
                             is AppleDevice -> {
+                                if (device.state.value.caseLidOpen) {
+                                    device.updateState { it.copy(caseLidOpen = false) }
+                                }
                                 if (device.connectionState.value == ConnectionState.AVAILABLE) {
                                     Log.i(
                                         TAG,
@@ -147,11 +156,17 @@ class BLEManager(
                     }
                 }
 
-                _sightings.update { current ->
-                    current.filterValues { nowElapsed - it.lastSeenElapsedMs <= SIGHTING_STALE_MS }
+                if (_sightings.value.isNotEmpty()) {
+                    _sightings.update { current ->
+                        val filtered = current.filterValues { nowElapsed - it.lastSeenElapsedMs <= SIGHTING_STALE_MS }
+                        if (filtered.size == current.size) current else filtered
+                    }
                 }
-                _genericSightings.update { current ->
-                    current.filterValues { nowElapsed - it.lastSeenElapsedMs <= SIGHTING_STALE_MS }
+                if (_genericSightings.value.isNotEmpty()) {
+                    _genericSightings.update { current ->
+                        val filtered = current.filterValues { nowElapsed - it.lastSeenElapsedMs <= SIGHTING_STALE_MS }
+                        if (filtered.size == current.size) current else filtered
+                    }
                 }
             }
         }
@@ -196,10 +211,17 @@ class BLEManager(
     private fun startInternal() {
         retryScanJob?.cancel()
         retryScanJob = null
+        if (isScanning) return
 
-        val bleScanner = bluetoothAdapter?.bluetoothLeScanner
+        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+            Log.w(TAG, "BLUETOOTH_SCAN not granted; skipping BLE scan start")
+            isScanning = false
+            return
+        }
+
+        val bleScanner = bluetoothAdapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
         if (bleScanner == null) {
-            Log.w(TAG, "error starting BLE scanner: not available")
+            Log.w(TAG, "error starting BLE scanner: Bluetooth disabled or scanner unavailable")
             isScanning = false
             return
         }
@@ -256,6 +278,10 @@ class BLEManager(
             bleScanner.startScan(filters, scanSettings, scanCallback)
             isScanning = true
             Log.i(TAG, "started BLE scan: mode=$effectiveMode, delay=$effectiveDelay, radarBoost=$radarBoostEnabled")
+        } catch (e: SecurityException) {
+            isScanning = false
+            Log.w(TAG, "BLE scan blocked by permission: ${e.message}")
+            return
         } catch (e: Exception) {
             isScanning = false
             Log.e(TAG, "error starting BLE scan: ${e.message}")
@@ -263,20 +289,6 @@ class BLEManager(
                 scheduleScanRetry()
             }
             return
-        }
-
-        flushJob?.cancel()
-        if (effectiveDelay > 0L) {
-            flushJob = scope.launch {
-                while (isActive) {
-                    delay(effectiveDelay.milliseconds)
-                    try {
-                        bleScanner.flushPendingScanResults(scanCallback)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "error flushing pending scan results", e)
-                    }
-                }
-            }
         }
     }
 
@@ -288,10 +300,8 @@ class BLEManager(
         }
         retryScanJob?.cancel()
         retryScanJob = null
-        flushJob?.cancel()
-        flushJob = null
         isScanning = false
-        val bleScanner = bluetoothAdapter?.bluetoothLeScanner ?: return
+        val bleScanner = bluetoothAdapter?.takeIf { it.isEnabled }?.bluetoothLeScanner ?: return
         try {
             bleScanner.stopScan(scanCallback)
             Log.i(TAG, "stopped BLE scan")
@@ -449,7 +459,9 @@ class BLEManager(
                 if (verifyRPA(bleMac.value, irk)) {
                     Log.i(TAG, "new RPA verified for device ${macAddress.toRedactedString()}")
                     deviceMac = macAddress
-                    rpasByPublicMac.computeIfAbsent(macAddress) { ConcurrentHashMap.newKeySet() }.add(bleMac)
+                    val set = rpasByPublicMac.computeIfAbsent(macAddress) { ConcurrentHashMap.newKeySet() }
+                    if (set.size >= MAX_RPAS_PER_DEVICE) set.clear()
+                    set.add(bleMac)
                     break
                 }
             }
@@ -479,8 +491,7 @@ class BLEManager(
         val encrypted = data.copyOfRange(data.size - 16, data.size)
 
         val plaintext = try {
-            @SuppressLint("GetInstance")
-            val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+            val cipher = aesCipher.get()!!
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(encKey, "AES"))
             cipher.doFinal(encrypted)
         } catch (_: Exception) {
@@ -518,11 +529,13 @@ class BLEManager(
             )) {
                 val raw = plaintext[index].toInt() and 0xFF
                 if (raw == 0xFF) continue
+                val level = raw and 0x7F
+                if (level > 100) continue
                 val charging = raw and 0x80 != 0
                 add(
                     Battery(
                         component = component,
-                        level = raw and 0x7F,
+                        level = level,
                         status = if (charging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING,
                         source = BatterySource.BUDS_ADVERT,
                         timestamp = System.currentTimeMillis()
@@ -630,8 +643,7 @@ class BLEManager(
 
                 for ((publicMac, key) in encKeySnapshot) {
                     val plaintext = try {
-                        @SuppressLint("GetInstance")
-                        val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+                        val cipher = aesCipher.get()!!
                         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
                         cipher.doFinal(encrypted)
                     } catch (_: Exception) {
@@ -642,10 +654,6 @@ class BLEManager(
 
                     // Record radar sighting without polluting buds lastSeenMap used for ProxConnect
                     recordSighting(publicMac, caseMac, rssi, isCase = true, modelId = null)
-
-                    caseAddressByPublicMac
-                        .computeIfAbsent(publicMac) { ConcurrentHashMap.newKeySet() }
-                        .add(caseMac)
                     rejectedRandomMac.remove(caseMac)
 
                     val batteries = buildSet {

@@ -25,6 +25,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
+import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
@@ -47,12 +48,16 @@ class NoiseControlWidget : AppWidgetProvider() {
             appWidgetIds: IntArray
         ) {
             if (appWidgetIds.isEmpty()) return
-            val device = AirPodsRuntimeHub.primaryAppleDevice()
-            val isConnected = device?.connectionState?.value == ConnectionState.CONNECTED
-            val currentMode = if (isConnected) AirPodsRuntimeHub.currentListeningMode(device) else -1
-            val allowOff = if (isConnected) AirPodsRuntimeHub.isOffModeAllowed(device) else true
+            val widgetConfigs = (context.applicationContext as? LibrePodsApplication)
+                ?.widgetConfigRepository?.widgetConfigs?.value.orEmpty()
 
             for (appWidgetId in appWidgetIds) {
+                val configuredMac = widgetConfigs.find { it.appWidgetId == appWidgetId }?.macAddress
+                val device = AirPodsRuntimeHub.primaryAppleDevice(configuredMac)
+                val isConnected = device?.connectionState?.value == ConnectionState.CONNECTED
+                val currentMode = if (isConnected) AirPodsRuntimeHub.currentListeningMode(device) else -1
+                val allowOff = if (isConnected) AirPodsRuntimeHub.isOffModeAllowed(device) else true
+
                 val views = RemoteViews(context.packageName, R.layout.listening_mode_widget)
 
                 views.setViewVisibility(

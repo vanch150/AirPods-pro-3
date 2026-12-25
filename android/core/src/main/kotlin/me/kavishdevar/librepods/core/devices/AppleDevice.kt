@@ -143,6 +143,7 @@ class AppleDevice(
 
     val aacp = AACPManager(this)
     val att = ATTManager(this)
+    private val isConnecting = java.util.concurrent.atomic.AtomicBoolean(false)
 
 
     // ik, probably wrong place. TODO
@@ -153,40 +154,61 @@ class AppleDevice(
     init {
         updateMetadata {
             it.copy(
-                name = bluetoothDevice.alias ?: bluetoothDevice.name ?: "Unknown"
+                name = bluetoothDevice.alias ?: bluetoothDevice.name ?: "AirPods"
             )
-        }
-
-        if (currentState == ConnectionState.AVAILABLE) {
-            connect()
         }
     }
 
+    internal fun onAacpSocketClosed() {
+        _state.update { it.copy(caseLidOpen = false, lastDisconnected = System.currentTimeMillis()) }
+        _connectionState.update { ConnectionState.DISCONNECTED }
+    }
+
     override fun connect(): Boolean {
-        _connectionState.update {
-            ConnectionState.CONNECTING
-        }
-
-        val success = aacp.connect() // && att.connect()
-
-        CoroutineScope(Dispatchers.IO).launch {
-            _state.update {
-                it.copy(
-                    loudSoundReductionEnabled = readATTCharacteristic(ATTHandle.LOUD_SOUND_REDUCTION)?.getOrNull(0)?.toInt() == 1,
-                    transparencyData = readATTCharacteristic(ATTHandle.TRANSPARENCY)?: byteArrayOf(),
-                    hearingAidData = readATTCharacteristic(ATTHandle.HEARING_AID)?: byteArrayOf()
-                )
+        if (aacp.isConnected()) {
+            if (_connectionState.value != ConnectionState.CONNECTED) {
+                _connectionState.update { ConnectionState.CONNECTED }
             }
+            return true
+        }
+        if (!isConnecting.compareAndSet(false, true)) {
+            Log.d(TAG, "Connect already in progress for ${macAddress.toRedactedString()}")
+            return false
         }
 
-        _connectionState.update {
-            if (success) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED
-        }
-        _connectionNumber.update {
-            it + 1
-        }
+        try {
+            _connectionState.update {
+                ConnectionState.CONNECTING
+            }
 
-        return success
+            val success = aacp.connect() // && att.connect()
+
+            if (success) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    _state.update {
+                        it.copy(
+                            loudSoundReductionEnabled = readATTCharacteristic(ATTHandle.LOUD_SOUND_REDUCTION)?.getOrNull(0)?.toInt() == 1,
+                            transparencyData = readATTCharacteristic(ATTHandle.TRANSPARENCY) ?: byteArrayOf(),
+                            hearingAidData = readATTCharacteristic(ATTHandle.HEARING_AID) ?: byteArrayOf()
+                        )
+                    }
+                }
+            }
+
+            _connectionState.update {
+                when {
+                    success || aacp.isConnected() -> ConnectionState.CONNECTED
+                    else -> ConnectionState.DISCONNECTED
+                }
+            }
+            if (success) {
+                _connectionNumber.update { it + 1 }
+            }
+
+            return success
+        } finally {
+            isConnecting.set(false)
+        }
     }
 
     override fun disconnect() {
@@ -301,10 +323,18 @@ class AppleDevice(
 
     fun renameDevice(newName: String) {
         aacp.sendRename(newName)
+        try {
+            bluetoothDevice.setAlias(newName)
+        } catch (e: Exception) {
+            Log.d(TAG, "Could not update Bluetooth alias: ${e.message}")
+        }
         _metadata.update {
             it.copy(name = newName)
         }
     }
+
+    private fun firmwareMajor(): Int =
+        metadata.value.version3.firstOrNull()?.digitToIntOrNull() ?: 8
 
     fun startHeadTracking() {
         val sensorServiceType = when (metadata.value.model) {
@@ -313,7 +343,7 @@ class AppleDevice(
                 SensorServiceType.CMA_COMMAND
             }
             else -> {
-                if (metadata.value.version3.ifBlank { "8" }.first().digitToInt() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
+                if (firmwareMajor() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
             }
         }
         aacp.setSensorServiceReportInterval(
@@ -331,10 +361,10 @@ class AppleDevice(
         val sensorServiceType = when (metadata.value.model) {
             AirPodsModel.AIRPODS_5,
             AirPodsModel.AIRPODS_5_WCC -> {
-                SensorServiceType.DEVMOTION6
+                SensorServiceType.CMA_COMMAND
             }
             else -> {
-                if (metadata.value.version3.ifBlank { "8" }.first().digitToInt() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
+                if (firmwareMajor() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
             }
         }
         aacp.setSensorServiceReportInterval(
@@ -397,7 +427,7 @@ class AppleDevice(
     // AACPManager sets hrmActive true when a valid reading is received
     fun startHr(): Boolean {
         val success = aacp.setSensorServiceReportInterval(
-            sensorServiceType = if (metadata.value.version3.ifBlank { "8" }.first().digitToInt() >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
+            sensorServiceType = if (firmwareMajor() >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
             interval = 1.seconds
         )
         if (success) {
@@ -411,7 +441,7 @@ class AppleDevice(
     }
     fun stopHr(): Boolean {
         val success = aacp.setSensorServiceReportInterval(
-            sensorServiceType = if (metadata.value.version3.ifBlank { "8" }.first().digitToInt() >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
+            sensorServiceType = if (firmwareMajor() >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
             interval = Duration.ZERO
         )
         if (state.value.hrmState != BuddyState.INACTIVE && success) _state.update {

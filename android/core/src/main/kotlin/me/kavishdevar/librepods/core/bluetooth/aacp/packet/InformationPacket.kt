@@ -24,7 +24,7 @@ data class InformationPacket(
         fun parse(
             packet: ByteArray,
         ): InformationPacket {
-            val payload = packet.copyOfRange(6, packet.size)
+            val payload = if (packet.size > 6) packet.copyOfRange(6, packet.size) else ByteArray(0)
 
             var index = 0
             while (index < payload.size && payload[index] != 0x00.toByte()) index++

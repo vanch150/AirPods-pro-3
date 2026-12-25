@@ -147,7 +147,7 @@ fun DeviceListScreen(
                         ) {
                         Icon(
                             imageVector = Icons.Outlined.Settings,
-                            contentDescription = "settings",
+                            contentDescription = stringResource(R.string.settings),
                             modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                         )
                     }
@@ -158,7 +158,7 @@ fun DeviceListScreen(
                     ) {
                         Icon(
                             imageVector = LocalIcons.current.Settings,
-                            contentDescription = "Settings",
+                            contentDescription = stringResource(R.string.settings),
                             tint = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
                         )
@@ -257,7 +257,7 @@ fun DeviceListScreen(
                         }
                     }
 
-                val connectingShapes = remember {
+                val connectingShapes = remember(design.system, squirclePolygon) {
                     if (design.system == DesignSystem.Apple) {
                         listOf(squirclePolygon)
                     } else {
@@ -274,7 +274,7 @@ fun DeviceListScreen(
                     }
                 }
 
-                val connectingMorphs = remember {
+                val connectingMorphs = remember(connectingShapes) {
                     buildList {
                         connectingShapes.zipWithNext { a, b ->
                             add(Morph(a, b))
@@ -287,7 +287,7 @@ fun DeviceListScreen(
 
                 var pressed by remember { mutableStateOf(false) }
 
-                val touchMorph = remember {
+                val touchMorph = remember(connectionState) {
                     Morph(
                         if (connectionState == ConnectionState.CONNECTED) MaterialShapes.SoftBurst.normalized() else MaterialShapes.Circle.normalized(),
                         MaterialShapes.Cookie4Sided.normalized()
@@ -488,7 +488,7 @@ fun DeviceListScreen(
                             Box(
                                 modifier = Modifier
                                     .size(72.dp)
-                                    .pointerInput(Unit) {
+                                    .pointerInput(macAddress, connectionState) {
                                         detectTapGestures(
                                             onPress = {
                                                 pressed = true
@@ -638,7 +638,7 @@ fun DeviceListScreen(
                                 val conversationAwarenessCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
                                 val hrmCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.HRM)
 
-                                if (conversationAwarenessCapability || hrmCapability) {
+                                if (listeningModeCapability || conversationAwarenessCapability || hrmCapability) {
                                     StyledList {
                                         if (listeningModeCapability) {
                                             styledListItem(

@@ -34,7 +34,7 @@
     <string name="personalized_volume">Персональная громкость</string>
     <string name="personalized_volume_description">Автоматически подстраивает громкость медиа под уровень окружающего шума.</string>
     <string name="noise_cancellation_single_airpod">Шумоподавление в одном наушнике</string>
-    <string name="noise_cancellation_single_airpod_description">Разрешить включение шумоподавления, когда в ухе находится только один AirPod.</string>
+    <string name="noise_cancellation_single_airpod_description">Разрешить включение шумоподавления, когда в ухе находится только один наушник AirPods.</string>
     <string name="volume_control">Управление громкостью</string>
     <string name="volume_control_description">Регулируйте громкость свайпами вверх и вниз по сенсорной панели на ножке AirPods Pro.</string>
 
@@ -141,7 +141,7 @@
     <string name="slower">Медленнее</string>
     <string name="slowest">Максимально медленно</string>
     <string name="shorter">Короче</string>
-    <string name="shortest">Минимальная</string>
+    <string name="shortest">Максимально коротко</string>
     <string name="longer">Дольше</string>
     <string name="longest">Максимально долго</string>
     <string name="darker">Мягче</string>
@@ -234,7 +234,7 @@
     <string name="serial_number">Серийный номер</string>
     <string name="version">Версия</string>
 
-    <string name="hearing_health">Защита слуха</string>
+    <string name="hearing_health">Здоровье слуха</string>
     <string name="hearing_protection">Защита слуха</string>
     <string name="workspace_use">Ограничение громкости</string>
     <string name="ppe">Защита EN 352 (82 дБА)</string>
@@ -276,7 +276,7 @@
     <string name="requires_xposed">требует Xposed</string>
     <string name="bypass_compatibility_check">Пропустить проверку совместимости</string>
     <string name="bypass_compatiblity_check_confirmation">Вы уверены, что устройство поддерживает работу нативно или через Xposed?</string>
-    <string name="not_supported">Проверка совместимости</string>
+    <string name="not_supported">Совместимость</string>
     <string name="check_the_repository_for_more_info">Некоторые версии Android ограничивают работу Bluetooth-стека без Root/Xposed.\n\nНативная работа без Root поддерживается на:\n• Google Pixel с Android 16 (мартовское обновление и новее)\n• Google Pixel на Android 17 (Pixel 11 и новее)\n• Устройствах OnePlus / Oppo с Android 16+</string>
     <string name="name_your_own_price">Свободная сборка</string>
     <string name="compatibility_play_dialog_confirmation">Устройство может требовать Android 16/17 или модуль Xposed. Подтвердите продолжение.</string>
@@ -312,7 +312,7 @@
     <string name="reconnecting">Переподключение…</string>
     <string name="tap_to_reconnect">Нажмите для переподключения</string>
     <string name="permissions">Разрешения</string>
-    <string name="privacy_policy">Приватность</string>
+    <string name="privacy_policy">Конфиденциальность</string>
     <string name="i_agree">Продолжить</string>
 
     <string name="recorder">Диктофон</string>
@@ -338,7 +338,7 @@
     <string name="error_opening_github_link">Не удалось открыть ссылку GitHub</string>
 
     <string name="scanMode">Режим сканирования</string>
-    <string name="ble_settings">Настройки BLE-сканирования</string>
+    <string name="ble_settings">Настройки BLE</string>
     <string name="do_not_change">Меняйте эти параметры, только если точно понимаете их влияние на автономность.</string>
     <string name="low_power">Экономичный</string>
     <string name="ble_scan_mode_low_power_description">Минимальный расход батареи</string>
@@ -368,7 +368,7 @@
     <string name="permission_description_overlay">Всплывающая карточка при открытии кейса и Динамический остров.</string>
 
     <string name="swipe_anywhere_to_go_back">Жест «Назад» из любой точки экрана</string>
-    <string name="use_highest_refresh_rate">Максимальная частота экрана (120 Гц)</string>
+    <string name="use_highest_refresh_rate">Максимальная частота экрана</string>
     <string name="debug_mode_description">Показывает диагностические пакеты и дополнительные инструменты.</string>
     <string name="interaction">Жесты и экран</string>
 
@@ -397,7 +397,7 @@
     <string name="font_scale">Масштаб шрифта</string>
 
     <string name="island_settings">Динамический остров</string>
-    <string name="accessibility_service_description">Авто-режимы по приложениям, пульт камеры и интерактивный Динамический остров.</string>
+    <string name="accessibility_service_description">Авторежимы по приложениям, пульт камеры и интерактивный Динамический остров.</string>
     <string name="size_and_position">Размер и положение</string>
     <string name="press_and_hold">Удержание</string>
     <string name="customize">Внешний вид</string>
@@ -441,8 +441,8 @@
     <string name="reset_island_settings">Сбросить настройки «Острова»</string>
     <string name="mute_unmute_notice">Отключение микрофона с ножки AirPods во время звонка может не работать из-за ограничений Bluetooth-стека Android.</string>
     <string name="compatibility_check_bypassed">Проверка совместимости отключена. Продолжаем работу.</string>
-    <string name="not_compatible_update">Ваше тестовое устройство не входит в список нативных профилей Android 17.</string>
-    <string name="not_compatible_description">Нативная работа без Root поддерживается на:\n• Google Pixel с Android 16 (мартовское обновление+) и Android 17 (Pixel 11)\n• OnePlus и Oppo с Android 16+\n• Других устройствах с Android 17+\n\nНа тестовом телефоне можно пропустить эту проверку кнопкой ниже.</string>
+    <string name="not_compatible_update">Ваше устройство пока не поддерживает нативную работу без Root.</string>
+    <string name="not_compatible_description">Нативная работа без Root поддерживается на:\n• Google Pixel с Android 16 (мартовское обновление+) и Android 17 (Pixel 11 и новее)\n• OnePlus и Oppo с Android 16+\n• Других устройствах с Android 17+\n\nЕсли система поддерживается, можно пропустить эту проверку кнопкой ниже.</string>
 
     <string name="eq_low">Низы</string>
     <string name="eq_mid">Середина</string>
@@ -460,7 +460,7 @@
     <string name="blur_style_ultra_thick">Максимальное</string>
     <string name="use_progressive_blur_for_top_bar">Плавное размытие верхней панели</string>
     <string name="color">Цвета и тема</string>
-    <string name="blur_and_glass_effects">Размытие и эффект стекла</string>
+    <string name="blur_and_glass_effects">Размытие и стекло</string>
     <string name="blur_content_behind_top_bar">Размывать контент под заголовком</string>
     <string name="black_background">Чисто-чёрный фон (AMOLED)</string>
     <string name="black_background_description">Заменяет тональный тёмный фон Pixel на чисто-чёрный #000000 в тёмной теме.</string>
@@ -514,10 +514,10 @@
     <string name="gesture_no_detected">Распознан жест «Нет»</string>
     <string name="bpm_unit">уд/мин</string>
     <string name="hr_history_title">История пульса</string>
-    <string name="hr_range_15m">15 мин</string>
-    <string name="hr_range_1h">1 час</string>
-    <string name="hr_range_24h">24 часа</string>
-    <string name="hr_range_7d">7 дней</string>
+    <string name="hr_range_15m">15м</string>
+    <string name="hr_range_1h">1ч</string>
+    <string name="hr_range_24h">24ч</string>
+    <string name="hr_range_7d">7д</string>
     <string name="hr_stat_min">Мин.</string>
     <string name="hr_stat_avg">Средн.</string>
     <string name="hr_stat_max">Макс.</string>
@@ -558,10 +558,10 @@
     <!-- Quick Settings & Shade -->
     <string name="qs_tile_panel_label">Режимы AirPods</string>
     <string name="qs_tile_cycle_label">Режимы · цикл</string>
-    <string name="qs_tile_cycle_subtitle">Нажмите для смены</string>
+    <string name="qs_tile_cycle_subtitle">Сменить режим</string>
     <string name="qs_tile_takeover_label">Перехват AirPods</string>
-    <string name="qs_tile_takeover_subtitle">Вернуть звук на Pixel</string>
-    <string name="qs_tile_takeover_nearby">Рядом · перехватить</string>
+    <string name="qs_tile_takeover_subtitle">Перехват звука</string>
+    <string name="qs_tile_takeover_nearby">Рядом · перехват</string>
     <string name="qs_tile_battery_label">Заряд AirPods</string>
     <string name="qs_tile_conversation_label">Разговор</string>
     <string name="qs_tile_hearing_protection_label">Защита 82 дБ</string>
@@ -582,8 +582,8 @@
 
     <string name="qs_sheet_disconnected_hint">AirPods сейчас не подключены к этому смартфону. Нажмите ниже, чтобы перехватить их с ПК или другого устройства.</string>
     <string name="qs_takeover_button">Перехватить</string>
-    <string name="adaptive_less_noise">Тише (больше подавления)</string>
-    <string name="adaptive_more_noise">Слышнее окружение</string>
+    <string name="adaptive_less_noise">Меньше шума</string>
+    <string name="adaptive_more_noise">Больше звуков</string>
 
     <string name="qs_settings_title">Шторка и плитки Pixel</string>
     <string name="qs_settings_home_subtitle">7 динамических плиток 1×1 / 2×1, панель управления и уведомление</string>
@@ -639,7 +639,7 @@
     <string name="find_save_location_toggle">Запоминать место отключения</string>
     <string name="find_save_location_desc">По желанию сохраняет локальные GPS-координаты телефона в момент разрыва Bluetooth.</string>
     <string name="find_last_location_title">Последняя точка на карте</string>
-    <string name="find_save_now">Сохранить сейчас</string>
+    <string name="find_save_now">Сохранить</string>
     <string name="find_no_saved_location">Сохранённых точек пока нет. Включите переключатель выше, чтобы запоминать место последнего отключения.</string>
     <string name="find_open_in_maps">Открыть на карте</string>
     <string name="find_location_saved_toast">Геоточка сохранена</string>
@@ -653,7 +653,7 @@
     <!-- Smart Presets & Automations -->
     <string name="automations_title">Автоматизации</string>
     <string name="automations_short">Профили</string>
-    <string name="automations_home_subtitle">Быстрые сценарии и авто-шумоподавление для приложений</string>
+    <string name="automations_home_subtitle">Быстрые сценарии и автошумоподавление для приложений</string>
     <string name="presets_title">Быстрые профили</string>
     <string name="presets_description">Применяйте режим прослушивания, силу адаптивности и распознавание разговора в одно касание.</string>
     <string name="preset_transit_title">Транспорт / Самолёт</string>
@@ -673,7 +673,7 @@
     <string name="automations_a11y_title">Включите службу спецвозможностей</string>
     <string name="automations_a11y_desc">Чтобы автоматически менять режим при открытии YouTube, музыки или карт, активируйте LibrePods Pixel в системных спецвозможностях.</string>
     <string name="open_accessibility_settings">Открыть спецвозможности</string>
-    <string name="app_rules_title">Авто-режимы по приложениям</string>
+    <string name="app_rules_title">Авторежимы по приложениям</string>
     <string name="app_rules_description">Автоматически включает нужный режим прослушивания при запуске выбранного приложения.</string>
     <string name="app_rules_enable">Включить правила по приложениям</string>
     <string name="app_rules_restore_on_exit">Возвращать прежний режим при выходе</string>
@@ -695,4 +695,18 @@
     <string name="aacp_conflict_title">Канал занят оригинальным LibrePods</string>
     <string name="aacp_conflict_desc">Старое приложение LibrePods удерживает служебное соединение AirPods. Остановите его в настройках (или удалите), чтобы LibrePods Pixel получал заряд и управлял наушниками.</string>
     <string name="aacp_conflict_action">Открыть настройки LibrePods</string>
+
+    <!-- Audit polish & accessibility strings -->
+    <string name="device_notification_channel">Состояние %1$s</string>
+    <string name="dbm_unit">дБм</string>
+    <string name="ms_unit">мс</string>
+    <string name="generic_error">Ошибка</string>
+    <string name="pitch_rate_format">Наклон %+.2f рад/с</string>
+    <string name="yaw_rate_format">Поворот %+.2f рад/с</string>
+    <string name="preview_airpods_name">AirPods Pro (пример)</string>
+    <string name="clear_text">Очистить текст</string>
+    <string name="play_pause">Старт / пауза</string>
+    <string name="previous">Назад</string>
+    <string name="next">Далее</string>
+    <string name="headset">Наушники</string>
 </resources>

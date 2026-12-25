@@ -9,6 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,30 +59,31 @@ class PrivacyPolicyActivity : ComponentActivity() {
             LibrePodsTheme(
                 design = Design(
                     system = settings.designSystem,
-                    iconStyle = settings.iconStyle
+                    colorStyle = settings.colorStyle,
+                    paletteStyle = settings.paletteStyle,
+                    overrideMaterialColor = settings.overrideMaterialColor,
+                    contrastLevel = settings.contrastLevel,
+                    iconStyle = settings.iconStyle,
+                    amoledMode = settings.amoledMode
                 ),
                 accessibilitySettings = settings.accessibilitySettings,
                 fontSettings = settings.fontSettings,
                 darkTheme = darkTheme
             ) {
-//                For demo screenshots
-//                val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
-//                windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-//                windowInsetsController.hide(WindowInsetsCompat.Type.statusBars())
-
                 StyledScaffold(
                     title = stringResource(R.string.privacy_policy),
                     navigateBack = { finish() }
                 ) { topPadding, bottomPadding ->
-                    Column {
+                    Column(modifier = Modifier.fillMaxSize()) {
                         Spacer(modifier = Modifier.height(topPadding))
 
                         Surface(
-                            shape = RoundedCornerShape(52.dp),
+                            shape = RoundedCornerShape(32.dp),
                             modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(52.dp))
-                                .padding(16.dp),
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .clip(RoundedCornerShape(32.dp)),
                             color = MaterialTheme.colorScheme.surfaceContainer
                         ) {
                             PrivacyPolicyPage { finish() }

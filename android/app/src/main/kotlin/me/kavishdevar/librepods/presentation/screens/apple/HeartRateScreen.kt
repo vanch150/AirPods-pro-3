@@ -66,7 +66,7 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateRecord
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
@@ -149,8 +149,8 @@ fun HeartRateScreen(
                 }
                 if (design.system == DesignSystem.Material) {
                     FilledTonalIconToggleButton(
-                        checked = state.hrmState == BuddyState.ACTIVE,
-                        onCheckedChange = { if (it) startHr() else stopHr() },
+                        checked = state.hrmState != BuddyState.INACTIVE,
+                        onCheckedChange = { if (state.hrmState == BuddyState.INACTIVE) startHr() else stopHr() },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Uniform)),
@@ -214,55 +214,69 @@ fun HeartRateScreen(
                     }
 
                     BuddyState.ACTIVE -> {
+                        val currentHr = state.currentHeartRate
                         StyledListItem(
                             onClick = null,
                             content = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val bpm = state.currentHeartRate?.bpm ?: 0
-                                    bpm.toString().forEachIndexed { index, digit ->
-                                        AnimatedContent(
-                                            targetState = digit,
-                                            transitionSpec = {
-                                                (
-                                                    slideInVertically(
-                                                        animationSpec = fastSpatialSpecIntOffset,
-                                                        initialOffsetY = { it }
-                                                    ) + fadeIn(fastSpatialSpecFloat)
-                                                ) togetherWith (
-                                                    slideOutVertically(
-                                                        animationSpec = fastSpatialSpecIntOffset,
-                                                        targetOffsetY = { -it }
-                                                    ) + fadeOut(fastSpatialSpecFloat)
+                                    if (currentHr != null) {
+                                        currentHr.bpm.toString().forEachIndexed { index, digit ->
+                                            AnimatedContent(
+                                                targetState = digit,
+                                                transitionSpec = {
+                                                    (
+                                                        slideInVertically(
+                                                            animationSpec = fastSpatialSpecIntOffset,
+                                                            initialOffsetY = { it }
+                                                        ) + fadeIn(fastSpatialSpecFloat)
+                                                    ) togetherWith (
+                                                        slideOutVertically(
+                                                            animationSpec = fastSpatialSpecIntOffset,
+                                                            targetOffsetY = { -it }
+                                                        ) + fadeOut(fastSpatialSpecFloat)
+                                                    )
+                                                },
+                                                label = "bpm_digit_$index"
+                                            ) { value ->
+                                                Text(
+                                                    text = value.toString(),
+                                                    style = MaterialTheme.typography.headlineMediumEmphasized
                                                 )
-                                            },
-                                            label = "bpm_digit_$index"
-                                        ) { value ->
-                                            Text(
-                                                text = value.toString(),
-                                                style = MaterialTheme.typography.headlineMediumEmphasized
-                                            )
+                                            }
                                         }
-                                    }
 
-                                    Text(
-                                        text = " ${stringResource(R.string.bpm_unit)}",
-                                        style = MaterialTheme.typography.headlineMediumEmphasized
-                                    )
+                                        Text(
+                                            text = " ${stringResource(R.string.bpm_unit)}",
+                                            style = MaterialTheme.typography.headlineMediumEmphasized
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "—",
+                                            style = MaterialTheme.typography.headlineMediumEmphasized
+                                        )
+                                    }
                                 }
                             },
                             supportingContent = {
-                                val locale = LocalLocale.current.platformLocale
-                                val timePattern = DateFormat.getBestDateTimePattern(locale, "jms")
-                                val formatter = remember(timePattern) { DateTimeFormatter.ofPattern(timePattern) }
-                                val timeString = formatter.format(
-                                    Instant.ofEpochMilli(
-                                        state.currentHeartRate?.timestamp?.toEpochMilliseconds() ?: 0
-                                    ).atZone(ZoneId.systemDefault())
-                                )
-                                Text(
-                                    text = timeString,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                if (currentHr != null) {
+                                    val locale = LocalLocale.current.platformLocale
+                                    val timePattern = DateFormat.getBestDateTimePattern(locale, "jms")
+                                    val formatter = remember(timePattern) { DateTimeFormatter.ofPattern(timePattern) }
+                                    val timeString = formatter.format(
+                                        Instant.ofEpochMilli(
+                                            currentHr.timestamp.toEpochMilliseconds()
+                                        ).atZone(ZoneId.systemDefault())
+                                    )
+                                    Text(
+                                        text = timeString,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                } else {
+                                    Text(
+                                        text = stringResource(R.string.waiting_ellipsis),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             },
                             leadingContent = {
                                 Box(
@@ -345,24 +359,27 @@ fun HeartRateScreen(
                 )
             }
 
-            val sliderValue = remember(settings.hrmAlertThreshold) {
+            var sliderValue by remember(settings.hrmAlertThreshold) {
                 mutableFloatStateOf(settings.hrmAlertThreshold.toFloat())
             }
+            var userAdjustedThreshold by remember { mutableStateOf(false) }
 
-            LaunchedEffect(sliderValue) {
-                snapshotFlow { sliderValue.floatValue }
-                    .debounce(250.milliseconds)
-                    .collect { value ->
-                        updateSettings { it.copy(hrmAlertThreshold = value.toInt()) }
-                    }
+            LaunchedEffect(sliderValue, userAdjustedThreshold) {
+                if (!userAdjustedThreshold) return@LaunchedEffect
+                delay(250.milliseconds)
+                updateSettings { it.copy(hrmAlertThreshold = sliderValue.roundToInt()) }
+                userAdjustedThreshold = false
             }
 
             StyledSlider(
                 label = stringResource(R.string.heart_rate_alert_threshold),
-                value = sliderValue.floatValue,
-                onValueChange = { sliderValue.floatValue = it },
+                value = sliderValue,
+                onValueChange = {
+                    sliderValue = it
+                    userAdjustedThreshold = true
+                },
                 valueRange = 120f..200f,
-                description = "${sliderValue.floatValue.roundToInt()} ${stringResource(R.string.bpm_unit)}",
+                description = "${sliderValue.roundToInt()} ${stringResource(R.string.bpm_unit)}",
                 independent = true
             )
 

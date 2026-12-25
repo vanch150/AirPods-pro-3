@@ -123,6 +123,7 @@ android {
         }
         create("pixel11Armv9") {
             dimension = "arch"
+            buildConfigField("String", "ARCH_LABEL", "\"ARMv9.2 (Pixel 11)\"")
             externalNativeBuild {
                 cmake {
                     arguments += "-DLIBREPODS_TARGET_ARCH=armv9"
@@ -131,6 +132,7 @@ android {
         }
         create("universalArm64") {
             dimension = "arch"
+            buildConfigField("String", "ARCH_LABEL", "\"ARM64 (Universal)\"")
             externalNativeBuild {
                 cmake {
                     arguments += "-DLIBREPODS_TARGET_ARCH=armv8"

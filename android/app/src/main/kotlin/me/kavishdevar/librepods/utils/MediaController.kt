@@ -68,17 +68,20 @@ object MediaController {
 
     private var musicPlayed: () -> Unit = {}
 
+    @Volatile
+    private var volumeTransitionRunnable: Runnable? = null
+
     fun initialize(audioManager: AudioManager, sharedPreferences: SharedPreferences, localMac: String?, musicPlayed: () -> Unit) {
         this.localMac = localMac
+        this.musicPlayed = musicPlayed
         if (this::audioManager.isInitialized) {
             return
         }
         this.audioManager = audioManager
         this.sharedPreferences = sharedPreferences
-        this.musicPlayed = MediaController.musicPlayed
         Log.d("MediaController", "Initializing MediaController")
         relativeVolume = sharedPreferences.getBoolean("relative_conversation_awareness_volume", false)
-        conversationAwarenessVolume = sharedPreferences.getInt("conversation_awareness_volume", (audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) / 0.4).toInt())
+        conversationAwarenessVolume = sharedPreferences.getInt("conversation_awareness_volume", (audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.4).toInt())
         conversationAwarenessPauseMusic = sharedPreferences.getBoolean("conversation_awareness_pause_music", false)
 
         preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -176,11 +179,6 @@ object MediaController {
             }
 
             if (configs != null && !iPausedTheMedia) {
-                if (localMac.isNullOrBlank()) return
-//                ServiceManager.getService()?.aacpManager?.sendMediaInformataion(
-//                    localMac,
-//                    isActive
-//                )
                 Log.d("MediaController", "User changed media state themselves; will wait for ear detection pause before auto-play")
                 handler.postDelayed({
                     userPlayedTheMedia = audioManager.isMusicActive
@@ -210,6 +208,7 @@ object MediaController {
 
     @Synchronized
     fun getMusicActive(): Boolean {
+        if (!this::audioManager.isInitialized) return false
         return audioManager.isMusicActive
     }
 
@@ -351,9 +350,18 @@ object MediaController {
 //    }
 
     @Synchronized
-    fun setVolume(volumePercent: Int) {
+    fun setVolume(volumePercent: Int, relative: Boolean = false) {
+        if (!this::audioManager.isInitialized) return
         val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val targetVolume = maxVolume * volumePercent / 100
+        val clampedPercent = volumePercent.coerceIn(0, 100)
+        val base = initialVolume ?: audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val computed = if (relative) {
+            (base * clampedPercent) / 100
+        } else {
+            (maxVolume * clampedPercent) / 100
+        }
+        // Conversation Awareness should never increase volume above the user's original level
+        val targetVolume = computed.coerceIn(0, base)
 
         smoothVolumeTransition(
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC),
@@ -362,44 +370,61 @@ object MediaController {
     }
 
     @Synchronized
-    fun startSpeaking() {
+    fun startSpeaking(pauseMusic: Boolean = false) {
+        if (!this::audioManager.isInitialized) return
         if (initialVolume == null) {
             initialVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        }
+        if (pauseMusic) {
+            sendPause(force = true)
         }
 
         Log.d(
             "MediaController",
-            "Starting speaking, initial volume: $initialVolume",
+            "Starting speaking, initial volume: $initialVolume, pauseMusic=$pauseMusic",
         )
     }
 
-
     @Synchronized
-    fun stopSpeaking() {
+    fun stopSpeaking(resumeMusic: Boolean = false) {
+        if (!this::audioManager.isInitialized) return
         val original = initialVolume ?: return
 
         smoothVolumeTransition(
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC),
             original,
         )
+        if (resumeMusic) {
+            sendPlay()
+        }
 
         initialVolume = null
     }
 
     private fun smoothVolumeTransition(fromVolume: Int, toVolume: Int) {
+        volumeTransitionRunnable?.let { handler.removeCallbacks(it) }
+        volumeTransitionRunnable = null
+        if (fromVolume == toVolume) return
+
         Log.d("MediaController", "Smooth volume transition from $fromVolume to $toVolume")
         val step = if (fromVolume < toVolume) 1 else -1
         val delay = 50L
         var currentVolume = fromVolume
 
-        handler.post(object : Runnable {
+        val runnable = object : Runnable {
             override fun run() {
                 if (currentVolume != toVolume) {
                     currentVolume += step
                     audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, currentVolume, 0)
                     handler.postDelayed(this, delay)
+                } else {
+                    if (volumeTransitionRunnable === this) {
+                        volumeTransitionRunnable = null
+                    }
                 }
             }
-        })
+        }
+        volumeTransitionRunnable = runnable
+        handler.post(runnable)
     }
 }

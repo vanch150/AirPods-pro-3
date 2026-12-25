@@ -18,10 +18,8 @@
 
 package me.kavishdevar.librepods.services
 
-import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
-import android.os.Build
 import android.service.quicksettings.Tile
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.ConnectionState
@@ -29,6 +27,7 @@ import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
 import me.kavishdevar.librepods.presentation.activities.QuickSettingsDialogActivity
 import me.kavishdevar.librepods.services.qs.ReactiveAirPodsTileService
+import me.kavishdevar.librepods.services.qs.launchActivityUnlocking
 
 /**
  * Primary dynamic Quick Settings tile ("Режимы AirPods").
@@ -53,22 +52,10 @@ class AirPodsQSService : ReactiveAirPodsTileService() {
         val intent = Intent(this, QuickSettingsDialogActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            1001,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startActivityAndCollapse(pendingIntent)
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
-        }
+        launchActivityUnlocking(1001, intent)
     }
 
     override fun updateTile() {
-        val tile = qsTile ?: return
         val config = PixelPrefsRepository.getInstance(this).config.value
         val device = AirPodsRuntimeHub.primaryAppleDevice()
 
@@ -79,35 +66,43 @@ class AirPodsQSService : ReactiveAirPodsTileService() {
                 val batterySummary = if (config.qsShowBatteryInSubtitle) {
                     AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
                 } else ""
-
-                tile.state = if (mode == 1) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-                tile.label = modeLabel
-                tile.subtitle = batterySummary.ifBlank { device.metadata.value.name }
-                tile.icon = Icon.createWithResource(this, AirPodsRuntimeHub.modeIconRes(mode))
-                tile.contentDescription = "$modeLabel, ${tile.subtitle}"
-                tile.stateDescription = modeLabel
+                val stateVal = if (mode == 1) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
+                val subtitle = batterySummary.ifBlank { device.metadata.value.name.ifBlank { "AirPods" } }
+                val iconRes = AirPodsRuntimeHub.modeIconRes(mode)
+                commitTileIfChanged("p:$stateVal:$modeLabel:$subtitle:$iconRes") { tile ->
+                    tile.state = stateVal
+                    tile.label = modeLabel
+                    tile.subtitle = subtitle
+                    tile.icon = Icon.createWithResource(this, iconRes)
+                    tile.contentDescription = "$modeLabel, $subtitle"
+                    tile.stateDescription = modeLabel
+                }
             }
 
             ConnectionState.AVAILABLE, ConnectionState.CONNECTING -> {
                 val batterySummary = AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
-                tile.state = Tile.STATE_INACTIVE
-                tile.label = device.metadata.value.name.ifBlank { getString(R.string.qs_tile_panel_label) }
-                tile.subtitle = batterySummary.ifBlank { getString(R.string.qs_status_nearby) }
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_airpods)
-                tile.stateDescription = getString(R.string.qs_status_nearby)
+                val label = device.metadata.value.name.ifBlank { getString(R.string.qs_tile_panel_label) }
+                val subtitle = batterySummary.ifBlank { getString(R.string.qs_status_nearby) }
+                commitTileIfChanged("p:av:$label:$subtitle") { tile ->
+                    tile.state = Tile.STATE_INACTIVE
+                    tile.label = label
+                    tile.subtitle = subtitle
+                    tile.icon = Icon.createWithResource(this, R.drawable.ic_airpods)
+                    tile.stateDescription = getString(R.string.qs_status_nearby)
+                }
             }
 
             else -> {
-                tile.state = Tile.STATE_INACTIVE
-                tile.label = getString(R.string.qs_tile_panel_label)
-                tile.subtitle = getString(R.string.qs_status_disconnected)
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_airpods)
-                tile.stateDescription = getString(R.string.qs_status_disconnected)
+                val label = getString(R.string.qs_tile_panel_label)
+                val subtitle = getString(R.string.qs_status_disconnected)
+                commitTileIfChanged("p:disc:$label:$subtitle") { tile ->
+                    tile.state = Tile.STATE_INACTIVE
+                    tile.label = label
+                    tile.subtitle = subtitle
+                    tile.icon = Icon.createWithResource(this, R.drawable.ic_airpods)
+                    tile.stateDescription = subtitle
+                }
             }
         }
-
-        try {
-            tile.updateTile()
-        } catch (_: Exception) {}
     }
 }

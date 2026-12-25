@@ -662,4 +662,18 @@
     <string name="aacp_conflict_title">Original LibrePods is holding AirPods</string>
     <string name="aacp_conflict_desc">Another LibrePods instance is occupying the AirPods control channel. Force-stop or uninstall the original app so LibrePods Pixel receives battery and settings.</string>
     <string name="aacp_conflict_action">Open original LibrePods settings</string>
+
+    <!-- Audit polish & accessibility strings -->
+    <string name="device_notification_channel">%1$s status</string>
+    <string name="dbm_unit">dBm</string>
+    <string name="ms_unit">ms</string>
+    <string name="generic_error">Error</string>
+    <string name="pitch_rate_format">Pitch %+.2f rad/s</string>
+    <string name="yaw_rate_format">Yaw %+.2f rad/s</string>
+    <string name="preview_airpods_name">AirPods Pro (Preview)</string>
+    <string name="clear_text">Clear text</string>
+    <string name="play_pause">Play or pause</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="headset">Headset</string>
 </resources>

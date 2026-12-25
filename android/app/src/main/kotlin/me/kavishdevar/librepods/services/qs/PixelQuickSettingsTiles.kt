@@ -29,16 +29,31 @@ import kotlin.math.roundToInt
  */
 abstract class ReactiveAirPodsTileService : TileService() {
     private var listeningScope: CoroutineScope? = null
+    private var lastRenderKey: String? = null
+
+    protected open val observeBleSightings: Boolean = false
 
     protected abstract fun updateTile()
 
+    protected fun commitTileIfChanged(renderKey: String, apply: (Tile) -> Unit) {
+        val tile = qsTile ?: return
+        if (lastRenderKey == renderKey) return
+        apply(tile)
+        try {
+            tile.updateTile()
+            lastRenderKey = renderKey
+        } catch (_: Exception) {}
+    }
+
     override fun onTileAdded() {
         super.onTileAdded()
+        lastRenderKey = null
         updateTile()
     }
 
     override fun onStartListening() {
         super.onStartListening()
+        lastRenderKey = null
         updateTile()
 
         listeningScope?.cancel()
@@ -59,9 +74,11 @@ abstract class ReactiveAirPodsTileService : TileService() {
             }
         }
 
-        scope.launch {
-            AirPodsRuntimeHub.bleSightings.collect {
-                updateTile()
+        if (observeBleSightings) {
+            scope.launch {
+                AirPodsRuntimeHub.bleSightings.collect {
+                    updateTile()
+                }
             }
         }
 
@@ -75,13 +92,37 @@ abstract class ReactiveAirPodsTileService : TileService() {
     override fun onStopListening() {
         listeningScope?.cancel()
         listeningScope = null
+        lastRenderKey = null
         super.onStopListening()
     }
 
     override fun onDestroy() {
         listeningScope?.cancel()
         listeningScope = null
+        lastRenderKey = null
         super.onDestroy()
+    }
+}
+
+internal fun TileService.launchActivityUnlocking(requestCode: Int, intent: Intent) {
+    val pi = PendingIntent.getActivity(
+        this,
+        requestCode,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val launcher = Runnable {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(pi)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+    if (isLocked) {
+        unlockAndRun(launcher)
+    } else {
+        launcher.run()
     }
 }
 
@@ -89,18 +130,7 @@ private fun TileService.launchSheet(requestCode: Int) {
     val intent = Intent(this, QuickSettingsDialogActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
-    val pi = PendingIntent.getActivity(
-        this,
-        requestCode,
-        intent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        startActivityAndCollapse(pi)
-    } else {
-        @Suppress("DEPRECATION")
-        startActivityAndCollapse(intent)
-    }
+    launchActivityUnlocking(requestCode, intent)
 }
 
 private fun TileService.launchMainRoute(route: String, requestCode: Int) {
@@ -108,18 +138,7 @@ private fun TileService.launchMainRoute(route: String, requestCode: Int) {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         putExtra(LibrePodsIntents.Extras.OPEN_ROUTE, route)
     }
-    val pi = PendingIntent.getActivity(
-        this,
-        requestCode,
-        intent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        startActivityAndCollapse(pi)
-    } else {
-        @Suppress("DEPRECATION")
-        startActivityAndCollapse(intent)
-    }
+    launchActivityUnlocking(requestCode, intent)
 }
 
 /**
@@ -138,24 +157,31 @@ class AirPodsCycleModeTileService : ReactiveAirPodsTileService() {
     }
 
     override fun updateTile() {
-        val tile = qsTile ?: return
         val device = AirPodsRuntimeHub.primaryAppleDevice()
         if (device?.connectionState?.value == ConnectionState.CONNECTED) {
             val mode = AirPodsRuntimeHub.currentListeningMode(device)
             val modeName = AirPodsRuntimeHub.modeShortLabel(this, mode)
-            tile.state = if (mode == 1) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-            tile.label = modeName
-            tile.subtitle = getString(R.string.qs_tile_cycle_subtitle)
-            tile.icon = Icon.createWithResource(this, AirPodsRuntimeHub.modeIconRes(mode))
-            tile.stateDescription = modeName
+            val stateVal = if (mode == 1) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
+            val subtitle = getString(R.string.qs_tile_cycle_subtitle)
+            val iconRes = AirPodsRuntimeHub.modeIconRes(mode)
+            commitTileIfChanged("c:$stateVal:$modeName:$subtitle:$iconRes") { tile ->
+                tile.state = stateVal
+                tile.label = modeName
+                tile.subtitle = subtitle
+                tile.icon = Icon.createWithResource(this, iconRes)
+                tile.stateDescription = modeName
+            }
         } else {
-            tile.state = Tile.STATE_INACTIVE
-            tile.label = getString(R.string.qs_tile_cycle_label)
-            tile.subtitle = getString(R.string.qs_status_disconnected)
-            tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_anc)
-            tile.stateDescription = getString(R.string.qs_status_disconnected)
+            val label = getString(R.string.qs_tile_cycle_label)
+            val subtitle = getString(R.string.qs_status_disconnected)
+            commitTileIfChanged("d:$label:$subtitle") { tile ->
+                tile.state = Tile.STATE_INACTIVE
+                tile.label = label
+                tile.subtitle = subtitle
+                tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_anc)
+                tile.stateDescription = subtitle
+            }
         }
-        try { tile.updateTile() } catch (_: Exception) {}
     }
 }
 
@@ -163,6 +189,14 @@ class AirPodsCycleModeTileService : ReactiveAirPodsTileService() {
  * Tile 3: One-tap AirPods takeover/connect back from Windows PC or other devices.
  */
 class AirPodsTakeoverTileService : ReactiveAirPodsTileService() {
+    private var cachedBondedName: String? = null
+    private var bondedChecked = false
+
+    override fun onStartListening() {
+        bondedChecked = false
+        super.onStartListening()
+    }
+
     override fun onClick() {
         super.onClick()
         val device = AirPodsRuntimeHub.primaryAppleDevice()
@@ -174,51 +208,68 @@ class AirPodsTakeoverTileService : ReactiveAirPodsTileService() {
     }
 
     override fun updateTile() {
-        val tile = qsTile ?: return
         val device = AirPodsRuntimeHub.primaryAppleDevice()
         val state = device?.connectionState?.value
         when (state) {
             ConnectionState.CONNECTED -> {
                 val battery = AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
-                tile.state = Tile.STATE_ACTIVE
-                tile.label = device.metadata.value.name.ifBlank { "AirPods" }
-                tile.subtitle = battery.ifBlank { getString(R.string.island_connected_text) }
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_airpods)
-                tile.stateDescription = getString(R.string.island_connected_text)
+                val label = device.metadata.value.name.ifBlank { "AirPods" }
+                val subtitle = battery.ifBlank { getString(R.string.island_connected_text) }
+                commitTileIfChanged("conn:$label:$subtitle") { tile ->
+                    tile.state = Tile.STATE_ACTIVE
+                    tile.label = label
+                    tile.subtitle = subtitle
+                    tile.icon = Icon.createWithResource(this, R.drawable.ic_airpods)
+                    tile.stateDescription = getString(R.string.island_connected_text)
+                }
             }
 
             ConnectionState.CONNECTING -> {
-                tile.state = Tile.STATE_ACTIVE
-                tile.label = getString(R.string.connecting)
-                tile.subtitle = device.metadata.value.name
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
-                tile.stateDescription = getString(R.string.connecting)
+                val label = getString(R.string.connecting)
+                val subtitle = device.metadata.value.name.ifBlank { "AirPods" }
+                commitTileIfChanged("ing:$label:$subtitle") { tile ->
+                    tile.state = Tile.STATE_ACTIVE
+                    tile.label = label
+                    tile.subtitle = subtitle
+                    tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
+                    tile.stateDescription = label
+                }
             }
 
             ConnectionState.AVAILABLE -> {
-                tile.state = Tile.STATE_INACTIVE
-                tile.label = getString(R.string.qs_tile_takeover_label)
-                tile.subtitle = getString(R.string.qs_tile_takeover_nearby)
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
-                tile.stateDescription = getString(R.string.qs_tile_takeover_nearby)
+                val label = getString(R.string.qs_tile_takeover_label)
+                val subtitle = getString(R.string.qs_tile_takeover_nearby)
+                commitTileIfChanged("avail:$label:$subtitle") { tile ->
+                    tile.state = Tile.STATE_INACTIVE
+                    tile.label = label
+                    tile.subtitle = subtitle
+                    tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
+                    tile.stateDescription = subtitle
+                }
             }
 
             else -> {
-                val bonded = AirPodsRuntimeHub.findAnyBondedAppleDevice(this)
-                tile.state = Tile.STATE_INACTIVE
-                tile.label = getString(R.string.qs_tile_takeover_label)
-                tile.subtitle = bonded?.name ?: getString(R.string.qs_tile_takeover_subtitle)
-                tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
-                tile.stateDescription = getString(R.string.qs_status_disconnected)
+                if (!bondedChecked) {
+                    bondedChecked = true
+                    cachedBondedName = AirPodsRuntimeHub.findAnyBondedAppleDevice(this)?.name
+                }
+                val label = getString(R.string.qs_tile_takeover_label)
+                val subtitle = cachedBondedName ?: getString(R.string.qs_tile_takeover_subtitle)
+                commitTileIfChanged("disc:$label:$subtitle") { tile ->
+                    tile.state = Tile.STATE_INACTIVE
+                    tile.label = label
+                    tile.subtitle = subtitle
+                    tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
+                    tile.stateDescription = getString(R.string.qs_status_disconnected)
+                }
             }
         }
-        try { tile.updateTile() } catch (_: Exception) {}
     }
 }
 
 /**
  * Tile 4: Live Battery Gauge tile!
- * 1x1 renders a dynamic circular gauge with exact percentage; 2x1 shows L/R and Case charge.
+ * 1x1 renders a cached dynamic circular gauge with exact percentage; 2x1 shows L/R and Case charge.
  * Always remains tappable (STATE_INACTIVE when no data) to open Quick Control Sheet.
  */
 class AirPodsBatteryTileService : ReactiveAirPodsTileService() {
@@ -228,17 +279,14 @@ class AirPodsBatteryTileService : ReactiveAirPodsTileService() {
     }
 
     override fun updateTile() {
-        val tile = qsTile ?: return
         val device = AirPodsRuntimeHub.primaryAppleDevice()
         val batteries = device?.state?.value?.battery.orEmpty()
         val (lowestLevel, charging) = AirPodsRuntimeHub.lowestBudBattery(batteries)
 
-        tile.icon = QsDynamicIconRenderer.createBatteryGaugeIcon(lowestLevel, charging)
-
         if (lowestLevel != null) {
-            val left = batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.level in 1..100 }
-            val right = batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.level in 1..100 }
-            val caseBat = batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.level in 1..100 }
+            val left = batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.level in 1..100 && it.status != me.kavishdevar.librepods.core.devices.BatteryStatus.DISCONNECTED }
+            val right = batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.level in 1..100 && it.status != me.kavishdevar.librepods.core.devices.BatteryStatus.DISCONNECTED }
+            val caseBat = batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.level in 1..100 && it.status != me.kavishdevar.librepods.core.devices.BatteryStatus.DISCONNECTED }
 
             val lPref = getString(R.string.battery_prefix_left)
             val rPref = getString(R.string.battery_prefix_right)
@@ -249,22 +297,31 @@ class AirPodsBatteryTileService : ReactiveAirPodsTileService() {
                 right?.let { "$rPref ${it.level}%" }
             ).joinToString(" · ")
 
-            tile.state = if (device?.connectionState?.value == ConnectionState.CONNECTED) {
+            val stateVal = if (device?.connectionState?.value == ConnectionState.CONNECTED) {
                 Tile.STATE_ACTIVE
             } else {
                 Tile.STATE_INACTIVE
             }
-            tile.label = budsText.ifBlank { getString(R.string.qs_tile_battery_label) }
-            tile.subtitle = caseBat?.let { "$cPref ${it.level}%" } ?: (device?.metadata?.value?.name ?: "")
-            tile.stateDescription = "$lowestLevel%"
+            val label = budsText.ifBlank { getString(R.string.qs_tile_battery_label) }
+            val subtitle = caseBat?.let { "$cPref ${it.level}%" } ?: (device?.metadata?.value?.name?.ifBlank { "AirPods" } ?: "")
+            commitTileIfChanged("b:$stateVal:$lowestLevel:$charging:$label:$subtitle") { tile ->
+                tile.icon = QsDynamicIconRenderer.createBatteryGaugeIcon(lowestLevel, charging)
+                tile.state = stateVal
+                tile.label = label
+                tile.subtitle = subtitle
+                tile.stateDescription = "$lowestLevel%"
+            }
         } else {
-            tile.state = Tile.STATE_INACTIVE
-            tile.label = getString(R.string.qs_tile_battery_label)
-            tile.subtitle = getString(R.string.qs_status_no_data)
-            tile.stateDescription = getString(R.string.qs_status_no_data)
+            val label = getString(R.string.qs_tile_battery_label)
+            val subtitle = getString(R.string.qs_status_no_data)
+            commitTileIfChanged("b:none:$label:$subtitle") { tile ->
+                tile.icon = QsDynamicIconRenderer.createBatteryGaugeIcon(null, false)
+                tile.state = Tile.STATE_INACTIVE
+                tile.label = label
+                tile.subtitle = subtitle
+                tile.stateDescription = subtitle
+            }
         }
-
-        try { tile.updateTile() } catch (_: Exception) {}
     }
 }
 
@@ -281,21 +338,29 @@ class AirPodsConversationTileService : ReactiveAirPodsTileService() {
     }
 
     override fun updateTile() {
-        val tile = qsTile ?: return
         val device = AirPodsRuntimeHub.primaryAppleDevice()
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_conversation)
-        tile.label = getString(R.string.qs_tile_conversation_label)
+        val label = getString(R.string.qs_tile_conversation_label)
         if (device?.connectionState?.value == ConnectionState.CONNECTED) {
             val enabled = AirPodsRuntimeHub.isConversationAwarenessEnabled(device)
-            tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            tile.subtitle = if (enabled) getString(R.string.on) else getString(R.string.off)
-            tile.stateDescription = tile.subtitle
+            val stateVal = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            val subtitle = if (enabled) getString(R.string.on) else getString(R.string.off)
+            commitTileIfChanged("ca:$stateVal:$subtitle") { tile ->
+                tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_conversation)
+                tile.label = label
+                tile.state = stateVal
+                tile.subtitle = subtitle
+                tile.stateDescription = subtitle
+            }
         } else {
-            tile.state = Tile.STATE_UNAVAILABLE
-            tile.subtitle = getString(R.string.qs_status_disconnected)
-            tile.stateDescription = tile.subtitle
+            val subtitle = getString(R.string.qs_status_disconnected)
+            commitTileIfChanged("ca:off:$subtitle") { tile ->
+                tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_conversation)
+                tile.label = label
+                tile.state = Tile.STATE_UNAVAILABLE
+                tile.subtitle = subtitle
+                tile.stateDescription = subtitle
+            }
         }
-        try { tile.updateTile() } catch (_: Exception) {}
     }
 }
 
@@ -312,21 +377,29 @@ class AirPodsHearingProtectionTileService : ReactiveAirPodsTileService() {
     }
 
     override fun updateTile() {
-        val tile = qsTile ?: return
         val device = AirPodsRuntimeHub.primaryAppleDevice()
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_hearing_protection)
-        tile.label = getString(R.string.qs_tile_hearing_protection_label)
+        val label = getString(R.string.qs_tile_hearing_protection_label)
         if (device?.connectionState?.value == ConnectionState.CONNECTED) {
             val enabled = AirPodsRuntimeHub.isHearingProtectionEnabled(device)
-            tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            tile.subtitle = if (enabled) getString(R.string.qs_tile_protection_on) else getString(R.string.off)
-            tile.stateDescription = tile.subtitle
+            val stateVal = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            val subtitle = if (enabled) getString(R.string.qs_tile_protection_on) else getString(R.string.off)
+            commitTileIfChanged("hp:$stateVal:$subtitle") { tile ->
+                tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_hearing_protection)
+                tile.label = label
+                tile.state = stateVal
+                tile.subtitle = subtitle
+                tile.stateDescription = subtitle
+            }
         } else {
-            tile.state = Tile.STATE_UNAVAILABLE
-            tile.subtitle = getString(R.string.qs_status_disconnected)
-            tile.stateDescription = tile.subtitle
+            val subtitle = getString(R.string.qs_status_disconnected)
+            commitTileIfChanged("hp:off:$subtitle") { tile ->
+                tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_hearing_protection)
+                tile.label = label
+                tile.state = Tile.STATE_UNAVAILABLE
+                tile.subtitle = subtitle
+                tile.stateDescription = subtitle
+            }
         }
-        try { tile.updateTile() } catch (_: Exception) {}
     }
 }
 
@@ -334,35 +407,30 @@ class AirPodsHearingProtectionTileService : ReactiveAirPodsTileService() {
  * Tile 7: Direct shortcut to Local Find AirPods (BLE RSSI radar + last GPS pin).
  */
 class AirPodsFindTileService : ReactiveAirPodsTileService() {
+    override val observeBleSightings: Boolean = true
+
     override fun onClick() {
         super.onClick()
         launchMainRoute(LibrePodsIntents.Routes.FIND_AIRPODS, 1007)
     }
 
     override fun updateTile() {
-        val tile = qsTile ?: return
         val sighting = AirPodsRuntimeHub.bleSightings.value.values.maxByOrNull { it.smoothedRssi }
         val lastSaved = PixelPrefsRepository.getInstance(this).config.value.lastLocations.values
             .maxByOrNull { it.timestampMs }
 
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_find_radar)
-        tile.label = getString(R.string.qs_tile_find_label)
-
-        when {
-            sighting != null -> {
-                tile.state = Tile.STATE_ACTIVE
-                tile.subtitle = getString(R.string.qs_tile_find_rssi, sighting.smoothedRssi.roundToInt())
-            }
-            lastSaved != null -> {
-                tile.state = Tile.STATE_INACTIVE
-                tile.subtitle = getString(R.string.qs_tile_find_saved_pin)
-            }
-            else -> {
-                tile.state = Tile.STATE_INACTIVE
-                tile.subtitle = getString(R.string.qs_tile_find_radar)
-            }
+        val label = getString(R.string.qs_tile_find_label)
+        val (stateVal, subtitle) = when {
+            sighting != null -> Tile.STATE_ACTIVE to getString(R.string.qs_tile_find_rssi, sighting.smoothedRssi.roundToInt())
+            lastSaved != null -> Tile.STATE_INACTIVE to getString(R.string.qs_tile_find_saved_pin)
+            else -> Tile.STATE_INACTIVE to getString(R.string.qs_tile_find_radar)
         }
-        tile.stateDescription = tile.subtitle
-        try { tile.updateTile() } catch (_: Exception) {}
+        commitTileIfChanged("f:$stateVal:$subtitle") { tile ->
+            tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_find_radar)
+            tile.label = label
+            tile.state = stateVal
+            tile.subtitle = subtitle
+            tile.stateDescription = subtitle
+        }
     }
 }

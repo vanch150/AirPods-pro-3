@@ -153,7 +153,7 @@ fun HeadTrackingScreen(
                     ) {
                         Icon(
                             imageVector = if (state.headTrackingState == BuddyState.ACTIVE) MaterialIcons.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause",
+                            contentDescription = stringResource(R.string.play_pause),
                             modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                         )
                     }
@@ -165,7 +165,7 @@ fun HeadTrackingScreen(
                     ) {
                         Icon(
                             imageVector = if (state.headTrackingState == BuddyState.ACTIVE) LocalIcons.current.Pause else LocalIcons.current.Play,
-                            contentDescription = "Play/Pause",
+                            contentDescription = stringResource(R.string.play_pause),
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -402,11 +402,11 @@ private fun PitchYawRatePlot() {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         LegendDot(
                             color = pitchColor,
-                            label = String.format(Locale.US, "Pitch %+.2f rad/s", latest.second)
+                            label = stringResource(R.string.pitch_rate_format, latest.second)
                         )
                         LegendDot(
                             color = yawColor,
-                            label = String.format(Locale.US, "Yaw %+.2f rad/s", latest.first)
+                            label = stringResource(R.string.yaw_rate_format, latest.first)
                         )
                     }
                     Text(

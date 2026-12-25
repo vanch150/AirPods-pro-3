@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -68,6 +69,7 @@ fun HearingAidAdjustmentsScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     val state = uiState.state
+    val latestHearingAidData by rememberUpdatedState(state.hearingAidData)
 
     val debounceJob = remember { mutableStateOf<Job?>(null) }
 
@@ -167,7 +169,7 @@ fun HearingAidAdjustmentsScreen(
                 )
 
                 Log.d(TAG, "Updated settings: ${hearingAidSettings.value}")
-                sendHearingAidSettings(state.hearingAidData, hearingAidSettings.value, viewModel::writeATTCharacteristic)
+                sendHearingAidSettings(latestHearingAidData, hearingAidSettings.value, viewModel::writeATTCharacteristic)
             }
     }
 
@@ -178,6 +180,7 @@ fun HearingAidAdjustmentsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(verticalScrollState)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

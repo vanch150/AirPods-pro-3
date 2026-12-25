@@ -202,7 +202,7 @@ fun PermissionsPage(
                         ) {
                             Icon(
                                 imageVector = MaterialIcons.Bluetooth,
-                                contentDescription = "bluetooth",
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = animatedBluetoothIconColor
                             )
@@ -249,7 +249,7 @@ fun PermissionsPage(
                         ) {
                             Icon(
                                 imageVector = MaterialIcons.Notifications,
-                                contentDescription = "notifications",
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = animatedNotificationsIconColor
                             )
@@ -279,7 +279,7 @@ fun PermissionsPage(
                         ) {
                             Icon(
                                 imageVector = MaterialIcons.Call,
-                                contentDescription = "call",
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = animatedPhoneIconColor
                             )
@@ -300,6 +300,7 @@ fun PermissionsPage(
                     }
                 } else null,
                 supportingText = stringResource(R.string.permission_description_healthconnect),
+                orientation = StyledListItemOrientation.Vertical,
                 leadingContent = {
                     Box(
                         modifier = Modifier
@@ -313,7 +314,7 @@ fun PermissionsPage(
                     ) {
                         Icon(
                             imageVector = MaterialIcons.VitalSigns,
-                            contentDescription = "vital signs",
+                            contentDescription = null,
                             modifier = Modifier.size(24.dp),
                             tint = animatedHealthConnectIconColor
                         )
@@ -351,7 +352,7 @@ fun PermissionsPage(
                     ) {
                         Icon(
                             imageVector = MaterialIcons.Overlay,
-                            contentDescription = "overlay",
+                            contentDescription = null,
                             modifier = Modifier.size(24.dp),
                             tint = animatedOverlayIconColor
                         )
@@ -374,7 +375,7 @@ fun PermissionsPage(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Default.ArrowBack,
-                        contentDescription = "backward",
+                        contentDescription = stringResource(R.string.previous),
                         modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                     )
                 }
@@ -418,7 +419,7 @@ fun PermissionsPage(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Default.ArrowForward,
-                        contentDescription = "forward",
+                        contentDescription = stringResource(R.string.next),
                         modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                     )
                 }

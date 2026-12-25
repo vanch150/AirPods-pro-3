@@ -122,19 +122,19 @@ fun defaultAppRules(): List<AppListeningRule> = listOf(
     ),
     AppListeningRule(
         packageName = "ru.yandex.music",
-        appLabel = "Яндекс Музыка",
+        appLabel = "Yandex Music",
         listeningMode = 2,
         enabled = true
     ),
     AppListeningRule(
         packageName = "com.google.android.apps.maps",
-        appLabel = "Google Карты",
+        appLabel = "Google Maps",
         listeningMode = 3,
         enabled = true
     ),
     AppListeningRule(
         packageName = "ru.yandex.yandexmaps",
-        appLabel = "Яндекс Карты",
+        appLabel = "Yandex Maps",
         listeningMode = 3,
         enabled = true
     ),

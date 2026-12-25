@@ -252,7 +252,7 @@ private fun QuickControlSheetContent(
 
                 Column {
                     Text(
-                        text = metadata?.name?.ifBlank { "AirPods Pro 3" } ?: "AirPods",
+                        text = metadata?.name?.ifBlank { stringResource(R.string.find_unknown_airpods) } ?: stringResource(R.string.find_unknown_airpods),
                         style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -288,8 +288,10 @@ private fun QuickControlSheetContent(
             }
         }
 
-        // Battery pills (filter to valid 1..100 readings)
-        val validBatteries = state?.battery.orEmpty().filter { it.level in 1..100 }
+        // Battery pills (filter to valid live 1..100 readings)
+        val validBatteries = state?.battery.orEmpty().filter {
+            it.level in 1..100 && it.status != BatteryStatus.DISCONNECTED
+        }
         if (validBatteries.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -325,8 +327,9 @@ private fun QuickControlSheetContent(
 
         if (isConnected && device != null) {
             // Expressive listening mode segmented controls
+            val isAppleDesign = LocalDesign.current.system == DesignSystem.Apple
             NoiseControlSettings(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(if (isAppleDesign) Modifier.height(104.dp) else Modifier),
                 showOffListeningMode = allowOff,
                 noiseControlModeValue = currentMode,
                 onNoiseControlModeChanged = { mode ->

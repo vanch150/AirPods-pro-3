@@ -228,7 +228,7 @@ fun IslandContent(
                         }
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(islandSettings.keepCompactVisible) {
                     detectVerticalDragGestures { _, dragAmount ->
                         if (dragAmount > 0) changeState(IslandState.EXPANDED, true)
                         else changeState(
@@ -244,7 +244,12 @@ fun IslandContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .pointerInput(islandState) {
+                    .pointerInput(
+                        islandState,
+                        islandSettings.expandedOpenAppOnTap,
+                        islandSettings.compactOpenAppOnTap,
+                        islandSettings.keepCompactVisible
+                    ) {
                         detectTapGestures(
                             onPress = {
                                 scale.animateTo(1f, springSpec)
@@ -335,6 +340,9 @@ fun IslandContent(
                                 fontSize = islandSettings.fontSize.sp * 0.65f,
                                 fontWeight = FontWeight.SemiBold,
                                 color = textColor.copy(0.6f),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
 
@@ -433,7 +441,7 @@ fun IslandContent(
                 exit = fadeOut(animationSpec = tween(100)),
                 modifier = Modifier
                     .requiredHeightIn(min = 20.dp, max = 64.dp)
-                    .requiredWidth(with(density) { islandSettings.expandedWidth.toDp() - padding.value.dp - 12.dp })
+                    .requiredWidth((with(density) { islandSettings.expandedWidth.toDp() } - (padding.value * 2f).dp - 8.dp).coerceAtLeast(120.dp))
                     .weight(1f)
             ) {
                 LibrePodsTheme(

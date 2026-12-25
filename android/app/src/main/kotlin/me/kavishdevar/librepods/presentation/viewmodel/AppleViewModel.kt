@@ -135,61 +135,128 @@ class AppleViewModel(
         )
     )
 
-    fun disconnect() = device.disconnect()
+    fun disconnect() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { device.disconnect() }
+    }
     fun recordings(): List<Recording> = recordingRepository.recordings()
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray): Boolean =
-        device.setControlCommand(identifier, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.setControlCommand(identifier, value)
+        }
+    }
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: Byte): Boolean =
-        device.setControlCommand(identifier, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: Byte) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.setControlCommand(identifier, value)
+        }
+    }
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: Int): Boolean =
-        device.setControlCommand(identifier, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: Int) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.setControlCommand(identifier, value)
+        }
+    }
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean): Boolean =
-        device.setControlCommand(identifier, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.setControlCommand(identifier, value)
+        }
+    }
 
     fun writeATTCharacteristic(handle: ATTHandle, value: ByteArray) {
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             device.writeATTCharacteristic(handle, value)
         }
     }
 
     fun observeATTCharacteristic(handle: ATTHandle) {
-            attObserveJob = device.observeATTCharacteristic(handle)
+        attObserveJob?.cancel()
+        attObserveJob = device.observeATTCharacteristic(handle)
     }
     fun stopObservingATTCharacteristic() {
         attObserveJob?.cancel()
         attObserveJob = null
     }
 
-    fun startRecording() = device.startRecording(recordingRepository.createRecording())
-    fun stopRecording() = device.stopRecording()
+    override fun onCleared() {
+        stopObservingATTCharacteristic()
+        super.onCleared()
+    }
 
-    fun toggleListeningMode(modeBit: Int) = device.toggleListeningMode(modeBit)
+    fun startRecording() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.startRecording(recordingRepository.createRecording())
+        }
+    }
+    fun stopRecording() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.stopRecording()
+        }
+    }
+
+    fun toggleListeningMode(modeBit: Int) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.toggleListeningMode(modeBit)
+        }
+    }
 
     fun setLongPressAction(side: String, action: StemAction) = device.setLongPressAction(side, action)
 
-    fun renameDevice(newName: String) = device.renameDevice(newName)
+    fun renameDevice(newName: String) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.renameDevice(newName)
+        }
+    }
 
-
-    fun startHeadTracking() = device.startHeadTracking()
-    fun stopHeadTracking() = device.stopHeadTracking()
+    fun startHeadTracking() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.startHeadTracking()
+        }
+    }
+    fun stopHeadTracking() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.stopHeadTracking()
+        }
+    }
 
     fun setHeadGesturesEnabled(enabled: Boolean) = device.setHeadGesturesEnabled(enabled)
 
-    fun setCustomEqEnabled(enabled: Boolean) = device.setCustomEqEnabled(enabled)
-    fun setCustomEq(low: Int, mid: Int, high: Int) = device.setCustomEq(low, mid, high)
+    fun setCustomEqEnabled(enabled: Boolean) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.setCustomEqEnabled(enabled)
+        }
+    }
+    fun setCustomEq(low: Int, mid: Int, high: Int) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.setCustomEq(low, mid, high)
+        }
+    }
 
-    fun detectHeadGestures(callback: (Boolean) -> Unit) = device.detectHeadGestures(callback)
-    fun setHeadTrackingInterval(interval: Duration) = device.setHeadTrackingInterval(interval)
+    fun detectHeadGestures(callback: (Boolean) -> Unit) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.detectHeadGestures(callback)
+        }
+    }
+    fun setHeadTrackingInterval(interval: Duration) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.setHeadTrackingInterval(interval)
+        }
+    }
 
     fun setPostureAlertEnabled(enabled: Boolean) = device.setPostureAlertEnabled(enabled)
     fun setPostureAlertThreshold(threshold: Int) = device.setPostureAlertThreshold(threshold)
 
-    fun startHr() = device.startHr()
-    fun stopHr() = device.stopHr()
+    fun startHr() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.startHr()
+        }
+    }
+    fun stopHr() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.stopHr()
+        }
+    }
     fun setHrRange(range: ClosedRange<Long>) {
         _heartRateRange.value = range
     }

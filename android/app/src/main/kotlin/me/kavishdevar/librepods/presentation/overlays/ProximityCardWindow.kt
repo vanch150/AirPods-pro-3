@@ -57,7 +57,7 @@ class ProximityCardWindow(
 
     private var currentAppSettings by mutableStateOf(appSettings)
 
-    private var name by mutableStateOf("AirPods Pro 3")
+    private var name by mutableStateOf("AirPods")
     private var batteries by mutableStateOf(emptySet<Battery>())
     private var spec by mutableStateOf(AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3))
     private var onConnect: () -> Unit = {}
@@ -82,21 +82,29 @@ class ProximityCardWindow(
             return
         }
 
+        val wasVisible = cardState == ProximityCardState.VISIBLE
+        val oldWindowManager = this.windowManager
+
+        try {
+            composeView?.let { view ->
+                if (view.parent != null) {
+                    oldWindowManager.removeView(view)
+                }
+            }
+            lifecycleOwner?.stop()
+        } catch (e: Exception) {
+            Log.e("ProximityCardWindow", "Error removing old view: $e")
+        } finally {
+            composeView = null
+            lifecycleOwner = null
+        }
+
         this.context = context
         this.usingAccessibilityService = context is LibrePodsAccessibilityService
         this.windowManager = context.getSystemService(WindowManager::class.java)
 
-        updateWindowParams()
-
-        composeView?.let { view ->
-            if (view.parent != null) {
-                windowManager.removeView(view)
-            }
-        }
-
-        setupComposeView()
-
-        if (cardState == ProximityCardState.VISIBLE) {
+        if (wasVisible) {
+            setupComposeView()
             if (composeView?.parent == null) {
                 val params = createLayoutParams()
                 try {

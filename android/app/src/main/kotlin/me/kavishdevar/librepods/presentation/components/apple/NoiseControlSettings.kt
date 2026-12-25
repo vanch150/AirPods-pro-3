@@ -35,6 +35,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -74,8 +75,10 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -121,13 +124,14 @@ fun NoiseControlSettings(
 
     when (design.system) {
         DesignSystem.Material -> {
+            val useCompactLabels = showOffListeningMode
             val options = buildList {
                 if (showOffListeningMode) {
                     add(
                         Triple(
                             NoiseControlMode.OFF,
-                            R.string.off,
-                            R.drawable.ic_noise_cancellation
+                            R.string.qs_mode_off_short,
+                            R.drawable.ic_qs_off
                         )
                     )
                 }
@@ -135,21 +139,21 @@ fun NoiseControlSettings(
                 add(
                     Triple(
                         NoiseControlMode.TRANSPARENCY,
-                        R.string.transparency,
+                        if (useCompactLabels) R.string.qs_mode_transparency_short else R.string.transparency,
                         R.drawable.ic_transparency
                     )
                 )
                 add(
                     Triple(
                         NoiseControlMode.ADAPTIVE,
-                        R.string.adaptive,
+                        if (useCompactLabels) R.string.qs_mode_adaptive_short else R.string.adaptive,
                         R.drawable.ic_adaptive
                     )
                 )
                 add(
                     Triple(
                         NoiseControlMode.NOISE_CANCELLATION,
-                        R.string.noise_cancellation,
+                        if (useCompactLabels) R.string.qs_mode_anc_short else R.string.noise_cancellation,
                         R.drawable.ic_noise_cancellation
                     )
                 )
@@ -173,6 +177,7 @@ fun NoiseControlSettings(
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 ) {
                     options.forEachIndexed { index, (mode, labelRes, iconRes) ->
+                        val labelText = stringResource(labelRes)
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -190,24 +195,32 @@ fun NoiseControlSettings(
                                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                                 },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
                                 colors = ToggleButtonDefaults.colors(containerColor = if (showLabels) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(
-                                    bitmap = ImageBitmap.imageResource(iconRes),
-                                    contentDescription = null,
+                                Box(
                                     modifier = Modifier.size(42.dp),
-                                    tint = if (selectedMode == mode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                )
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(iconRes),
+                                        contentDescription = labelText,
+                                        modifier = Modifier.size(if (mode == NoiseControlMode.OFF) 28.dp else 42.dp),
+                                        tint = if (selectedMode == mode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
 
                             if (showLabels) {
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = stringResource(labelRes),
+                                    text = labelText,
                                     style = MaterialTheme.typography.labelSmall,
                                     textAlign = TextAlign.Center,
-                                    maxLines = 2,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -236,11 +249,11 @@ fun NoiseControlSettings(
             val offset = remember { Animatable(-1f) }
             var isInitialized by remember { mutableStateOf(false) }
 
-            val offOffset = if (currentShowOff  && currentMode != 4) 1f else 0f
+            val offOffset = if (currentShowOff) 1f else 0f
 
             val targetModeWidth = currentWidth / if (currentMode == 4) (5f + offOffset) else (3f + offOffset)
             val targetAdaptiveWidth = targetModeWidth * if (currentMode == 4) 3f else 1f
-            val targetOffWidth = if (currentShowOff && currentMode != 4) targetModeWidth else 0f
+            val targetOffWidth = if (currentShowOff) targetModeWidth else 0f
 
             val modeWidth by animateFloatAsState(
                 targetValue = targetModeWidth,
@@ -410,12 +423,17 @@ fun NoiseControlSettings(
                                 enter = fadeIn(),
                                 exit = fadeOut()
                             ){
-                                Icon(
-                                    bitmap = ImageBitmap.imageResource(R.drawable.ic_noise_cancellation),
-                                    contentDescription = null,
+                                Box(
                                     modifier = Modifier.size(36.dp),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_qs_off),
+                                        contentDescription = stringResource(R.string.qs_mode_off_short),
+                                        modifier = Modifier.size(24.dp),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                         Box(
@@ -425,8 +443,8 @@ fun NoiseControlSettings(
                                 .background(
                                     backgroundColor,
                                     RoundedCornerShape(
-                                        topStartPercent = if (showOffListeningMode && currentMode != 4) 0 else 100,
-                                        bottomStartPercent = if (showOffListeningMode && currentMode != 4) 0 else 100
+                                        topStartPercent = if (showOffListeningMode) 0 else 100,
+                                        bottomStartPercent = if (showOffListeningMode) 0 else 100
                                     )
                                 )
                                 .pointerInput(Unit) {
@@ -587,37 +605,44 @@ fun NoiseControlSettings(
                         ) {
                             if (showOffListeningMode) {
                                 Text(
-                                    text = stringResource(R.string.off),
+                                    text = stringResource(R.string.qs_mode_off_short),
                                     style = MaterialTheme.typography.labelSmall,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.width(offWidth.dp),
                                     maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Text(
-                                text = stringResource(R.string.transparency),
+                                text = stringResource(if (showOffListeningMode) R.string.qs_mode_transparency_short else R.string.transparency),
                                 style = MaterialTheme.typography.labelSmall,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.width(modeWidth.dp),
                                 maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = stringResource(R.string.adaptive),
+                                text = stringResource(if (showOffListeningMode) R.string.qs_mode_adaptive_short else R.string.adaptive),
                                 style = MaterialTheme.typography.labelSmall,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.width(adaptiveWidth.dp),
                                 maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = stringResource(R.string.noise_cancellation),
+                                text = stringResource(if (showOffListeningMode) R.string.qs_mode_anc_short else R.string.noise_cancellation),
                                 style = MaterialTheme.typography.labelSmall,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.width(modeWidth.dp),
-                                minLines = 2,
-                                maxLines = 2,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -723,24 +748,28 @@ fun NoiseControlSettings(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    val imageBitmap = ImageBitmap.imageResource(
-                        when (noiseControlModeValue) {
-                            1,2 -> R.drawable.ic_noise_cancellation
+                    AnimatedContent(
+                        targetState = noiseControlModeValue,
+                        label = "apple_thumb_icon"
+                    ) { mode ->
+                        val iconRes = when (mode) {
+                            1 -> R.drawable.ic_qs_off
+                            2 -> R.drawable.ic_noise_cancellation
                             3 -> R.drawable.ic_transparency
                             4 -> R.drawable.ic_adaptive
                             else -> R.drawable.ic_adaptive
                         }
-                    )
-                    AnimatedContent(
-                        imageBitmap
-                    ) {
-                        Icon(
-                            bitmap = it,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(36.dp),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+                        Box(
+                            modifier = Modifier.size(36.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(iconRes),
+                                contentDescription = null,
+                                modifier = Modifier.size(if (mode == 1) 24.dp else 36.dp),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }
