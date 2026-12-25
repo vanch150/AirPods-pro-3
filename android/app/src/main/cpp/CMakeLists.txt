@@ -3,20 +3,47 @@ cmake_minimum_required(VERSION 3.22.1)
 project("l2c_fcr_hook")
 set(CMAKE_CXX_STANDARD 23)
 
+set(LIBREPODS_TARGET_ARCH "armv8" CACHE STRING "Target ARM64 microarchitecture (armv8 or armv9)")
+
+if(LIBREPODS_TARGET_ARCH STREQUAL "armv9")
+    message(STATUS "LibrePods native build: Pixel 11 ARMv9.2-A (PAC/BTI, O3, ThinLTO, 16KB)")
+    set(ARCH_COMPILE_FLAGS
+        -O3
+        -march=armv9.2-a
+        -mbranch-protection=standard
+        -flto=thin
+        -fvisibility=hidden
+        -ffunction-sections
+        -fdata-sections
+    )
+    set(ARCH_LINK_FLAGS
+        -flto=thin
+        -Wl,--strip-all
+        -Wl,--gc-sections
+        -Wl,-z,max-page-size=16384
+    )
+else()
+    message(STATUS "LibrePods native build: Universal ARMv8-A (O2, 16KB)")
+    set(ARCH_COMPILE_FLAGS
+        -O2
+        -march=armv8-a
+        -fvisibility=hidden
+        -ffunction-sections
+        -fdata-sections
+    )
+    set(ARCH_LINK_FLAGS
+        -Wl,--strip-all
+        -Wl,--gc-sections
+        -Wl,-z,max-page-size=16384
+    )
+endif()
+
 add_library(hiddenapi SHARED
         hiddenapi.cpp
 )
 
-target_compile_options(hiddenapi PRIVATE
-        -O2
-        -fvisibility=hidden
-)
-
-target_link_options(hiddenapi PRIVATE
-        -Wl,--strip-all
-        -Wl,--gc-sections
-        -Wl,-z,max-page-size=16384
-)
+target_compile_options(hiddenapi PRIVATE ${ARCH_COMPILE_FLAGS})
+target_link_options(hiddenapi PRIVATE ${ARCH_LINK_FLAGS})
 
 target_link_libraries(hiddenapi
         android
@@ -52,9 +79,8 @@ target_compile_definitions(fluoride_hooks PRIVATE
         XZ_DEC_CONCATENATED
 )
 
-target_link_options(fluoride_hooks PRIVATE
-        -Wl,-z,max-page-size=16384
-)
+target_compile_options(fluoride_hooks PRIVATE ${ARCH_COMPILE_FLAGS})
+target_link_options(fluoride_hooks PRIVATE ${ARCH_LINK_FLAGS})
 
 target_link_libraries(fluoride_hooks
         android

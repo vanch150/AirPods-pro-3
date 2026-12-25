@@ -658,4 +658,8 @@
     <string name="widget_service_unavailable">Service not available. Please ensure LibrePods Pixel is running and try again.</string>
     <string name="widget_no_devices_found">No paired AirPods found. Pair your AirPods in Bluetooth settings and try again.</string>
     <string name="done_action">Done</string>
+    <string name="about_device">About Device</string>
+    <string name="aacp_conflict_title">Original LibrePods is holding AirPods</string>
+    <string name="aacp_conflict_desc">Another LibrePods instance is occupying the AirPods control channel. Force-stop or uninstall the original app so LibrePods Pixel receives battery and settings.</string>
+    <string name="aacp_conflict_action">Open original LibrePods settings</string>
 </resources>

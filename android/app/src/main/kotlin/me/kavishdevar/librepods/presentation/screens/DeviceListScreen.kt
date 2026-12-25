@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
@@ -431,13 +432,54 @@ fun DeviceListScreen(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (deviceState is AppleState && (deviceState as AppleState).aacpConflictDetected) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
+                            ),
+                            shape = RoundedCornerShape(24.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.aacp_conflict_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Text(
+                                    text = stringResource(R.string.aacp_conflict_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                FilledTonalButton(
+                                    onClick = {
+                                        val intent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", "me.kavishdevar.librepods", null)
+                                        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                        try {
+                                            context.startActivity(intent)
+                                        } catch (_: Exception) {}
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.aacp_conflict_action))
+                                }
+                            }
+                        }
+                    }
+
                     StyledListItem(
                         onClick = if (connectionState == ConnectionState.CONNECTED) {
                             { navigateToDevice(macAddress) }
                         } else null,
                         content = {
                             Text(
-                                text = deviceMetadata.name,
+                                text = deviceMetadata.name.ifBlank { "AirPods" },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -566,8 +608,13 @@ fun DeviceListScreen(
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 } else {
+                                                    val fallbackStatus = when (connectionState) {
+                                                        ConnectionState.CONNECTED -> R.string.island_connected_text
+                                                        ConnectionState.AVAILABLE -> R.string.qs_status_nearby
+                                                        else -> R.string.not_connected
+                                                    }
                                                     Text(
-                                                        text = stringResource(R.string.not_connected),
+                                                        text = stringResource(fallbackStatus),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )

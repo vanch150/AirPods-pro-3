@@ -114,10 +114,28 @@ android {
             }
         }
     }
+    flavorDimensions += listOf("env", "arch")
+
     productFlavors {
         create("foss") {
             dimension = "env"
             buildConfigField("Boolean", "PLAY_BUILD", "false")
+        }
+        create("pixel11Armv9") {
+            dimension = "arch"
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DLIBREPODS_TARGET_ARCH=armv9"
+                }
+            }
+        }
+        create("universalArm64") {
+            dimension = "arch"
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DLIBREPODS_TARGET_ARCH=armv8"
+                }
+            }
         }
     }
     packaging {
@@ -153,8 +171,6 @@ android {
     }
 
     ndkVersion = "30.0.16248370"
-
-    flavorDimensions += "env"
 }
 
 dependencies {
@@ -215,28 +231,37 @@ aboutLibraries {
 val releaseDir = rootProject.file("../release")
 
 tasks.register<Copy>("collectReleaseArtifacts") {
-    description = "Collects release APKs into a single directory."
+    description = "Collects Pixel 11 ARMv9 and Universal ARM64 release APKs into release/."
 
     dependsOn(
-        "assembleFossDebug",
-        "assembleFossRelease"
+        "assembleFossPixel11Armv9Release",
+        "assembleFossUniversalArm64Release",
+        "assembleFossPixel11Armv9Debug"
     )
 
     into(releaseDir)
 
-    from(layout.buildDirectory.dir("outputs/apk/foss/release")) {
+    from(layout.buildDirectory.dir("outputs/apk/fossPixel11Armv9/release")) {
         include("*.apk")
         rename(
             ".*\\.apk",
-            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-release.apk"
+            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-pixel11-armv9-release.apk"
         )
     }
 
-    from(layout.buildDirectory.dir("outputs/apk/foss/debug")) {
+    from(layout.buildDirectory.dir("outputs/apk/fossUniversalArm64/release")) {
         include("*.apk")
         rename(
             ".*\\.apk",
-            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-debug.apk"
+            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-universal-arm64-release.apk"
+        )
+    }
+
+    from(layout.buildDirectory.dir("outputs/apk/fossPixel11Armv9/debug")) {
+        include("*.apk")
+        rename(
+            ".*\\.apk",
+            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-pixel11-armv9-debug.apk"
         )
     }
 }

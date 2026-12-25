@@ -635,7 +635,7 @@ class LibrePodsService: Service() {
 
             val notification = NotificationCompat.Builder(this, "low_battery_alert")
                 .setSmallIcon(R.drawable.ic_airpods)
-                .setContentTitle(getString(R.string.low_battery_alert_title, device.metadata.value.name))
+                .setContentTitle(getString(R.string.low_battery_alert_title, device.metadata.value.name.ifBlank { "AirPods" }))
                 .setContentText(getString(R.string.low_battery_alert_body, lowestDischarging))
                 .setAutoCancel(true)
                 .build()
@@ -850,6 +850,18 @@ class LibrePodsService: Service() {
         }
     }
 
+    private fun <K> byteArrayMapChanged(
+        old: Map<K, ByteArray>,
+        new: Map<K, ByteArray>
+    ): Boolean {
+        if (old.size != new.size) return true
+        for ((k, newVal) in new) {
+            val oldVal = old[k] ?: return true
+            if (!oldVal.contentEquals(newVal)) return true
+        }
+        return false
+    }
+
     fun observeAppleState(device: AppleDevice) {
         serviceCoroutineScope.launch {
             var previousState = device.state.value
@@ -857,7 +869,9 @@ class LibrePodsService: Service() {
             device.state.collect { state ->
                 val deviceSettings = device.settings.value
 
-                if (state.aacpPackets != previousState.aacpPackets) {
+                if (state.aacpPackets.size != previousState.aacpPackets.size ||
+                    state.aacpPackets.lastOrNull() !== previousState.aacpPackets.lastOrNull()
+                ) {
                     if (!appDataRepository.state.value.hasConnectedToAACP) {
                         appDataRepository.updateState { it.copy(hasConnectedToAACP = true) }
                     }
@@ -866,44 +880,33 @@ class LibrePodsService: Service() {
                     }
                 }
 
-                when {
-                    state.state != previousState.state -> {
-                        if (state.state == AccessoryState.Disconnected) {
-                            if (deviceSettings.alwaysConnectWhenAccessoryDisconnected && System.currentTimeMillis() - state.lastDisconnected > 5_000) {
-                                Log.d(TAG, "device ${device.macAddress.toRedactedString()} is now disconnected, connecting")
-                            }
-                        }
-
-                        if (MediaController.getMusicActive()) {
-                            attemptConnect("media")
+                if (state.state != previousState.state) {
+                    if (state.state == AccessoryState.Disconnected) {
+                        if (deviceSettings.alwaysConnectWhenAccessoryDisconnected && System.currentTimeMillis() - state.lastDisconnected > 5_000) {
+                            Log.d(TAG, "device ${device.macAddress.toRedactedString()} is now disconnected, connecting")
                         }
                     }
 
-                    state.caseLidOpen != previousState.caseLidOpen -> {
-                        if (state.caseLidOpen) {
-                            if (appDataRepository.settings.value.proximityCardSettings.requireBothBudsInCase) {
-                                val leftInCase = state.componentState.find { it.component == DeviceComponent.LEFT }?.status == ComponentStatus.IN_CASE ||
-                                    state.battery.find { it.component == BatteryComponent.LEFT }?.status == BatteryStatus.CHARGING ||
-                                    state.battery.find { it.component == BatteryComponent.LEFT }?.status == BatteryStatus.OPTIMIZED_CHARGING
+                    if (MediaController.getMusicActive()) {
+                        attemptConnect("media")
+                    }
+                }
 
-                                val rightInCase = state.componentState.find { it.component == DeviceComponent.RIGHT }?.status == ComponentStatus.IN_CASE ||
-                                    state.battery.find { it.component == BatteryComponent.RIGHT }?.status == BatteryStatus.CHARGING ||
-                                    state.battery.find { it.component == BatteryComponent.RIGHT }?.status == BatteryStatus.OPTIMIZED_CHARGING
+                if (state.caseLidOpen != previousState.caseLidOpen) {
+                    if (state.caseLidOpen) {
+                        val displayName = device.metadata.value.name.ifBlank { "AirPods" }
+                        if (appDataRepository.settings.value.proximityCardSettings.requireBothBudsInCase) {
+                            val leftInCase = state.componentState.find { it.component == DeviceComponent.LEFT }?.status == ComponentStatus.IN_CASE ||
+                                state.battery.find { it.component == BatteryComponent.LEFT }?.status == BatteryStatus.CHARGING ||
+                                state.battery.find { it.component == BatteryComponent.LEFT }?.status == BatteryStatus.OPTIMIZED_CHARGING
 
-                                if (state.componentState.all { it.status == ComponentStatus.IN_CASE } || (leftInCase && rightInCase)) {
-                                    proximityCardWindow.show(
-                                        name = device.metadata.value.name,
-                                        batteries = state.battery,
-                                        spec = AirPodsSpecs.getSpec(device.metadata.value.model),
-                                        onConnect = {
-                                            device.connect()
-                                        },
-                                        airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
-                                    )
-                                } else proximityCardWindow.close()
-                            } else {
+                            val rightInCase = state.componentState.find { it.component == DeviceComponent.RIGHT }?.status == ComponentStatus.IN_CASE ||
+                                state.battery.find { it.component == BatteryComponent.RIGHT }?.status == BatteryStatus.CHARGING ||
+                                state.battery.find { it.component == BatteryComponent.RIGHT }?.status == BatteryStatus.OPTIMIZED_CHARGING
+
+                            if (state.componentState.all { it.status == ComponentStatus.IN_CASE } || (leftInCase && rightInCase)) {
                                 proximityCardWindow.show(
-                                    name = device.metadata.value.name,
+                                    name = displayName,
                                     batteries = state.battery,
                                     spec = AirPodsSpecs.getSpec(device.metadata.value.model),
                                     onConnect = {
@@ -911,225 +914,171 @@ class LibrePodsService: Service() {
                                     },
                                     airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                                 )
-                            }
-                        } else proximityCardWindow.close()
-                    }
-                    state.capabilities != previousState.capabilities -> {
-                        Log.i(
-                            TAG,
-                            "capabilities changed for device ${device.macAddress.toRedactedString()}"
-                        )
-                        Log.d(TAG, "capabilities: ${state.capabilities}")
-
-                        if (state.capabilities.isNotEmpty()) {
-                            appleRepository.saveCacheFromState(device.macAddress, state)
-                        }
-                    }
-
-                    !state.battery.hasSameState(previousState.battery) -> {
-                        Log.i(
-                            TAG,
-                            "battery state changed for device ${device.macAddress.toRedactedString()}"
-                        )
-                        Log.d(TAG, "battery state: ${state.battery.format()}. prev: ${previousState.battery.format()}")
-
-                        Log.d(TAG, "updating widgets")
-                        updateWidgets()
-
-                        if (islandWindow.isVisible) {
-                            Log.d(TAG, "updating island window")
-                            val leftBattery = state.battery.find { it.component == BatteryComponent.LEFT }
-                            val rightBattery = state.battery.find { it.component == BatteryComponent.RIGHT }
-
-                            val leftLevel = leftBattery?.level ?: 0
-                            val rightLevel = rightBattery?.level ?: 0
-
-                            val displayBatteryLevel = when {
-                                leftLevel > 0 && rightLevel > 0 -> minOf(leftLevel, rightLevel)
-                                leftLevel > 0 -> leftLevel
-                                rightLevel > 0 -> rightLevel
-                                else -> 0
-                            }
-
-                            islandWindow.updateBattery(displayBatteryLevel)
-                        }
-
-                        if (proximityCardWindow.isVisible) proximityCardWindow.updateBatteries(state.battery)
-
-                        updateDeviceNotification(device = device)
-                        checkLowBatteryAlert(device)
-                        AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
-
-                        // TODO:Shizuku
-                        /* Log.d(TAG, "updating bluetooth metadata")
-                        shizuku.setMetadata(
-                            device.macAddress.value,
-                            BluetoothMetadata.METADATA_UNTETHERED_CASE_BATTERY,
-                            state.battery.find { it.component == BatteryComponent.CASE }?.level.toString()
-                                .toByteArray()
-                        )
-                        shizuku.setMetadata(
-                            device.macAddress.value,
-                            BluetoothMetadata.METADATA_UNTETHERED_CASE_CHARGING,
-                            (if (state.battery.find { it.component == BatteryComponent.CASE }?.status == BatteryStatus.CHARGING
-                                || state.battery.find { it.component == BatteryComponent.CASE }?.status == BatteryStatus.OPTIMIZED_CHARGING
-                            ) "1" else "0").toByteArray()
-                        )
-                        shizuku.setMetadata(
-                            device.macAddress.value,
-                            BluetoothMetadata.METADATA_UNTETHERED_LEFT_BATTERY,
-                            state.battery.find { it.component == BatteryComponent.LEFT }?.level.toString()
-                                .toByteArray()
-                        )
-                        shizuku.setMetadata(
-                            device.macAddress.value,
-                            BluetoothMetadata.METADATA_UNTETHERED_LEFT_CHARGING,
-                            (if (state.battery.find { it.component == BatteryComponent.LEFT }?.status == BatteryStatus.CHARGING
-                                || state.battery.find { it.component == BatteryComponent.LEFT }?.status == BatteryStatus.OPTIMIZED_CHARGING
-                            ) "1" else "0").toByteArray()
-                        )
-                        shizuku.setMetadata(
-                            device.macAddress.value,
-                            BluetoothMetadata.METADATA_UNTETHERED_RIGHT_BATTERY,
-                            state.battery.find { it.component == BatteryComponent.RIGHT }?.level.toString()
-                                .toByteArray()
-                        )
-                        shizuku.setMetadata(
-                            device.macAddress.value,
-                            BluetoothMetadata.METADATA_UNTETHERED_RIGHT_CHARGING,
-                            (if (state.battery.find { it.component == BatteryComponent.RIGHT }?.status == BatteryStatus.CHARGING
-                                || state.battery.find { it.component == BatteryComponent.RIGHT }?.status == BatteryStatus.OPTIMIZED_CHARGING
-                            ) "1" else "0").toByteArray()
-                        ) */
-                    }
-
-                    state.componentState != previousState.componentState -> {
-                        Log.i(
-                            TAG,
-                            "component state changed for device ${device.macAddress.toRedactedString()}"
-                        )
-                        Log.d(TAG, "component state: ${state.componentState}")
-
-                        val earDetectionCtrlCmdValue =
-                            state.controlStates[ControlCommandIdentifier.EAR_DETECTION_CONFIG]
-                                ?: byteArrayOf(0x01.toByte())
-                        Log.d(
-                            TAG,
-                            "ear detection control command value: ${earDetectionCtrlCmdValue.toHexString()}"
-                        )
-                        val earDetectionEnabled = earDetectionCtrlCmdValue[0] == 0x01.toByte() || deviceSettings.earDetectionEnabled // temporary, cache broken (?)
-                        Log.d(TAG, "ear detection enabled: $earDetectionEnabled")
-                        if (earDetectionEnabled) {
-                            processComponentStateChange(
-                                device = device,
-                                previousComponentState = previousState.componentState,
-                                newComponentState = state.componentState,
-                                disconnectWhenNotWearing = deviceSettings.disconnectWhenNotWearing
-                            )
-                        }
-
-                        Log.d(TAG, "updating notification")
-                        updateDeviceNotification(device = device)
-                        updateWidgets()
-                        AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
-                    }
-
-                    state.controlStates != previousState.controlStates -> {
-                        Log.i(
-                            TAG,
-                            "control states changed for device ${device.macAddress.toRedactedString()}"
-                        )
-                        Log.d(TAG, "control states: ${state.controlStates}")
-
-                        if (state.controlStates.isNotEmpty()) {
-                            appleRepository.saveCacheFromState(device.macAddress, state)
-                        }
-
-                        Log.d(TAG, "updating notification")
-                        updateDeviceNotification(device = device)
-                        updateWidgets()
-                        AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
-                    }
-
-                    state.conversationAwarenessState != previousState.conversationAwarenessState -> {
-                        Log.i(
-                            TAG,
-                            "conversation awareness state changed for device ${device.macAddress.toRedactedString()}"
-                        )
-                        Log.d(
-                            TAG,
-                            "conversation awareness state: ${state.conversationAwarenessState}"
-                        )
-
-                        when (state.conversationAwarenessState) {
-                            1 -> {
-                                MediaController.startSpeaking()
-                                MediaController.setVolume(
-                                    deviceSettings.conversationAwarenessVolume.toInt()
-                                )
-                            }
-
-                            2 -> {
-                                MediaController.setVolume(
-                                    deviceSettings.conversationAwarenessReducedVolume.toInt()
-                                )
-                            }
-
-                            3 -> {
-                                MediaController.setVolume(
-                                    deviceSettings.conversationAwarenessVolume.toInt()
-                                )
-                            }
-
-                            6, 7, 8, 9 -> {
-                                MediaController.stopSpeaking()
-                            }
-                        }
-                    }
-
-                    state.currentHeartRate?.timestamp != previousState.currentHeartRate?.timestamp -> {
-                        state.currentHeartRate?.let { heartRateSample ->
-                            Log.i(
-                                TAG,
-                                "current heart rate changed from device ${device.macAddress.toRedactedString()}"
-                            )
-                            Log.d(
-                                TAG,
-                                "current heart rate: ${heartRateSample.bpm} bpm, timestamp: ${heartRateSample.timestamp.toJavaInstant()}. processing."
-                            )
-
-                            processHeartRateSample(
-                                heartRateSample = heartRateSample,
-                                interval = state.heartRateInterval,
-                                alertThreshold = deviceSettings.hrmAlertThreshold
-                            )
-                        }
-                    }
-
-                    state.recordingState != previousState.recordingState -> {
-                        Log.i(
-                            TAG,
-                            "recording state changed for device ${device.macAddress.toRedactedString()}"
-                        )
-                        Log.d(TAG, "recording state: ${state.recordingState}")
-                        if (previousState.recordingState.isRecording && !state.recordingState.isRecording) {
-                            previousState.recordingState.recording?.let { recording ->
-                                wavWriters[recording]?.close()
-                            }
-                        } else if (!previousState.recordingState.isRecording && state.recordingState.isRecording) {
-                            state.recordingState.recording?.let { recording ->
-                                try {
-                                    val wavWriter = WavWriter(recording.file)
-                                    wavWriters[recording] = wavWriter
-                                } catch (e: Exception) {
-                                    Log.e(TAG, "Failed to create WavWriter for recording: ${recording.file}", e)
-                                }
-                            }
+                            } else proximityCardWindow.close()
                         } else {
-                            Log.w(TAG, "Recording state changed but no action taken. previous: ${previousState.recordingState}, current: ${state.recordingState}")
+                            proximityCardWindow.show(
+                                name = displayName,
+                                batteries = state.battery,
+                                spec = AirPodsSpecs.getSpec(device.metadata.value.model),
+                                onConnect = {
+                                    device.connect()
+                                },
+                                airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
+                            )
+                        }
+                    } else proximityCardWindow.close()
+                }
+
+                var needsCacheSave = false
+                var needsUiBroadcast = false
+
+                if (state.capabilities != previousState.capabilities) {
+                    Log.i(TAG, "capabilities changed for device ${device.macAddress.toRedactedString()}")
+                    if (state.capabilities.isNotEmpty()) {
+                        needsCacheSave = true
+                    }
+                }
+
+                if (byteArrayMapChanged(previousState.magicKeys, state.magicKeys)) {
+                    state.magicKeys[MagicKeyType.IRK]?.let { irk ->
+                        irkMap[device.macAddress] = irk
+                        bleManager.updateIrkMap(irkMap)
+                        Log.i(TAG, "Updated live IRK in BLEManager for ${device.macAddress.toRedactedString()}")
+                    }
+                    state.magicKeys[MagicKeyType.ENC_KEY]?.let { encKey ->
+                        encKeyMap[device.macAddress] = encKey
+                        bleManager.updateEncKeyMap(encKeyMap)
+                        Log.i(TAG, "Updated live ENC_KEY in BLEManager for ${device.macAddress.toRedactedString()}")
+                    }
+                    if (state.magicKeys.isNotEmpty()) {
+                        needsCacheSave = true
+                    }
+                }
+
+                if (!state.battery.hasSameState(previousState.battery)) {
+                    Log.i(
+                        TAG,
+                        "battery state changed for device ${device.macAddress.toRedactedString()}: ${state.battery.format()}"
+                    )
+
+                    if (islandWindow.isVisible) {
+                        val leftLevel = state.battery.find { it.component == BatteryComponent.LEFT }?.level ?: 0
+                        val rightLevel = state.battery.find { it.component == BatteryComponent.RIGHT }?.level ?: 0
+                        val displayBatteryLevel = when {
+                            leftLevel > 0 && rightLevel > 0 -> minOf(leftLevel, rightLevel)
+                            leftLevel > 0 -> leftLevel
+                            rightLevel > 0 -> rightLevel
+                            else -> 0
+                        }
+                        islandWindow.updateBattery(displayBatteryLevel)
+                    }
+
+                    if (proximityCardWindow.isVisible) proximityCardWindow.updateBatteries(state.battery)
+                    checkLowBatteryAlert(device)
+                    needsUiBroadcast = true
+                }
+
+                if (state.componentState != previousState.componentState) {
+                    Log.i(TAG, "component state changed for device ${device.macAddress.toRedactedString()}: ${state.componentState}")
+
+                    val earDetectionCtrlCmdValue =
+                        state.controlStates[ControlCommandIdentifier.EAR_DETECTION_CONFIG]
+                            ?: byteArrayOf(0x01.toByte())
+                    val earDetectionEnabled = earDetectionCtrlCmdValue[0] == 0x01.toByte() || deviceSettings.earDetectionEnabled
+                    if (earDetectionEnabled) {
+                        processComponentStateChange(
+                            device = device,
+                            previousComponentState = previousState.componentState,
+                            newComponentState = state.componentState,
+                            disconnectWhenNotWearing = deviceSettings.disconnectWhenNotWearing
+                        )
+                    }
+                    needsUiBroadcast = true
+                }
+
+                if (byteArrayMapChanged(previousState.controlStates, state.controlStates)) {
+                    Log.i(TAG, "control states changed for device ${device.macAddress.toRedactedString()}")
+                    if (state.controlStates.isNotEmpty()) {
+                        needsCacheSave = true
+                    }
+                    needsUiBroadcast = true
+                }
+
+                if (needsCacheSave) {
+                    appleRepository.saveCacheFromState(device.macAddress, state)
+                }
+
+                if (needsUiBroadcast) {
+                    updateDeviceNotification(device = device)
+                    updateWidgets()
+                    AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
+                }
+
+                if (state.conversationAwarenessState != previousState.conversationAwarenessState) {
+                    Log.i(
+                        TAG,
+                        "conversation awareness state changed for device ${device.macAddress.toRedactedString()}: ${state.conversationAwarenessState}"
+                    )
+
+                    when (state.conversationAwarenessState) {
+                        1 -> {
+                            MediaController.startSpeaking()
+                            MediaController.setVolume(
+                                deviceSettings.conversationAwarenessVolume.toInt()
+                            )
+                        }
+
+                        2 -> {
+                            MediaController.setVolume(
+                                deviceSettings.conversationAwarenessReducedVolume.toInt()
+                            )
+                        }
+
+                        3 -> {
+                            MediaController.setVolume(
+                                deviceSettings.conversationAwarenessVolume.toInt()
+                            )
+                        }
+
+                        6, 7, 8, 9 -> {
+                            MediaController.stopSpeaking()
                         }
                     }
                 }
+
+                if (state.currentHeartRate?.timestamp != previousState.currentHeartRate?.timestamp) {
+                    state.currentHeartRate?.let { heartRateSample ->
+                        Log.i(
+                            TAG,
+                            "current heart rate: ${heartRateSample.bpm} bpm from ${device.macAddress.toRedactedString()}"
+                        )
+
+                        processHeartRateSample(
+                            heartRateSample = heartRateSample,
+                            interval = state.heartRateInterval,
+                            alertThreshold = deviceSettings.hrmAlertThreshold
+                        )
+                    }
+                }
+
+                if (state.recordingState != previousState.recordingState) {
+                    Log.i(TAG, "recording state changed for device ${device.macAddress.toRedactedString()}: ${state.recordingState}")
+                    if (previousState.recordingState.isRecording && !state.recordingState.isRecording) {
+                        previousState.recordingState.recording?.let { recording ->
+                            wavWriters[recording]?.close()
+                        }
+                    } else if (!previousState.recordingState.isRecording && state.recordingState.isRecording) {
+                        state.recordingState.recording?.let { recording ->
+                            try {
+                                val wavWriter = WavWriter(recording.file)
+                                wavWriters[recording] = wavWriter
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Failed to create WavWriter for recording: ${recording.file}", e)
+                            }
+                        }
+                    }
+                }
+
                 previousState = state
             }
         }
@@ -1317,7 +1266,8 @@ class LibrePodsService: Service() {
                         getString(R.string.qs_status_nearby)
                     }
 
-                    val contentTitle = "${device.metadata.value.name} · $modeText"
+                    val displayName = device.metadata.value.name.ifBlank { "AirPods" }
+                    val contentTitle = "$displayName · $modeText"
                     val contentText = batteryText.ifBlank {
                         if (isConnected) getString(R.string.island_connected_text) else getString(R.string.qs_tile_takeover_nearby)
                     }

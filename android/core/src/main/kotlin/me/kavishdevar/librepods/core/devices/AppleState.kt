@@ -62,4 +62,5 @@ data class AppleState(
     val heartRateInterval: Duration = 1.seconds,
 
     val aacpPackets: List<AACPPacket> = emptyList(),
+    val aacpConflictDetected: Boolean = false,
 ): DeviceState

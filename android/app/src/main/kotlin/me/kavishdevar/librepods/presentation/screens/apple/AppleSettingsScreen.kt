@@ -315,28 +315,28 @@ fun AppleSettingsScreen(
                                 fadeOut() + slideOutVertically()
                             }
                         ) {
-                            val sliderValue = remember {
-                                mutableFloatStateOf(
-                                    100f - (state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(
-                                        0
-                                    )?.toFloat() ?: 50f)
-                                )
+                            val rawStrength = state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toInt() ?: 50
+                            var sliderValue by remember(rawStrength) {
+                                mutableFloatStateOf((100 - rawStrength).toFloat())
                             }
+                            var userAdjusted by remember { mutableStateOf(false) }
 
-                            LaunchedEffect(sliderValue) {
-                                snapshotFlow { sliderValue.floatValue }
-                                    .debounce(100.milliseconds)
-                                    .collect { value ->
-                                        setControlCommandInt(
-                                            ControlCommandIdentifier.AUTO_ANC_STRENGTH,
-                                            (100 - value).toInt()
-                                        )
-                                    }
+                            LaunchedEffect(sliderValue, userAdjusted) {
+                                if (!userAdjusted) return@LaunchedEffect
+                                kotlinx.coroutines.delay(100L)
+                                setControlCommandInt(
+                                    ControlCommandIdentifier.AUTO_ANC_STRENGTH,
+                                    (100 - sliderValue.toInt()).coerceIn(0, 100)
+                                )
+                                userAdjusted = false
                             }
 
                             StyledSlider(
-                                value = sliderValue.floatValue,
-                                onValueChange = { sliderValue.floatValue = it },
+                                value = sliderValue,
+                                onValueChange = {
+                                    sliderValue = it
+                                    userAdjusted = true
+                                },
                                 valueRange = 0f..100f,
                                 snapPoints = listOf(0f, 50f, 100f),
                                 startImageVector = LocalIcons.current.SpeakerMin,
@@ -351,7 +351,9 @@ fun AppleSettingsScreen(
                 }
             }
 
-            if (metadata.version3.isNotBlank() && metadata.version3.first().digitToInt() >= 8) {
+            val supportsRecorder = (metadata.version3.firstOrNull()?.digitToIntOrNull() ?: 0) >= 8 ||
+                state.capabilities.any { it.capability == me.kavishdevar.librepods.core.bluetooth.aacp.types.Capability.FAR_FIELD_UPLINK }
+            if (supportsRecorder) {
                 item(key = "spacer_recording") {
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -536,7 +538,10 @@ fun AppleSettingsScreen(
                 )
             }
 
-            if (baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) && (metadata.version3.isNotBlank() && metadata.version3.first().digitToInt() >= 8)) {
+            val versionMajor = metadata.version3.firstOrNull()?.digitToIntOrNull()
+            val supportsOffToggle = baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) &&
+                (versionMajor == null || versionMajor >= 8)
+            if (supportsOffToggle) {
                 item(key = "spacer_off_listening") { Spacer(modifier = Modifier.height(16.dp)) }
                 item(key = "off_listening") {
                     val id = ControlCommandIdentifier.ALLOW_OFF_OPTION

@@ -170,6 +170,9 @@ class AACPManager(private val device: AppleDevice) {
         return sendPacket(packet)
     }
 
+    private fun List<AACPPacket>.appendBounded(packet: AACPPacket): List<AACPPacket> =
+        if (size >= 200) drop(size - 199) + packet else this + packet
+
     fun sendPacket(packet: AACPPacket): Boolean {
         try {
             Log.d(TAG, "Sending packet: ${packet.rawPacket.joinToString(" ") { "%02X".format(it) }}")
@@ -185,7 +188,7 @@ class AACPManager(private val device: AppleDevice) {
 
                 device.updateState {
                     it.copy(
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.appendBounded(packet)
                     )
                 }
 
@@ -203,6 +206,17 @@ class AACPManager(private val device: AppleDevice) {
     @OptIn(ExperimentalStdlibApi::class)
     fun processPacket(packet: ByteArray) {
         if (!packet.toHexString().startsWith("04000400")) {
+            if (
+                packet.size >= 5 &&
+                packet[0] == 0x01.toByte() &&
+                packet[1] == 0x00.toByte() &&
+                packet[2] == 0x04.toByte() &&
+                packet[4] == 0x85.toByte()
+            ) {
+                Log.w(TAG, "AACP session rejected (0x85): another LibrePods app may already own the channel")
+                device.updateState { it.copy(aacpConflictDetected = true) }
+                return
+            }
             Log.w(
                 TAG, "Received packet does not start with expected header: ${
                     packet.joinToString(" ") {
@@ -217,6 +231,9 @@ class AACPManager(private val device: AppleDevice) {
             )
             return
         }
+        if (device.state.value.aacpConflictDetected) {
+            device.updateState { it.copy(aacpConflictDetected = false) }
+        }
 //        Log.d(TAG, "received packet: ${packet.toHexString()}")
         val opcode = packet[4]
         when (MessageOpcode.fromByte(opcode)) {
@@ -226,7 +243,7 @@ class AACPManager(private val device: AppleDevice) {
                 device.updateState {
                     it.copy(
                         primaryComponent = packet.primary,
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.appendBounded(packet)
                     )
                 }
             }
@@ -240,7 +257,7 @@ class AACPManager(private val device: AppleDevice) {
                 device.updateState {
                     it.copy(
                         capabilities = parseCapabilitiesResponse(packet.rawPacket),
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.appendBounded(packet)
                     )
                 }
             }
@@ -276,7 +293,7 @@ class AACPManager(private val device: AppleDevice) {
 
                     state.copy(
                         battery = merged,
-                        aacpPackets = state.aacpPackets + batteryPacket
+                        aacpPackets = state.aacpPackets.appendBounded(batteryPacket)
                     )
                 }
             }
@@ -285,29 +302,34 @@ class AACPManager(private val device: AppleDevice) {
                 val controlCommandPacket = ControlCommandPacket.parse(packet)
                 val controlCommand = controlCommandPacket.controlCommand
 
+                val existingBytes = device.state.value.controlStates[controlCommand.identifier]
+                val valueUnchanged = existingBytes != null && existingBytes.contentEquals(controlCommand.value)
+
+                if (valueUnchanged && controlCommand.identifier != ControlCommandIdentifier.OWNS_CONNECTION) {
+                    return
+                }
+
                 Log.i(TAG, "Received control command: ${controlCommand.identifier}, value: ${controlCommand.value.toHexString()}")
 
-                device.updateState {
-                    it.copy(
-                        controlStates = it.controlStates.toMutableMap().apply {
+                device.updateState { state ->
+                    val nextControls = if (valueUnchanged) {
+                        state.controlStates
+                    } else {
+                        state.controlStates.toMutableMap().apply {
                             put(controlCommand.identifier, controlCommand.value)
                         }
-                    )
-                }
-
-                if (controlCommand.identifier == ControlCommandIdentifier.OWNS_CONNECTION) {
-                    val owns = controlCommand.value[0] == 0x01.toByte()
-                    device.updateState {
-                        it.copy(
-                            owns = owns
-                        )
                     }
-                    Log.i(TAG, "Owns connection: $owns")
-                }
-
-                device.updateState {
-                    it.copy(
-                        aacpPackets = it.aacpPackets + controlCommandPacket
+                    val nextOwns = if (controlCommand.identifier == ControlCommandIdentifier.OWNS_CONNECTION) {
+                        (controlCommand.value.getOrNull(0) == 0x01.toByte()).also {
+                            Log.i(TAG, "Owns connection: $it")
+                        }
+                    } else {
+                        state.owns
+                    }
+                    state.copy(
+                        controlStates = nextControls,
+                        owns = nextOwns,
+                        aacpPackets = state.aacpPackets.appendBounded(controlCommandPacket)
                     )
                 }
             }
@@ -366,12 +388,9 @@ class AACPManager(private val device: AppleDevice) {
                 val packet = MagicKeyResponsePacket.parse(packet)
 
                 device.updateState {
-                    it.copy(magicKeys = packet.magicKeys)
-                }
-
-                device.updateState {
                     it.copy(
-                        aacpPackets = it.aacpPackets + packet
+                        magicKeys = packet.magicKeys,
+                        aacpPackets = it.aacpPackets.appendBounded(packet)
                     )
                 }
             }

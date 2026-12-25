@@ -384,15 +384,22 @@ fun PermissionsPage(
                         if (!bluetoothPermissionsState.allPermissionsGranted) bluetoothPermissionsState.launchMultiplePermissionRequest()
                         else if (!notificationPermissionState.status.isGranted) notificationPermissionState.launchPermissionRequest()
                         else if (!phonePermissionState.allPermissionsGranted) phonePermissionState.launchMultiplePermissionRequest()
+                        else if (!healthPermissions.status.isGranted) healthPermissions.launchPermissionRequest()
                         else if (!canDrawOverlays.value) {
                             openOverlaySettings()
+                            grantingAll = false
+                        } else {
                             grantingAll = false
                         }
                     },
                     modifier = Modifier
                         .height(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Narrow).height)
                         .weight(1f),
-                    enabled = !bluetoothPermissionsState.allPermissionsGranted || !notificationPermissionState.status.isGranted || !phonePermissionState.allPermissionsGranted || !canDrawOverlays.value
+                    enabled = !bluetoothPermissionsState.allPermissionsGranted ||
+                        !notificationPermissionState.status.isGranted ||
+                        !phonePermissionState.allPermissionsGranted ||
+                        !healthPermissions.status.isGranted ||
+                        !canDrawOverlays.value
                 ) {
                     Text(
                         text = stringResource(R.string.grant_all),

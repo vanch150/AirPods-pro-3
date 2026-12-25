@@ -651,7 +651,7 @@
     <string name="open_app_settings">Открыть настройки</string>
 
     <!-- Smart Presets & Automations -->
-    <string name="automations_title">Профили и автоматизации</string>
+    <string name="automations_title">Автоматизации</string>
     <string name="automations_short">Профили</string>
     <string name="automations_home_subtitle">Быстрые сценарии и авто-шумоподавление для приложений</string>
     <string name="presets_title">Быстрые профили</string>
@@ -691,4 +691,8 @@
     <string name="widget_service_unavailable">Служба недоступна. Откройте LibrePods Pixel и попробуйте снова.</string>
     <string name="widget_no_devices_found">Сопряжённые AirPods не найдены. Подключите наушники в настройках Bluetooth и попробуйте снова.</string>
     <string name="done_action">Готово</string>
+    <string name="about_device">Об устройстве</string>
+    <string name="aacp_conflict_title">Канал занят оригинальным LibrePods</string>
+    <string name="aacp_conflict_desc">Старое приложение LibrePods удерживает служебное соединение AirPods. Остановите его в настройках (или удалите), чтобы LibrePods Pixel получал заряд и управлял наушниками.</string>
+    <string name="aacp_conflict_action">Открыть настройки LibrePods</string>
 </resources>

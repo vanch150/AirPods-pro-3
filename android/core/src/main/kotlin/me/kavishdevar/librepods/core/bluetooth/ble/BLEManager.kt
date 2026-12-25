@@ -212,6 +212,7 @@ class BLEManager(
             .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
             .setNumOfMatches(ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT)
+            .setLegacy(false)
             .setReportDelay(effectiveDelay)
             .build()
 
@@ -231,8 +232,28 @@ class BLEManager(
             )
             .build()
 
+        val filters = if (radarBoostEnabled) {
+            val findMyFilter = ScanFilter.Builder()
+                .setManufacturerData(
+                    0x004C,
+                    byteArrayOf(0x12),
+                    byteArrayOf(0xFF.toByte())
+                )
+                .build()
+            val nearbyInfoFilter = ScanFilter.Builder()
+                .setManufacturerData(
+                    0x004C,
+                    byteArrayOf(0x10),
+                    byteArrayOf(0xFF.toByte())
+                )
+                .build()
+            listOf(budsFilter, chargingCaseFilter, findMyFilter, nearbyInfoFilter)
+        } else {
+            listOf(budsFilter, chargingCaseFilter)
+        }
+
         try {
-            bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, scanCallback)
+            bleScanner.startScan(filters, scanSettings, scanCallback)
             isScanning = true
             Log.i(TAG, "started BLE scan: mode=$effectiveMode, delay=$effectiveDelay, radarBoost=$radarBoostEnabled")
         } catch (e: Exception) {
@@ -378,29 +399,36 @@ class BLEManager(
         val rssi = result.rssi
         val manufacturerData = result.scanRecord?.getManufacturerSpecificData(0x004C) ?: return
 
-        val isCaseAdvert = manufacturerData.size >= 3 && manufacturerData[0] == 0x07.toByte() && manufacturerData[2] == 0x06.toByte()
-        val parsedModelId = if (!isCaseAdvert && manufacturerData.size >= 5) {
+        val firstByte = manufacturerData.getOrNull(0)?.toInt()?.and(0xFF) ?: return
+        val isProximityPairing = firstByte == 0x07
+        val isFindMyBeacon = firstByte == 0x12
+        val isCaseAdvert = isProximityPairing && manufacturerData.size >= 3 && manufacturerData[2] == 0x06.toByte()
+        val parsedModelId = if (isProximityPairing && !isCaseAdvert && manufacturerData.size >= 5) {
             ((manufacturerData[3].toInt() and 0xFF) shl 8) or (manufacturerData[4].toInt() and 0xFF)
         } else null
 
-        if (radarBoostEnabled) {
-            recordGenericSighting(macAddress.value, rssi, isCaseAdvert, parsedModelId)
-        }
-
         // Case adverts rotate independently and should be checked before rejectedRandomMac filter
-        if (handleAppleCaseAdvertisement(macAddress, manufacturerData, rssi)) {
+        if (isCaseAdvert && handleAppleCaseAdvertisement(macAddress, manufacturerData, rssi)) {
             return
         }
 
-        if (rejectedRandomMac.contains(macAddress)) return
-
-        val deviceMac = resolveDeviceMac(macAddress)
-        if (deviceMac != null) {
-            handleResolvedAppleBudsAdvertisement(deviceMac, macAddress, manufacturerData, rssi)
-            return
+        if (!rejectedRandomMac.contains(macAddress)) {
+            val deviceMac = resolveDeviceMac(macAddress)
+            if (deviceMac != null) {
+                if (isProximityPairing) {
+                    handleResolvedAppleBudsAdvertisement(deviceMac, macAddress, manufacturerData, rssi)
+                } else if (radarBoostEnabled) {
+                    recordSighting(deviceMac, macAddress, rssi, isCase = isFindMyBeacon, modelId = parsedModelId)
+                }
+                return
+            }
+            rejectMac(macAddress)
         }
 
-        rejectMac(macAddress)
+        // Unverified nearby fallback ONLY for AirPods proximity pairing (0x07) or Find My (0x12) beacons during active radar search
+        if (radarBoostEnabled && (isProximityPairing || isFindMyBeacon)) {
+            recordGenericSighting(macAddress.value, rssi, isCaseAdvert || isFindMyBeacon, parsedModelId)
+        }
     }
 
     private fun resolveDeviceMac(bleMac: MacAddress): MacAddress? {

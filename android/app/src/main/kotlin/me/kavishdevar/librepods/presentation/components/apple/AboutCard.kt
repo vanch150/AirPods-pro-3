@@ -55,7 +55,7 @@ fun AboutCard(
 
     val serialNumber = remember { mutableIntStateOf(0) }
 
-    StyledList(title = stringResource(R.string.about)) {
+    StyledList(title = stringResource(R.string.about_device)) {
         styledListItem(
             contentText = stringResource(R.string.model_name),
             supportingText = modelName

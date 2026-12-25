@@ -43,7 +43,9 @@ data class InformationPacket(
 
             Log.i(TAG, "parse: strings: $strings")
 
-            strings.removeAt(0)
+            if (strings.isNotEmpty()) {
+                strings.removeAt(0)
+            }
 
             val model = AirPodsModel.fromModelNumber(strings.getOrNull(1)?: "A3063")
 

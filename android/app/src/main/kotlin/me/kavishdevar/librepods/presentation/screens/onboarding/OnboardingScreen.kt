@@ -138,10 +138,11 @@ fun OnboardingScreen(
                                     ) {
                                         Text(
                                             text = stringResource(R.string.welcome_to_appname),
-                                            style = MaterialTheme.typography.displayLarge,
+                                            style = MaterialTheme.typography.displayMedium,
                                             color = MaterialTheme.colorScheme.primary,
                                             textAlign = TextAlign.Center,
                                         )
+                                        Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = stringResource(R.string.app_name),
                                             style = MaterialTheme.typography.displayLargeEmphasized,

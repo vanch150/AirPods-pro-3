@@ -70,9 +70,33 @@ class AppleDevice(
     override val connectionNumber = _connectionNumber.asStateFlow()
 
     fun loadInitialState(state: AppleState, settings: AppleSettings, metadata: AppleMetadata) {
-        _state.value = state
+        _state.update { current ->
+            current.copy(
+                capabilities = current.capabilities.ifEmpty { state.capabilities },
+                magicKeys = state.magicKeys + current.magicKeys,
+                controlStates = state.controlStates + current.controlStates
+            )
+        }
         _settings.value = settings
-        _metadata.value = metadata
+        val fallbackName = bluetoothDevice.alias ?: bluetoothDevice.name ?: "AirPods"
+        _metadata.update { current ->
+            current.copy(
+                name = current.name.ifBlank { metadata.name.ifBlank { fallbackName } },
+                model = if (current.model != AirPodsModel.UNKNOWN) current.model else metadata.model,
+                modelName = current.modelName.ifBlank { metadata.modelName },
+                modelNumber = current.modelNumber.ifBlank { metadata.modelNumber },
+                manufacturer = current.manufacturer.ifBlank { metadata.manufacturer },
+                serialNumber = current.serialNumber.ifBlank { metadata.serialNumber },
+                leftSerialNumber = current.leftSerialNumber.ifBlank { metadata.leftSerialNumber },
+                rightSerialNumber = current.rightSerialNumber.ifBlank { metadata.rightSerialNumber },
+                version1 = current.version1.ifBlank { metadata.version1 },
+                version2 = current.version2.ifBlank { metadata.version2 },
+                version3 = current.version3.ifBlank { metadata.version3 },
+                hardwareRevision = current.hardwareRevision.ifBlank { metadata.hardwareRevision },
+                updaterIdentifier = current.updaterIdentifier.ifBlank { metadata.updaterIdentifier },
+                color = if (current.color != me.kavishdevar.librepods.core.data.apple.DeviceColor.Unknown) current.color else metadata.color
+            )
+        }
     }
 
     // exists because audio processing is done by Service and other parts use Device as source of truth for microphone state and I didn't want to make whole updateState public
@@ -181,6 +205,8 @@ class AppleDevice(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
             try {
                 bluetoothDevice.disconnect()
+            } catch (e: SecurityException) {
+                Log.d(TAG, "bluetoothDevice.disconnect() requires privileged permission on API 37+: ${e.message}")
             } catch (e: Exception) {
                 Log.e(TAG, "couldn't disconnect bluetooth device", e)
             }
