@@ -191,6 +191,7 @@ fun HeadTrackingScreen(
             ) {
                 StyledToggle(
                     label = stringResource(R.string.posture_alert),
+                    description = stringResource(R.string.posture_alert_description),
                     checked = settings.postureAlertEnabled,
                     onCheckedChange = { viewModel.setPostureAlertEnabled(it) },
                     header = true
@@ -378,7 +379,7 @@ private fun PitchYawRatePlot() {
             Text(
                 text = stringResource(R.string.angular_velocity),
                 color = if (design.system == DesignSystem.Material) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                style = MaterialTheme.typography.labelMediumEmphasized
+                style = MaterialTheme.typography.labelLargeEmphasized
             )
         }
         Card(

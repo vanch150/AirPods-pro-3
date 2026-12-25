@@ -20,7 +20,14 @@ data class ControlCommandPacket(
             data: ByteArray,
             destination: PacketDestination = PacketDestination.HOST
         ): ControlCommandPacket {
-            val payload = if (data.toHexString().startsWith("040004000900")) {
+            val hasHeader = data.size >= 6 &&
+                data[0] == 0x04.toByte() &&
+                data[1] == 0x00.toByte() &&
+                data[2] == 0x04.toByte() &&
+                data[3] == 0x00.toByte() &&
+                data[4] == 0x09.toByte() &&
+                data[5] == 0x00.toByte()
+            val payload = if (hasHeader) {
                 data.copyOfRange(6, data.size)
             } else data
 

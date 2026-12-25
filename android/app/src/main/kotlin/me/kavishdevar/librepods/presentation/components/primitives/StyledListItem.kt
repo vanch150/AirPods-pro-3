@@ -114,7 +114,7 @@ fun StyledListItem(
                 Text(
                     text = it,
                     color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.bodyMediumEmphasized
+                    style = MaterialTheme.typography.labelLargeEmphasized
                 )
             }
         }
@@ -122,11 +122,15 @@ fun StyledListItem(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .background(
-                    if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
-                    RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp)
+                .then(
+                    if (m3eEnabled) Modifier
+                    else Modifier
+                        .background(
+                            if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                            RoundedCornerShape(28.dp)
+                        )
+                        .clip(RoundedCornerShape(28.dp))
                 )
-                .clip(RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp))
         ) {
             StyledListItemContent(
                 onClick = onClick,
@@ -188,7 +192,7 @@ fun StyledListItem(
                 Text(
                     text = it,
                     color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.bodyMediumEmphasized
+                    style = MaterialTheme.typography.labelLargeEmphasized
                 )
             }
         }
@@ -196,11 +200,15 @@ fun StyledListItem(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .background(
-                    if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
-                    RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp)
+                .then(
+                    if (m3eEnabled) Modifier
+                    else Modifier
+                        .background(
+                            if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                            RoundedCornerShape(28.dp)
+                        )
+                        .clip(RoundedCornerShape(28.dp))
                 )
-                .clip(RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp))
         ) {
             StyledListItemContent(
                 onClick = onClick,
@@ -280,7 +288,7 @@ fun StyledListItem(
                 Text(
                     text = it,
                     color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.bodyMediumEmphasized
+                    style = MaterialTheme.typography.labelLargeEmphasized
                 )
             }
         }
@@ -288,11 +296,15 @@ fun StyledListItem(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .background(
-                    if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
-                    RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp)
+                .then(
+                    if (m3eEnabled) Modifier
+                    else Modifier
+                        .background(
+                            if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                            RoundedCornerShape(28.dp)
+                        )
+                        .clip(RoundedCornerShape(28.dp))
                 )
-                .clip(RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp))
         ) {
             StyledListItemContent(
                 onClick = onClick,
@@ -372,7 +384,7 @@ fun StyledListItem(
                 Text(
                     text = it,
                     color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.bodyMediumEmphasized
+                    style = MaterialTheme.typography.labelLargeEmphasized
                 )
             }
         }
@@ -380,11 +392,15 @@ fun StyledListItem(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .background(
-                    if (m3eEnabled) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
-                    RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp)
+                .then(
+                    if (m3eEnabled) Modifier
+                    else Modifier
+                        .background(
+                            if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                            RoundedCornerShape(28.dp)
+                        )
+                        .clip(RoundedCornerShape(28.dp))
                 )
-                .clip(RoundedCornerShape(if (m3eEnabled) 16.dp else 28.dp))
         ) {
             StyledListItemContent(
                 onClick = onClick,
@@ -659,7 +675,7 @@ fun StyledListScope.styledListItem(
                     DesignSystem.Material -> {
                         Text(
                             text = contentText,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMediumEmphasized,
                         )
                     }
                 }
@@ -747,26 +763,24 @@ private fun StyledListItemContent(
 
                             val color = MaterialTheme.colorScheme.primary.copy(alpha = floatAnimateState)
 
-                            val richText = richText(
-                                source = "\\icon{Check,${String.format("#%08X", color.toArgb())}}",
-                            )
-                            Text(
-                                text = richText.text,
-                                inlineContent = richText.inlineContent,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(start = if (supportingContent != null) 6.dp else 0.dp)
+                            Icon(
+                                imageVector = LocalIcons.current.Check,
+                                contentDescription = null,
+                                tint = color,
+                                modifier = Modifier
+                                    .padding(start = if (supportingContent != null) 6.dp else 0.dp)
+                                    .size(16.dp)
                             )
                         } else {
                             val color = MaterialTheme.colorScheme.onSurface.copy(0.7f)
 
-                            val richText = richText(
-                                source = "\\icon{ChevronRight,#${String.format("%08X", color.toArgb())}}",
-                            )
-                            Text(
-                                text = richText.text,
-                                inlineContent = richText.inlineContent,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(start = if (supportingContent != null) 6.dp else 0.dp)
+                            Icon(
+                                imageVector = LocalIcons.current.ChevronRight,
+                                contentDescription = null,
+                                tint = color,
+                                modifier = Modifier
+                                    .padding(start = if (supportingContent != null) 6.dp else 0.dp)
+                                    .size(16.dp)
                             )
                         }
                     }
@@ -896,35 +910,17 @@ private fun StyledListItemContent(
         }
 
         DesignSystem.Material -> {
-            val defaultShape = when {
-                count == 1 -> RoundedCornerShape(24.dp)
-
-                index == 0 -> RoundedCornerShape(
-                    topStart = 24.dp,
-                    topEnd = 24.dp,
-                    bottomStart = 8.dp,
-                    bottomEnd = 8.dp
-                )
-
-                index == count - 1 -> RoundedCornerShape(
-                    topStart = 8.dp,
-                    topEnd = 8.dp,
-                    bottomStart = 24.dp,
-                    bottomEnd = 24.dp
-                )
-
-                else -> RoundedCornerShape(8.dp)
-            }
+            val segmentedShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
             Column {
                 SegmentedListItem(
                     modifier = modifier.heightIn(min = 64.dp),
-                    shapes = ListItemDefaults.shapes().copy(
-                        shape = defaultShape,
-                        pressedShape = RoundedCornerShape(24.dp),
-                        selectedShape = RoundedCornerShape(24.dp),
-                        hoveredShape = RoundedCornerShape(24.dp),
-                    ),
-                    onClick = onClick ?: {},
+                    shapes = segmentedShapes,
+                    onClick = {
+                        if (onClick != null) {
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            onClick()
+                        }
+                    },
                     leadingContent = leadingContent,
                     trailingContent = {
                         if (trailingContent == null) {
@@ -957,8 +953,8 @@ private fun StyledListItemContent(
                     enabled = onClick != null && enabled,
                     selected = selected ?: false,
                 )
-                if (index+1 != count) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                if (index + 1 != count) {
+                    Spacer(modifier = Modifier.height(ListItemDefaults.SegmentedGap))
                 }
             }
         }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorServiceType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
@@ -31,6 +32,7 @@ import me.kavishdevar.librepods.core.data.audio.MicrophoneState
 import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.data.recording.RecordingState
 import me.kavishdevar.librepods.core.utils.GestureDetector
+import me.kavishdevar.librepods.core.utils.GestureFeedback
 import me.kavishdevar.librepods.core.utils.HeadTracking
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -68,6 +70,19 @@ class AppleDevice(
 
     private val _connectionNumber = MutableStateFlow(0)
     override val connectionNumber = _connectionNumber.asStateFlow()
+
+    private val _aacpPackets = MutableStateFlow<List<AACPPacket>>(emptyList())
+    val aacpPackets: StateFlow<List<AACPPacket>> = _aacpPackets.asStateFlow()
+
+    internal fun recordAacpPacket(packet: AACPPacket) {
+        _aacpPackets.update { current ->
+            if (current.size >= 200) current.drop(current.size - 199) + packet else current + packet
+        }
+    }
+
+    internal fun clearAacpPackets() {
+        _aacpPackets.value = emptyList()
+    }
 
     fun loadInitialState(state: AppleState, settings: AppleSettings, metadata: AppleMetadata) {
         _state.update { current ->
@@ -381,6 +396,7 @@ class AppleDevice(
 
     // TODO: multiple callbacks
     fun detectHeadGestures(callback: (Boolean) -> Unit) {
+        GestureFeedback.ensureInitialized(context)
         if (state.value.headTrackingState != BuddyState.ACTIVE) startHeadTracking()
         val started = gestureDetector.startDetection(HeadTracking.motionReport, callback)
         if (!started) {

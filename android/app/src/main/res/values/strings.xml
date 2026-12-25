@@ -25,7 +25,7 @@
     <string name="left">Left</string>
     <string name="right">Right</string>
     <string name="conversation_awareness">Conversation Awareness</string>
-    <string name="conversation_awareness_description">Lowers media volume and reduces background noise when you start speaking to other people.</string>
+    <string name="conversation_awareness_description">Lowers media and background noise when you start speaking.</string>
     <string name="personalized_volume">Personalized Volume</string>
     <string name="personalized_volume_description">Adjusts the volume of media in response to your environment.</string>
     <string name="noise_cancellation_single_airpod">Noise Cancellation with Single AirPod</string>
@@ -575,7 +575,7 @@
     <string name="qs_tile_already_added_toast">Tile already in Quick Settings: %1$s</string>
     <string name="qs_catalog_panel_desc">1×1: dynamic mode icon · 2×1: active mode + live battery. Tap opens MD3 sheet.</string>
     <string name="qs_catalog_cycle_desc">1-tap instant cycle between Transparency, Adaptive, and ANC without opening a sheet.</string>
-    <string name="qs_catalog_takeover_desc">1-tap audio takeover back from Windows PC or laptop; shows battery when connected.</string>
+    <string name="qs_catalog_takeover_desc">1-tap audio takeover from a PC or another device; shows battery when connected.</string>
     <string name="qs_catalog_battery_desc">1×1: live circular percentage gauge · 2×1: L/R &amp; case charge (works via BLE too).</string>
     <string name="qs_catalog_conversation_desc">Instant toggle for Conversation Awareness.</string>
     <string name="qs_catalog_protection_desc">Instant toggle for EN 352 82 dBA safe volume limit.</string>
@@ -676,4 +676,35 @@
     <string name="previous">Previous</string>
     <string name="next">Next</string>
     <string name="headset">Headset</string>
+
+    <!-- MD3E micro-explanations & polish -->
+    <string name="heart_rate_home_subtitle">Live heart rate &amp; history graph</string>
+    <string name="sleep_detection_description">Pauses playback automatically if you fall asleep wearing AirPods.</string>
+    <string name="device_accessibility_subtitle">Stem speed, single-bud ANC, tone volume</string>
+    <string name="overlay_settings_subtitle">Dynamic Island &amp; case-open popup card</string>
+    <string name="prox_connect_settings_subtitle">When to take over AirPods for calls &amp; media</string>
+    <string name="hearing_protection_subtitle">82 dBA limit &amp; loud sound reduction</string>
+    <string name="hearing_aid_subtitle">Speech boost &amp; audiogram tuning</string>
+    <string name="equalizer_subtitle">Tune low, mid, and high frequency bands</string>
+    <string name="posture_alert_description">Reminds you to straighten your neck if you slouch for too long.</string>
+    <string name="interface_section_title">Interface</string>
+    <string name="appearance_subtitle">Theme, Material 3 Expressive, Monet colors &amp; font</string>
+    <string name="app_accessibility_subtitle">Contrast, switch icons &amp; glass effects</string>
+    <string name="island_settings_subtitle">Top status capsule, size &amp; behavior</string>
+    <string name="swipe_anywhere_to_go_back_desc">Swipe right anywhere on screen, not just from the edge.</string>
+    <string name="use_highest_refresh_rate_desc">Requests peak display refresh rate (up to 120 Hz) in the app.</string>
+    <string name="differentiate_without_color_desc">Show state symbols on switches instead of relying on color alone.</string>
+    <string name="reduce_transparency_desc">Replaces translucent blur with solid surfaces.</string>
+    <string name="increase_contrast_desc">Strengthens text and surface contrast.</string>
+    <string name="show_borders_desc">Adds subtle outlines around glass elements.</string>
+    <string name="blur_content_behind_top_bar_desc">Blurs scrolling content behind the top bar.</string>
+    <string name="progressive_blur_top_bar_desc">Smoothly fades top-bar blur into the screen.</string>
+    <string name="microphone_automatic_subtitle">Switches automatically to the active earbud</string>
+    <string name="recording_size_kb">%.1f KB · WAV audio</string>
+    <string name="recording_size_mb">%.2f MB · WAV audio</string>
+    <string name="recordings_empty_title">No recordings yet</string>
+    <string name="recordings_empty_desc">Tap Start recording below to capture audio from your AirPods microphone.</string>
+    <string name="version_firmware_primary">Firmware version</string>
+    <string name="version_build_revision">Build revision</string>
+    <string name="version_hardware_revision">Hardware / case version</string>
 </resources>

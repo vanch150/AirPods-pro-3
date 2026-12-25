@@ -1,261 +1,141 @@
-> [!WARNING]
-> librepods.org is not an official website of the LibrePods project. It inaccurately claims to be the official website of the project by claiming copyrights and using the LibrePods logo in the footer. And at the same time, they say that the project is not affiliated with the LibrePods project or its developers.
-> 
-> Please report any other such websites to [me@kavish.xyz](mailto:me@kavish.xyz)
- 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./imgs/banner-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="./imgs/banner.png" />
-  <img alt="LibrePods" src="./imgs/banner.png" />
-</picture>
+# LibrePods Pixel
 
-<div align="center" style="margin: 20px 0px;">
-<a href="https://github.com/kavishdevar/librepods/releases/latest">
-  <img src="https://img.shields.io/github/downloads/kavishdevar/librepods/total?label=GitHub%20Downloads" />
-</a>
-<a href="https://github.com/kavishdevar/librepods/actions/workflows/ci-android.yml">
-  <img src="https://github.com/kavishdevar/librepods/actions/workflows/ci-android.yml/badge.svg" />
-</a>
-<a href="https://github.com/kavishdevar/librepods/actions/workflows/ci-linux-rust.yml">
-  <img src="https://github.com/kavishdevar/librepods/actions/workflows/ci-linux-rust.yml/badge.svg" />
-</a>
-<a href="https://github.com/kavishdevar/librepods/issues">
-  <img src="https://img.shields.io/github/issues/kavishdevar/librepods" />  
-</a>
-<a href="https://discord.gg/HhG4ycVum4">
-  <img src="https://img.shields.io/discord/1441416992027574375?logoColor=white&color=5865F2&label=Discord" />
-</a>
-</div>
+<p align="center">
+  <strong>Нативный Android 17 Material 3 Expressive клиент для AirPods Pro 3 на Google Pixel 11 (без root)</strong><br/>
+  <em>Pixel 11 (ARMv9.2-A · PAC+BTI · 16 KB ELF) & Universal ARM64 fork of <a href="https://github.com/librepods-org/librepods">librepods-org/librepods</a></em>
+</p>
 
-# What is LibrePods?
+<p align="center">
+  <img alt="Android 17 (API 37)" src="https://img.shields.io/badge/Android-17%20(API%2037)-3DDC84?style=flat-square&logo=android&logoColor=white"/>
+  <img alt="Material 3 Expressive" src="https://img.shields.io/badge/UI-Material%203%20Expressive-6750A4?style=flat-square"/>
+  <img alt="ARMv9.2-A PAC+BTI" src="https://img.shields.io/badge/ABI-ARMv9.2--A%20(PAC%2BBTI)%20%2B%20ARM64-0091BD?style=flat-square"/>
+  <img alt="16KB Page Size" src="https://img.shields.io/badge/ELF-16%20KB%20Aligned-1E88E5?style=flat-square"/>
+  <img alt="120 Hz Verified" src="https://img.shields.io/badge/120%20Hz-99.85%25%20Smooth%20(P99%208ms)-00C853?style=flat-square"/>
+  <img alt="License GPLv3" src="https://img.shields.io/badge/License-GPLv3-blue?style=flat-square"/>
+</p>
 
-LibrePods allows you to use AirPods features that are exclusive to Apple devices. It implements the proprietary protocol used to exchange data between AirPods and Apple devices, enabling features like changing noise control modes, fast ear detection, accurate battery status, head gestures, conversational awareness, and more on non-Apple platforms.
+---
 
-# Feature availability
+## О проекте
 
-| Feature                                                     | Linux | Android |
-| ----------------------------------------------------------- | ----- | ------- |
-| Changing Listening Mode                                     | ✅     | ✅       |
-| Ear detection                                               | ✅     | ✅       |
-| Battery status                                              | ✅     | ✅       |
-| Renaming AirPods <details><summary>Note for Android</summary>On Android, you need to re-pair your AirPods after renaming them because Android might not use the latest name.</details>                                            | ✅     | ✅       |
-| Loud Sound Reduction                                        | 🔴     | ⚪       |
-| Head Gestures                                               | ⛔     | ✅       |
-| Conversational Awareness                                    | ✅     | ✅       |
-| Automatically connect to AirPods                            | ✅     | ✅       |
-| Hearing Aid                                                 | 🔴     | ⚪       |
-| Transparency Mode customization                             | 🔴     | ⚪       |
-| Multi-device connectivity (Bluetooth Multipoint; 2 devices only) | ⚪     | ⚪       |
-| <details><summary>Other accessibility configs (click to expand)</summary><ul><li>Press speed</li><li>Press and Hold duration</li><li>Noise Cancellation with single AirPod</li><li>Volume control on swipe</li><li>Volume swipe speed</li></ul></details>       | 🔴     | ✅       |
-| <details><summary>Other general configs</summary><ul><li>Press and Hold to cycle between listening modes/invoke digital assistant (invoking digital assistant needs a recent firmware)</li><li>Configure call controls</li><li>Personalized volume</li><li>Loud Sound Reduction (needs <a href="#vendorid-spoofing">VendorID spoofing</a>)</li><li>Microphone side</li><li>Pause media when falling asleep (needs a recent firmware)</li><li>Enable <code>Off listening mode</code> to switch to <code>Off</code></li></ul></details>                   | 🔴     | ✅       |
-| [Head-tracked Spatial Audio](#spatial-audio)                | ❓     | ❓       |
-| [Heart Rate Monitoring](#heart-rate-monitoring)             | ⛔     | 🔴       |
-| [Find My](#find-my)                                         | ❓     | ❓       |
-| [High quality two-way audio](#high-quality-two-way-audio)   | 🔴     | 🔴       |
+**LibrePods Pixel** (`me.kavishdevar.librepods.pixel`) — специализированный форк открытого проекта [LibrePods](https://github.com/librepods-org/librepods), адаптированный под **Google Pixel 11 (Android 17)** и **AirPods Pro 3** для максимально удобной повседневной работы **без root и без устройств Apple**.
 
-| Symbol | Meaning                                                             |
-| ------ | ------------------------------------------------------------------- |
-| ✅     | Implemented and works well                                          |
-| ⚪     | Needs [VendorID spoofing](#vendorid-spoofing); use at your own risk |
-| 🔴     | Not implemented yet; planned                                        |
-| ⛔     | Will not be implemented                                             |
-| ❓     | Unknown                                                             |
+### Что добавлено и переработано в форке
+- **Android 17 Material 3 Expressive (MD3E):** динамическая палитра Monet, полная типографика Roboto Flex Expressive (`display` / `headline` / `title` / `body` / `label` + `*Emphasized`), `MotionScheme.expressive()`, сегментированные списки `ListItemDefaults.segmentedShapes`, переключатели с галочкой `✓` и тактильным откликом `ToggleOn`/`ToggleOff`, spring-морфинг кнопок `ButtonDefaults.shapes()`, `LinearWavyProgressIndicator` при зарядке, `LoadingIndicator`, нативные светлая/тёмная стартовые темы без белой вспышки.
+- **100% выверенная русская локализация (`665` строк):** естественные формулировки без «машинного» перевода и аккуратные краткие пояснения для всех ключевых функций (включая **«Распознавание разговора»** прямо на главном экране, «Автообнаружение уха», «Пауза при засыпании», «Защита слуха 82 дБА», «Спецвозможности», «Жесты и экран 120 Гц» и др.).
+- **7 динамических плиток шторки Android (Quick Settings):** адаптируются под форматы `1×1` и `2×1` на Pixel и добавляются в шторку в одно касание.
+- **Быстрая панель управления (`QuickSettingsDialogActivity`):** компактный `ModalBottomSheet` поверх любого экрана с зарядом каждого наушника/кейса, режимами прослушивания, адаптивным ползунком, чипами «Разговор» / «Защита 82 дБ» и быстрыми профилями.
+- **Локальный «Поиск AirPods» без iPhone/iCloud:** BLE-радар RSSI («теплее / холоднее») с нарастающей виброотдачей, звуковой маяк в наушники и автоматическое сохранение последней GPS-точки при разрыве Bluetooth.
+- **Быстрые профили и автоматизации:** 5 готовых сценариев, авторежим при надевании наушников и переключение режимов для выбранных приложений (YouTube, музыка, карты и т.д.).
+- **Две официальные релизные сборки + встроенный ART Baseline Profile:** нативная **ARMv9.2-A (PAC + BTI, 16 KB ELF)** под Pixel 11 и **Universal ARM64** под остальные смартфоны.
 
-## Find My
+---
 
-The following features related to Find My are planned, but require further RE and might need root on Android:
+## Скриншоты (Google Pixel 11 · Android 17)
 
-- Add your AirPods to the Find My network
-- Play sound through charging case to find it
-- Notify when leaving behind
-- Toggle case charging sounds
+| Главный экран | Настройки AirPods Pro 3 | Быстрая панель (шторка) | 7 плиток шторки Pixel |
+| :---: | :---: | :---: | :---: |
+| ![Главный экран](docs/screenshots/01-home.png) | ![Настройки AirPods](docs/screenshots/02-device-settings.png) | ![Быстрая панель](docs/screenshots/03-quick-panel.png) | ![Плитки шторки](docs/screenshots/04-qs-tiles.png) |
 
-## Spatial Audio
+| Локальный поиск (BLE-радар) | Профили и автоматизации | Настройки приложения | Сборка ARMv9.2 (Pixel 11) |
+| :---: | :---: | :---: | :---: |
+| ![Поиск AirPods](docs/screenshots/05-find-airpods.png) | ![Автоматизации](docs/screenshots/06-automations.png) | ![Настройки](docs/screenshots/07-app-settings.png) | ![О сборке](docs/screenshots/08-about-build.png) |
 
-The app does not currently provide head tracking information to Android for the OS to perform HRTF. This has not been explored completely, and it might need root. 
+---
 
-Spatializing stereo sound is beyond this project's scope and will never be available. Many OEMs have an implementation of their own for this.
+## Какую сборку выбрать (ARMv9.2 vs Universal ARM64)
 
-## Heart Rate Monitoring (AirPods Pro 3 and later)
-This is being worked upon, check the #⁠reverse-engineering channel on the LibrePods Discord server for more information. If it is ever implemented, it will most likely need root on Android.
+Обе сборки подписываются, выровнены под **16 KB page size** (`zipalign -P 16 4`, `LOAD align 0x4000`) и содержат предкомпилированный **ART Baseline Profile** (`assets/dexopt/baseline.prof`).
 
-## High quality two-way audio
-On iOS/iPadOS, you can continue using A2DP while AirPods send the audio stream from its microphone over AACP. 
+| Сборка (APK) | Кому подходит | Набор инструкций (ISA) | Защита (PAC / BTI) | Размер |
+| :--- | :--- | :--- | :--- | :---: |
+| **`LibrePods-Pixel-...-pixel11-armv9-release.apk`** | **Google Pixel 11** и другие устройства на ARMv9.2-A (Android 15–17) | `armv9.2-a` (`-O3`, нативные флаги clang) | **Включены (`BTI, PAC`)** в `libfluoride_hooks.so` и `libhiddenapi.so` | **10.50 МБ** |
+| **`LibrePods-Pixel-...-universal-arm64-release.apk`** | Любые смартфоны на 64-битном ARM64 (Android 13+) | `armv8-a` (универсальный baseline) | Не требуются для совместимости | **10.50 МБ** |
 
-Since this needs deeper integration with audio on Android, it will most likely need root.
+> [!TIP]
+> Готовые подписанные APK и контрольные суммы `SHA256SUMS.txt` прикреплены в разделе **[Releases](../../releases)** этого репозитория.
 
-# Installation
+---
 
-- [**Android**](/android/README.md)
-- [**Linux**](/linux/README.md)
+## Установка и настройка
 
-# VendorID Spoofing
+1. **Скачайте APK** из последнего [Release](../../releases) (для Pixel 11 выберите файл с суффиксом `pixel11-armv9-release.apk`).
+2. **Удалите или остановите оригинальный LibrePods** (`me.kavishdevar.librepods`), если он был установлен ранее — два клиента одновременно конфликтуют за один L2CAP-канал управления AirPods. (LibrePods Pixel также автоматически предупредит баннером, если обнаружит конфликт.)
+3. **Установите APK** и выдайте запрошенные разрешения (`Устройства поблизости / Bluetooth`, `Уведомления`; `Геолокация` — только по желанию для сохранения последней точки отключения в «Поиске AirPods»).
+4. **Сопрягите AirPods Pro 3** в системном Bluetooth Android — наушники сразу появятся на главном экране.
 
-Turns out, if you change the VendorID in DID Profile to that of Apple, you get access to several special features!
+### Как включить 4-ю кнопку «Выкл.» (без шумоподавления и прозрачности)
+По умолчанию Apple скрывает режим «Выкл.», оставляя 3 кнопки («Прозрачность», «Адаптивный», «Шумоподавление»). Чтобы вернуть 4-ю кнопку (например, для экономии заряда в тихом месте):
+- Откройте карточку наушников (`eirPods Pro`) → пролистайте вниз → включите **«Режим «Выключено»»**.
+- На главном экране, в настройках наушников и в Быстрой панели сразу появятся все **4 кнопки** (`Выкл. · Прозр. · Адапт. · Шумодав`).
 
-You can do this on Linux by editing the DeviceID in `/etc/bluetooth/main.conf`. Add this line to the config file `DeviceID = bluetooth:004C:0000:0000`. For android you can enable the `act as Apple device` setting in the app's settings (shown only when Xposed is available and LibrePods module is enabled).
+---
 
-## Multi-device Connectivity
+## 7 динамических плиток шторки Android
 
-Upto two devices can be simultaneously connected to AirPods, for audio and control both. Seamless connection switching. The same notification shows up on Apple device when Android takes over the AirPods as if it were an Apple device ("Move to iPhone"). Android also shows a popup when the other device takes over.
+Откройте **Инструменты Pixel → Шторка и плитки Pixel** и добавьте нужные плитки одним нажатием:
 
-## Accessibility Settings and Hearing Aid
+1. **Режимы AirPods** — показывает иконку активного режима (`1×1`) или режим + заряд Л/П/К (`2×1`), открывает Быструю панель.
+2. **Режимы · цикл** — мгновенно переключает режимы по кругу без открытия панели.
+3. **Перехват AirPods** — перехват наушников с ПК или другого устройства обратно на Pixel в одно нажатие.
+4. **Заряд AirPods** — круговая шкала с цифрами заряда (`1×1`) или детальный заряд Л/П/К (`2×1`, работает даже по BLE).
+5. **Разговор** — быстрое включение/выключение «Распознавания разговора».
+6. **Защита 82 дБ** — быстрый переключатель лимита громкости EN 352 (82 дБА).
+7. **Поиск AirPods** — мгновенный запуск BLE-радара и звукового маяка.
 
-Accessibility settings like customizing transparency mode (amplification, balance, tone, conversation boost, and ambient noise reduction), and loud sound reduction can be configured.
+---
 
-All hearing aid customizations can be done from Android (linux soon), including setting the audiogram result. The app doesn't provide a way to take a hearing test because it requires much more precision. It is much better to use an already available audiogram result. 
+## Возможности без root vs с root (Xposed)
 
-# Protocol and Reverse Engineering
+| Функция | Без root (Pixel 11 из коробки) | Требует root + Xposed (`Act as Apple device`) |
+| :--- | :---: | :---: |
+| Шумоподавление / Прозрачность / Адаптивный / Выкл. (4 кнопки) | Да | Да |
+| Регулировка силы Адаптивного шумодава | Да | Да |
+| Точный заряд Л / П / Кейса + 7 плиток шторки + Быстрая панель | Да | Да |
+| Автообнаружение уха, Пауза при засыпании, Защита слуха 82 дБА (EN 352) | Да | Да |
+| Распознавание разговора, Персонализированная громкость, Жесты головой | Да | Да |
+| Пульс (AirPods Pro 3) + график истории | Да | Да |
+| Диктофон с микрофона AirPods, Локальный Поиск (BLE-радар + GPS), Автоматизации | Да | Да |
+| Тонкая кастомизация прозрачности, Слуховой аппарат (аудиограмма), Снижение громких звуков | — | Да |
+| Автоматический мультипоинт Apple | — (ручной перехват в 1 тап через плитку) | Да |
 
-Please refer to the Wireshark dissector plugin by Nojus ([@pabloaul](https://github.com/pabloaul)) for more information on the protocols used: [pabloaul/apple-wireshark](https://github.com/pabloaul/apple-wireshark)
+---
 
-The dissector had not been used in LibrePods for most of the implementation; I had reverse engineered the protocol myself before this dissector was made. But many (future) features including two-way high quality audio and spatial audio would not have been possible without their RE efforts!
+## Производительность (реальные замеры на Pixel 11 · Android 17)
 
-# Use of AI
+Проведена глубокая оптимизация запуска, рендеринга 120 Гц, памяти и фонового BLE/AACP-стека (подробности в [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
 
-## Android app
+| Метрика (Google Pixel 11, 120 Гц) | До оптимизации | После оптимизации | Изменение |
+| :--- | :---: | :---: | :---: |
+| **Холодный старт (`am start -W`, медиана)** | `178 мс` (лучший `156 мс`) | **`158 мс`** (лучший **`139 мс`**) | **-11.2%** медиана / **-21.9%** пик |
+| **Память `TOTAL PSS` (`speed-profile`)** | `129.5 МБ` (`132 633 КБ`) | **`113.0 МБ`** (`115 763 КБ`) | **-16.5 МБ (-12.7%)** |
+| **Память `TOTAL RSS`** | `249.8 МБ` (`249 760 КБ`) | **`226.3 МБ`** (`226 320 КБ`) | **-23.4 МБ (-9.4%)** |
+| **Прокрутка 120 Гц (`AppleSettingsScreen`, 689 кадров)** | — | **99.85% плавных** (`1` jank / `0` missed vsync) | **P50: `5 мс` · P95: `6 мс` · P99: `8 мс`** |
+| **Аварийные падения / ошибки L2CAP `0x85`** | — | **`0` / `0`** | Стабильная работа |
 
-These parts of the app were completely AI-generated: 
-- Head Gestures - all of it, including logic and the UI
-- The offset setup with r2+the xposed module (both versions)
-- Troubleshooter and LogCollector
+Ключевые оптимизации:
+- Удалён `runBlocking(Dispatchers.IO)` из `Application.onCreate()` (синхронный `app_bootstrap_cache` `< 1 мс` + ленивые `database`, `IslandWindow`, `ProximityCardWindow`, `GestureFeedback`).
+- Вынесен сырой буфер AACP-пакетов из `AppleState` — фоновые пакеты больше не вызывают рекомпозицию UI.
+- Кэширование `SecretKeySpec`, троттлинг BLE-эмиссий, атомарное обновление батареи с проверкой изменений.
+- Условные `hazeSource`, `shadow(36.dp)` и рендер предыдущего экрана в `SwipeBack` только во время переходов; замена `ImageBitmap.imageResource` на `painterResource`; `compose-stability.conf`; удаление транзитивного `AppCompat`; встроенный ART **Baseline Profile** (`baseline-prof.txt`).
 
-Rest everything- the background service, the Bluetooth manager classes (AACP and ATT), the entire UI, even the smallest components were written manually.
+---
 
-Some parts of the UI components were borrowed from [Kyant0's demo app](https://github.com/Kyant0/AndroidLiquidGlass/tree/master/catalog), which is licensed under [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+## Сборка из исходников
 
-## Linux (rewrite)
+Требования: **JDK 21**, **Android SDK (API 37)**, **NDK r30**.
 
-The `aacp.rs` and the `att.rs` files were translated from Kotlin to Rust with AI. Some parts of the `media_controller.rs` file, mainly the pulse integration, was also AI-generated.
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot"
+Set-Location android
+.\gradlew.bat :app:testFossPixel11Armv9DebugUnitTest :app:collectReleaseArtifacts --no-daemon
+```
 
-# Supporters
+Готовые APK сохраняются в папку `release/`. Подробное описание архитектуры модулей см. в [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), историю изменений — в [CHANGELOG.md](CHANGELOG.md).
 
-A huge thank you to everyone supporting the project!
+---
 
-<table>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/davdroman">
-        <img src="https://github.com/davdroman.png?size=48" width="48" height="48"alt="davdroman"/><br />
-        @davdroman
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/tedsalmon">
-        <img src="https://github.com/tedsalmon.png?size=48" width="48" height="48"alt="tedsalmon"/><br />
-        @tedsalmon
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/wiless">
-        <img src="https://github.com/wiless.png?size=48" width="48" height="48"alt="wiless"/><br />
-        @wiless
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/SmartMsg">
-        <img src="https://github.com/SmartMsg.png?size=48" width="48" height="48"alt="SmartMsg"/><br />
-        @SmartMsg
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/lunaroyster">
-        <img src="https://github.com/lunaroyster.png?size=48" width="48" height="48"alt="lunaroyster"/><br />
-        @lunaroyster
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/ressiwage">
-        <img src="https://github.com/ressiwage.png?size=48" width="48" height="48"alt="ressiwage"/><br />
-        @ressiwage
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/kkjdroid">
-        <img src="https://github.com/kkjdroid.png?size=48" width="48" height="48"alt="kkjdroid"/><br />
-        @kkjdroid
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/CitrusJoules">
-        <img src="https://github.com/CitrusJoules.png?size=48" width="48" height="48"alt="CitrusJoules"/><br />
-        @CitrusJoules
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/DanielReyesDev">
-        <img src="https://github.com/DanielReyesDev.png?size=48" width="48" height="48"alt="DanielReyesDev"/><br />
-        @DanielReyesDev
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/sumitduster">
-        <img src="https://github.com/sumitduster.png?size=48" width="48" height="48"alt="sumitduster"/><br />
-        @sumitduster
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/GrifTheDev">
-        <img src="https://github.com/GrifTheDev.png?size=48" width="48" height="48"alt="GrifTheDev"/><br />
-        @GrifTheDev
-      </a>
-    </td>
-  </tr>
-</table>
+## Благодарности и лицензия
 
-# Special Thanks
-- @tyalie for making the first documentation on the protocol! ([tyalie/AAP-Protocol-Definition](https://github.com/tyalie/AAP-Protocol-Defintion))
-- @rithvikvibhu and folks over at lagrangepoint for helping with the hearing aid feature ([gist](https://gist.github.com/rithvikvibhu/45e24bbe5ade30125f152383daf07016))
-- @devnoname120 for helping with the first root patch
-- @timgromeyer for making the first version of the linux app
-- @hackclub for hosting [High Seas](https://highseas.hackclub.com) and [Low Skies](https://low-skies.hackclub.com)!
-- Of course, everyone who has contributed to the project in any way, including by testing, sharing feedback, or just showing interest!
-
-# Alternates for other platforms:
-- CAPod - A companion app for AirPods on Android. ([play store](https://play.google.com/store/apps/details?id=eu.darken.capod) | [source code](https://github.com/d4rken-org/capod)). Use this if you're using Android version 16 QPR3 or below and are not rooted.
-- MagicPods for Steam Deck ([website](https://magicpods.app/steamdeck/))
-- MagicPods - if you're looking for "LibrePods for Windows"  ([ms store](https://apps.microsoft.com/store/detail/9P6SKKFKSHKM) [installer](https://magicpods.app/installer/MagicPods.appinstaller) | [website](https://magicpods.app/))
-
-# Star History
-
-<a href="https://www.star-history.com/?repos=librepods-org%2Flibrepods&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=librepods-org/librepods&type=date&theme=dark&legend=top-left&sealed_token=CS9QF2Wcx-_EN6M7lBhwvTa2WBd5eB8FbQa5FWt3SV14v1OcQdy2aCGsXxHoytVaoylP_pTxj1h2U-odoXDV_EwTqMxM-MQwG_WpvV_1g_yH-Jh3ux2BuWCmS98LxLqfox2ibLOlFDHu_-geTLFsTmqTc1SjX6-NYxVHXF5DaqnxFOAyjLPL5_WtXVew" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=librepods-org/librepods&type=date&legend=top-left&sealed_token=CS9QF2Wcx-_EN6M7lBhwvTa2WBd5eB8FbQa5FWt3SV14v1OcQdy2aCGsXxHoytVaoylP_pTxj1h2U-odoXDV_EwTqMxM-MQwG_WpvV_1g_yH-Jh3ux2BuWCmS98LxLqfox2ibLOlFDHu_-geTLFsTmqTc1SjX6-NYxVHXF5DaqnxFOAyjLPL5_WtXVew" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=librepods-org/librepods&type=date&legend=top-left&sealed_token=CS9QF2Wcx-_EN6M7lBhwvTa2WBd5eB8FbQa5FWt3SV14v1OcQdy2aCGsXxHoytVaoylP_pTxj1h2U-odoXDV_EwTqMxM-MQwG_WpvV_1g_yH-Jh3ux2BuWCmS98LxLqfox2ibLOlFDHu_-geTLFsTmqTc1SjX6-NYxVHXF5DaqnxFOAyjLPL5_WtXVew" />
- </picture>
-</a>
-
-# License
-
-LibrePods - AirPods liberated from Apple’s ecosystem
-Copyright (C) 2025 LibrePods contributors
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
-# Trademark Notice
-
-The GPL does not grant any rights to use the LibrePods name, logo, or branding. The LibrePods name and logo may not be used for software, websites, domains, products, services, or other projects in a manner that suggests affiliation with, endorsement by, or association with the official LibrePods project without prior permission.
-
-If you see any misuse of the LibrePods name or logo, please report it to [me@kavish.xyz](mailto:me@kavish.xyz).
-
-The SF Pro font used in the Android app is the property of Apple Inc.. This will be removed in future versions of the app and replaced with an open alternative soon.
-
-AirPods, AirPods Pro, AirPods Max, and the AirPods logo are trademarks of Apple Inc. The LibrePods project is not affiliated with or endorsed by Apple Inc. in any way.
+- Оригинальный проект: **[librepods-org/librepods](https://github.com/librepods-org/librepods)** (Kavish Devar и контрибьюторы LibrePods).
+- Лицензия: **GNU General Public License v3.0 (GPLv3)** — см. [LICENSE](LICENSE).

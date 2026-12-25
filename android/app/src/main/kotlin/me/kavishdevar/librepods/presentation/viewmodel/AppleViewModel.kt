@@ -71,6 +71,11 @@ class AppleViewModel(
     private val heartRateRepository: HeartRateRepository
 ) : ViewModel(), DeviceViewModel {
     val events = device.events
+    val aacpPackets = device.aacpPackets
+
+    private val cachedVendorIdHook: Boolean by lazy {
+        XposedRemotePrefProvider.create().getBoolean("vendor_id_hook", false)
+    }
 
     private var attObserveJob: Job? = null
 
@@ -113,10 +118,7 @@ class AppleViewModel(
             settings = settings,
             metadata = metadata,
             isPremium = true,
-            vendorIdHook = XposedRemotePrefProvider.create().getBoolean(
-                "vendor_id_hook",
-                false
-            ),
+            vendorIdHook = cachedVendorIdHook,
             heartRateRange = heartRateRange,
             heartRateSamples = heartRateSamples,
             appState = appState,
@@ -130,8 +132,7 @@ class AppleViewModel(
             settings = device.settings.value,
             metadata = device.metadata.value,
             isPremium = true,
-            vendorIdHook = XposedRemotePrefProvider.create()
-                .getBoolean("vendor_id_hook", false)
+            vendorIdHook = cachedVendorIdHook
         )
     )
 

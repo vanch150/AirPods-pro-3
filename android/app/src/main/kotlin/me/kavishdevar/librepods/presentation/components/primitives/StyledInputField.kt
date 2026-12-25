@@ -24,8 +24,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -60,19 +60,31 @@ fun StyledInputField(
 
     when (design.system) {
         DesignSystem.Material -> {
-            TextField(
+            OutlinedTextField(
                 state = inputState,
                 placeholder = {
                     Text(
                         text = placeholder,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 },
+                trailingIcon = if (singleLine && inputState.text.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { inputState.clearText() }) {
+                            Icon(
+                                imageVector = LocalIcons.current.CloseCircle,
+                                contentDescription = stringResource(R.string.clear_text),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                } else null,
+                shape = RoundedCornerShape(16.dp),
                 lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
                     .focusRequester(focusRequester)
             )
         }

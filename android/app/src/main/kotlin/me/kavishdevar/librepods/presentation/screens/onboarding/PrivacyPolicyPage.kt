@@ -12,10 +12,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
@@ -27,10 +29,12 @@ fun PrivacyPolicyPage(
     val scrollState = rememberScrollState()
 
     Box(
-        modifier = Modifier.background(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(36.dp)
-        )
+        modifier = Modifier
+            .clip(RoundedCornerShape(36.dp))
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(36.dp)
+            )
     ) {
         Column(
             modifier = Modifier
@@ -80,6 +84,7 @@ fun PrivacyPolicyPage(
 
             Button(
                 onClick = onForward,
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(

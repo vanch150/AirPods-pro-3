@@ -32,18 +32,21 @@ object GestureFeedback {
 
     private val TAG = "GestureFeedback"
 
+    private val initialized = AtomicBoolean(false)
     private val soundsLoaded = AtomicBoolean(false)
 
-    private val soundPool = SoundPool.Builder()
-        .setMaxStreams(3)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
-                .build()
-        )
-        .build()
+    private val soundPool: SoundPool by lazy {
+        SoundPool.Builder()
+            .setMaxStreams(3)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
+                    .build()
+            )
+            .build()
+    }
 
 
     private var soundId = 0
@@ -69,7 +72,13 @@ object GestureFeedback {
     private val RIGHT_VOLUME = Pair(0.0f, 1.0f)
     private val VERTICAL_VOLUME = Pair(1.0f, 1.0f)
 
-    fun init (context: Context) {
+    fun ensureInitialized(context: Context) {
+        if (!initialized.compareAndSet(false, true)) return
+        init(context.applicationContext)
+    }
+
+    fun init(context: Context) {
+        initialized.set(true)
         soundId = soundPool.load(context, R.raw.blip_no, 1)
         confirmYesId = soundPool.load(context, R.raw.confirm_yes, 1)
         confirmNoId = soundPool.load(context, R.raw.confirm_no, 1)

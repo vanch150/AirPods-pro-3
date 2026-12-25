@@ -62,6 +62,10 @@ kotlin {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(project.layout.projectDirectory.file("compose-stability.conf"))
+}
+
 android {
     signingConfigs {
         if (releaseSigningAvailable) {
@@ -151,7 +155,6 @@ android {
     }
     buildFeatures {
         compose = true
-        viewBinding = true
         buildConfig = true
     }
     androidResources {
@@ -189,8 +192,6 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.annotations)
-    implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.constraintlayout)
     implementation(libs.haze)
     implementation(libs.haze.blur)
     implementation(libs.haze.blur.materials)

@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods.core.devices
 
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
-import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSource
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSourceType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.CapabilityEntry
@@ -49,7 +48,7 @@ data class AppleState(
     val recordingState: RecordingState = RecordingState(),
 
     val audioSource: AudioSource = AudioSource(MacAddress("00:00:00:00:00:00"), AudioSourceType.NONE),
-    var connectedDevices: List<ConnectedDevice> = emptyList(),
+    val connectedDevices: List<ConnectedDevice> = emptyList(),
 
     val primaryComponent: DeviceComponent = DeviceComponent.LEFT,
 
@@ -61,6 +60,6 @@ data class AppleState(
     val hrmState: BuddyState = BuddyState.INACTIVE,
     val heartRateInterval: Duration = 1.seconds,
 
-    val aacpPackets: List<AACPPacket> = emptyList(),
+    val hasReceivedAacpPacket: Boolean = false,
     val aacpConflictDetected: Boolean = false,
 ): DeviceState

@@ -79,6 +79,8 @@ class BLEManager(
         private const val TAG = "BLEManager"
         private const val RSSI_EMA_ALPHA = 0.35f
         private const val SIGHTING_STALE_MS = 12_000L
+        private const val SIGHTING_EMIT_RADAR_MS = 110L
+        private const val SIGHTING_EMIT_IDLE_MS = 1_200L
         private const val MAX_REJECTED_MACS = 512
         private const val MAX_RPAS_PER_DEVICE = 8
 
@@ -96,7 +98,12 @@ class BLEManager(
     private var irkSnapshot: Map<MacAddress, ByteArray> = irkMap.toMap()
 
     @Volatile
-    private var encKeySnapshot: Map<MacAddress, ByteArray> = encKeyMap.toMap()
+    private var encKeySpecSnapshot: Map<MacAddress, SecretKeySpec> = encKeyMap.mapValues { SecretKeySpec(it.value, "AES") }
+
+    private val internalSightings = ConcurrentHashMap<MacAddress, BleSighting>()
+    private val lastSightingEmitMs = ConcurrentHashMap<MacAddress, Long>()
+    private val internalGenericSightings = ConcurrentHashMap<String, GenericAppleSighting>()
+    private val lastGenericEmitMs = ConcurrentHashMap<String, Long>()
 
     private val rpasByPublicMac = ConcurrentHashMap<MacAddress, MutableSet<MacAddress>>()
     private val rejectedRandomMac = ConcurrentHashMap.newKeySet<MacAddress>()
@@ -333,7 +340,7 @@ class BLEManager(
     }
 
     fun updateEncKeyMap(encKeyMap: Map<MacAddress, ByteArray>) {
-        this.encKeySnapshot = encKeyMap.toMap()
+        this.encKeySpecSnapshot = encKeyMap.mapValues { SecretKeySpec(it.value, "AES") }
         rejectedRandomMac.clear()
     }
 
@@ -364,43 +371,54 @@ class BLEManager(
 
     private fun recordSighting(publicMac: MacAddress, bleMac: MacAddress, rssi: Int, isCase: Boolean, modelId: Int?) {
         val nowElapsed = SystemClock.elapsedRealtime()
-        _sightings.update { current ->
-            val prev = current[publicMac]
-            val smoothed = if (prev != null && nowElapsed - prev.lastSeenElapsedMs < 5_000L) {
-                prev.smoothedRssi + RSSI_EMA_ALPHA * (rssi - prev.smoothedRssi)
-            } else {
-                rssi.toFloat()
-            }
-            current + (publicMac to BleSighting(
-                publicMac = publicMac,
-                bleMac = bleMac,
-                rssi = rssi,
-                smoothedRssi = smoothed,
-                lastSeenElapsedMs = nowElapsed,
-                isCase = isCase,
-                modelId = modelId ?: prev?.modelId
-            ))
+        val prev = internalSightings[publicMac]
+        val smoothed = if (prev != null && nowElapsed - prev.lastSeenElapsedMs < 5_000L) {
+            prev.smoothedRssi + RSSI_EMA_ALPHA * (rssi - prev.smoothedRssi)
+        } else {
+            rssi.toFloat()
+        }
+        val updated = BleSighting(
+            publicMac = publicMac,
+            bleMac = bleMac,
+            rssi = rssi,
+            smoothedRssi = smoothed,
+            lastSeenElapsedMs = nowElapsed,
+            isCase = isCase,
+            modelId = modelId ?: prev?.modelId
+        )
+        internalSightings[publicMac] = updated
+
+        val minInterval = if (radarBoostEnabled) SIGHTING_EMIT_RADAR_MS else SIGHTING_EMIT_IDLE_MS
+        val lastEmit = lastSightingEmitMs[publicMac] ?: 0L
+        if (prev == null || nowElapsed - lastEmit >= minInterval) {
+            lastSightingEmitMs[publicMac] = nowElapsed
+            _sightings.update { it + (publicMac to updated) }
         }
     }
 
     private fun recordGenericSighting(bleMac: String, rssi: Int, isCase: Boolean, modelId: Int?) {
         if (!radarBoostEnabled) return
         val nowElapsed = SystemClock.elapsedRealtime()
-        _genericSightings.update { current ->
-            val prev = current[bleMac]
-            val smoothed = if (prev != null && nowElapsed - prev.lastSeenElapsedMs < 5_000L) {
-                prev.smoothedRssi + RSSI_EMA_ALPHA * (rssi - prev.smoothedRssi)
-            } else {
-                rssi.toFloat()
-            }
-            current + (bleMac to GenericAppleSighting(
-                bleMac = bleMac,
-                rssi = rssi,
-                smoothedRssi = smoothed,
-                lastSeenElapsedMs = nowElapsed,
-                isCase = isCase,
-                modelId = modelId ?: prev?.modelId
-            ))
+        val prev = internalGenericSightings[bleMac]
+        val smoothed = if (prev != null && nowElapsed - prev.lastSeenElapsedMs < 5_000L) {
+            prev.smoothedRssi + RSSI_EMA_ALPHA * (rssi - prev.smoothedRssi)
+        } else {
+            rssi.toFloat()
+        }
+        val updated = GenericAppleSighting(
+            bleMac = bleMac,
+            rssi = rssi,
+            smoothedRssi = smoothed,
+            lastSeenElapsedMs = nowElapsed,
+            isCase = isCase,
+            modelId = modelId ?: prev?.modelId
+        )
+        internalGenericSightings[bleMac] = updated
+
+        val lastEmit = lastGenericEmitMs[bleMac] ?: 0L
+        if (prev == null || nowElapsed - lastEmit >= SIGHTING_EMIT_RADAR_MS) {
+            lastGenericEmitMs[bleMac] = nowElapsed
+            _genericSightings.update { it + (bleMac to updated) }
         }
     }
 
@@ -487,13 +505,11 @@ class BLEManager(
         val modelId = if (data.size >= 5) ((data[3].toInt() and 0xFF) shl 8) or (data[4].toInt() and 0xFF) else null
         recordSighting(publicMac, bleMac, rssi, isCase = false, modelId = modelId)
 
-        val encKey = encKeySnapshot[publicMac] ?: return
-        val encrypted = data.copyOfRange(data.size - 16, data.size)
-
+        val keySpec = encKeySpecSnapshot[publicMac] ?: return
         val plaintext = try {
             val cipher = aesCipher.get()!!
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(encKey, "AES"))
-            cipher.doFinal(encrypted)
+            cipher.init(Cipher.DECRYPT_MODE, keySpec)
+            cipher.doFinal(data, data.size - 16, 16)
         } catch (_: Exception) {
             Log.e(TAG, "error decrypting data for device ${publicMac.toRedactedString()}")
             return
@@ -554,46 +570,17 @@ class BLEManager(
 
             val updates = batteries.associateBy { it.component }
             val merged = (previousState.battery.filterNot { it.component in updates } + updates.values).toSet()
+            val batteryChanged = !previousState.battery.hasSameState(merged)
 
             val anyBudChargingInCase = batteries.any {
                 (it.component == BatteryComponent.LEFT || it.component == BatteryComponent.RIGHT) &&
                     (it.status == BatteryStatus.CHARGING || it.status == BatteryStatus.OPTIMIZED_CHARGING)
             }
 
-            device.updateState { appleState ->
-                appleState.copy(
-                    battery = merged
-                )
-            }
-
-            if (!previousState.battery.hasSameState(merged)) {
-                Log.d(
-                    TAG,
-                    "battery changed for ${device.macAddress.toRedactedString()}: ${device.state.value.battery.format()}"
-                )
-            }
-
             val newPrimary = if (primaryLeft) DeviceComponent.LEFT else DeviceComponent.RIGHT
-            if (previousState.primaryComponent != newPrimary && !anyBudChargingInCase) {
-                device.updateState { appleState ->
-                    appleState.copy(primaryComponent = newPrimary)
-                }
-                Log.d(TAG, "primary component changed for ${device.macAddress.toRedactedString()}: $newPrimary")
-            }
-
-            if (previousState.state != state) {
-                device.updateState { appleState ->
-                    appleState.copy(state = state)
-                }
-                Log.d(TAG, "state changed for ${device.macAddress.toRedactedString()}: $state")
-            }
-
-            if (previousState.caseLidOpen != lidOpen) {
-                device.updateState {
-                    it.copy(caseLidOpen = lidOpen)
-                }
-                Log.d(TAG, "case lid open changed for ${device.macAddress.toRedactedString()}: $lidOpen")
-            }
+            val primaryChanged = previousState.primaryComponent != newPrimary && !anyBudChargingInCase
+            val stateChanged = previousState.state != state
+            val lidChanged = previousState.caseLidOpen != lidOpen
 
             if (device.metadata.value.color != color) {
                 device.updateMetadata {
@@ -605,23 +592,44 @@ class BLEManager(
                 device.updateConnectionState(ConnectionState.AVAILABLE)
             }
 
-            if (device.connectionState.value != ConnectionState.CONNECTED) {
+            val newComponentState = if (device.connectionState.value != ConnectionState.CONNECTED) {
                 val leftCharging = batteries.any { it.component == BatteryComponent.LEFT && it.status == BatteryStatus.CHARGING }
                 val rightCharging = batteries.any { it.component == BatteryComponent.RIGHT && it.status == BatteryStatus.CHARGING }
-
-                device.updateState {
-                    it.copy(
-                        componentState = setOf(
-                            DeviceComponentState(
-                                component = DeviceComponent.LEFT,
-                                status = if (isLeftInEar) ComponentStatus.IN_EAR else if (leftCharging) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
-                            ),
-                            DeviceComponentState(
-                                component = DeviceComponent.RIGHT,
-                                status = if (isRightInEar) ComponentStatus.IN_EAR else if (rightCharging) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
-                            )
-                        )
+                setOf(
+                    DeviceComponentState(
+                        component = DeviceComponent.LEFT,
+                        status = if (isLeftInEar) ComponentStatus.IN_EAR else if (leftCharging) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
+                    ),
+                    DeviceComponentState(
+                        component = DeviceComponent.RIGHT,
+                        status = if (isRightInEar) ComponentStatus.IN_EAR else if (rightCharging) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
                     )
+                )
+            } else null
+            val componentChanged = newComponentState != null && previousState.componentState != newComponentState
+
+            // Batch all real changes into ONE StateFlow emission (zero churn on identical BLE packets!)
+            if (batteryChanged || primaryChanged || stateChanged || lidChanged || componentChanged) {
+                device.updateState { appleState ->
+                    appleState.copy(
+                        battery = if (batteryChanged) merged else appleState.battery,
+                        primaryComponent = if (primaryChanged) newPrimary else appleState.primaryComponent,
+                        state = if (stateChanged) state else appleState.state,
+                        caseLidOpen = if (lidChanged) lidOpen else appleState.caseLidOpen,
+                        componentState = if (componentChanged) newComponentState else appleState.componentState
+                    )
+                }
+                if (batteryChanged) {
+                    Log.d(TAG, "battery changed for ${device.macAddress.toRedactedString()}: ${merged.format()}")
+                }
+                if (primaryChanged) {
+                    Log.d(TAG, "primary component changed for ${device.macAddress.toRedactedString()}: $newPrimary")
+                }
+                if (stateChanged) {
+                    Log.d(TAG, "state changed for ${device.macAddress.toRedactedString()}: $state")
+                }
+                if (lidChanged) {
+                    Log.d(TAG, "case lid open changed for ${device.macAddress.toRedactedString()}: $lidOpen")
                 }
             }
         }
@@ -639,13 +647,11 @@ class BLEManager(
             if (payloadEnd > data.size) break
 
             if (kind == 0x07 && length >= 17 && data[payloadStart] == 0x06.toByte()) {
-                val encrypted = data.copyOfRange(payloadStart + 1, payloadStart + 17)
-
-                for ((publicMac, key) in encKeySnapshot) {
+                for ((publicMac, keySpec) in encKeySpecSnapshot) {
                     val plaintext = try {
                         val cipher = aesCipher.get()!!
-                        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
-                        cipher.doFinal(encrypted)
+                        cipher.init(Cipher.DECRYPT_MODE, keySpec)
+                        cipher.doFinal(data, payloadStart + 1, 16)
                     } catch (_: Exception) {
                         continue
                     }
@@ -684,16 +690,15 @@ class BLEManager(
                         val updates = batteries.associateBy { it.component }
                         val merged = (previousState.battery.filterNot { it.component in updates } + updates.values).toSet()
 
-                        device.updateState { state ->
-                            state.copy(
-                                battery = merged
-                            )
-                        }
-
                         if (!previousState.battery.hasSameState(merged)) {
+                            device.updateState { state ->
+                                state.copy(
+                                    battery = merged
+                                )
+                            }
                             Log.d(
                                 TAG,
-                                "battery changed for ${device.macAddress.toRedactedString()} from case: ${device.state.value.battery.format()}"
+                                "battery changed for ${device.macAddress.toRedactedString()} from case: ${merged.format()}"
                             )
                         }
                     }

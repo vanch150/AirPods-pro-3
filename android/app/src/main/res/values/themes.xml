@@ -2,17 +2,16 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Base application theme. -->
-    <style name="Theme.LibrePods" parent="Theme.AppCompat.DayNight">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
-         <item name="android:windowLightStatusBar" >true</item>
-         <item name="android:windowLightNavigationBar" >true</item>
+    <style name="Theme.LibrePods" parent="@android:style/Theme.Material.Light.NoActionBar">
+         <item name="android:windowBackground">#FFF9F9FF</item>
+         <item name="android:windowLightStatusBar">true</item>
+         <item name="android:windowLightNavigationBar">true</item>
          <item name="android:statusBarColor">@android:color/transparent</item>
          <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
     <!-- Theme for the transparent dialog me.kavishdevar.librepods.presentation.activity -->
-    <style name="Theme.TransparentDialog" parent="Theme.AppCompat.Dialog">
+    <style name="Theme.TransparentDialog" parent="@android:style/Theme.Material.Dialog.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@null</item>
@@ -27,7 +26,7 @@
         <item name="android:windowBlurBehindRadius" tools:targetApi="s">32dp</item> <!-- Optional: Adjust radius -->
     </style>
 
-    <style name="Theme.LibrePods.QuickSettings" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="Theme.LibrePods.QuickSettings" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@null</item>

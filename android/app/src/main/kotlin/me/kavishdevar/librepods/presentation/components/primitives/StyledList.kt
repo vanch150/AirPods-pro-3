@@ -56,26 +56,30 @@ fun StyledList(
                 modifier = Modifier
                     .background(if (surfaceColor.isSpecified) surfaceColor else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
                     .padding(horizontal = 16.dp)
-                    .padding(top = 4.dp, bottom = if (m3eEnabled) 12.dp else 4.dp)
+                    .padding(top = 4.dp, bottom = if (m3eEnabled) 8.dp else 4.dp)
             ) {
                 Text(
                     text = it,
                     color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.labelMediumEmphasized
+                    style = MaterialTheme.typography.labelLargeEmphasized
                 )
             }
         }
-        val scrollState = rememberScrollState()
+        val scrollModifier = if (scrollEnabled) Modifier.verticalScroll(rememberScrollState()) else Modifier
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-                .background(
-                    color = if (m3eEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(if (m3eEnabled) 24.dp else 28.dp)
+                .then(
+                    if (m3eEnabled) Modifier
+                    else Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(28.dp)
+                        )
+                        .clip(RoundedCornerShape(28.dp))
                 )
-                .clip(RoundedCornerShape(if (m3eEnabled) 24.dp else 28.dp))
-                .then(if (scrollEnabled) Modifier.verticalScroll(scrollState) else Modifier)
+                .then(scrollModifier)
         ) {
             if (m3eEnabled && description != null) {
                 Text(

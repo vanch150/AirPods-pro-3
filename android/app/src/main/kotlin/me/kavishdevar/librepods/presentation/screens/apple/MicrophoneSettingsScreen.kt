@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
@@ -64,6 +65,8 @@ fun MicrophoneSettingsScreen(
             StyledList {
                 styledListItem(
                     contentText = stringResource(R.string.microphone_automatic),
+                    supportingText = stringResource(R.string.microphone_automatic_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
                     selected = selectedMode == 0,
                     onClick = { onMicrophoneSettingsChanged(0) }
                 )

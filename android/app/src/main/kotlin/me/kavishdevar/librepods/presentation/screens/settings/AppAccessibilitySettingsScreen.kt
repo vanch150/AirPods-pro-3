@@ -85,6 +85,7 @@ fun AppAccessibilitySettingsScreen(
             StyledList {
                 styledToggle(
                     label = stringResource(R.string.differentiate_without_color),
+                    description = stringResource(R.string.differentiate_without_color_desc),
                     checked = differentiateWithoutColor,
                     onCheckedChange = onDifferentiateWithoutColorChanged
                 )
@@ -93,16 +94,19 @@ fun AppAccessibilitySettingsScreen(
             StyledList(title = stringResource(R.string.glass_effects)) {
                 styledToggle(
                     label = stringResource(R.string.reduce_transparency),
+                    description = stringResource(R.string.reduce_transparency_desc),
                     checked = reduceTransparency,
                     onCheckedChange = onReduceTransparencyChanged
                 )
                 styledToggle(
                     label = stringResource(R.string.increase_contrast),
+                    description = stringResource(R.string.increase_contrast_desc),
                     checked = increaseContrast,
                     onCheckedChange = onIncreaseContrastChanged
                 )
                 styledToggle(
                     label = stringResource(R.string.show_borders),
+                    description = stringResource(R.string.show_borders_desc),
                     checked = showBorders,
                     onCheckedChange = onShowBordersChanged
                 )

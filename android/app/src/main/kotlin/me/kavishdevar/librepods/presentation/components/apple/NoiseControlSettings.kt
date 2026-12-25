@@ -68,13 +68,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -160,16 +160,17 @@ fun NoiseControlSettings(
             }
 
             val selectedMode = NoiseControlMode.entries[(noiseControlModeValue - 1).coerceIn(0, NoiseControlMode.entries.lastIndex)]
+            val haptics = LocalHapticFeedback.current
 
             Column(modifier = modifier) {
                 if (showLabels) {
                     Text(
                         text = stringResource(R.string.listening_mode),
                         color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelSmallEmphasized,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                         modifier = Modifier
                             .padding(horizontal = 16.dp)
-                            .padding(top = 4.dp, bottom = 12.dp)
+                            .padding(top = 4.dp, bottom = 8.dp)
                     )
                 }
                 Row(
@@ -187,6 +188,7 @@ fun NoiseControlSettings(
                                 checked = selectedMode == mode,
                                 onCheckedChange = {
                                     if (it) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         onNoiseControlModeChanged(mode.ordinal + 1)
                                     }
                                 },
@@ -278,7 +280,7 @@ fun NoiseControlSettings(
             val targetAncStart by rememberUpdatedState(targetOffWidth + targetModeWidth * if (currentMode == 4) 4f else 2f)
             val currentTargetModeWidth by rememberUpdatedState(targetModeWidth)
 
-            val velocityTracker = VelocityTracker()
+            val velocityTracker = remember { VelocityTracker() }
             val tapProgress = remember { Animatable(0f) }
             val stretch = remember { Animatable(0f) }
 
@@ -460,7 +462,7 @@ fun NoiseControlSettings(
                                 exit = fadeOut()
                             ) {
                                 Icon(
-                                    bitmap = ImageBitmap.imageResource(R.drawable.ic_transparency),
+                                    painter = painterResource(R.drawable.ic_transparency),
                                     contentDescription = null,
                                     modifier = Modifier
                                         .size(36.dp),
@@ -537,7 +539,7 @@ fun NoiseControlSettings(
                                     exit = fadeOut(),
                                 ) {
                                     Icon(
-                                        bitmap = ImageBitmap.imageResource(R.drawable.ic_adaptive),
+                                        painter = painterResource(R.drawable.ic_adaptive),
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(36.dp),
@@ -584,7 +586,7 @@ fun NoiseControlSettings(
                                 exit = fadeOut()
                             ) {
                                 Icon(
-                                    bitmap = ImageBitmap.imageResource(R.drawable.ic_noise_cancellation),
+                                    painter = painterResource(R.drawable.ic_noise_cancellation),
                                     contentDescription = null,
                                     modifier = Modifier
                                         .size(36.dp),
@@ -693,6 +695,13 @@ fun NoiseControlSettings(
                                 },
                                 onDragCancel = {
                                     isDragging = false
+                                    val finalTarget = when (currentMode) {
+                                        1 -> 0f
+                                        3 -> targetTransparencyStart
+                                        4 -> targetAdaptiveStart + currentStrength * (targetAncStart - targetAdaptiveStart - currentTargetModeWidth) / 100f
+                                        2 -> targetAncStart
+                                        else -> 0f
+                                    }
                                     animationCoroutineScope.launch {
                                         stretch.animateTo(
                                             targetValue = 0f,
@@ -702,7 +711,7 @@ fun NoiseControlSettings(
                                             )
                                         )
                                     }
-                                    animationCoroutineScope.launch { offset.animateTo(0f) }
+                                    animationCoroutineScope.launch { offset.animateTo(finalTarget) }
                                     animationCoroutineScope.launch { tapProgress.animateTo(0f) }
                                     velocityTracker.resetTracking()
                                 }

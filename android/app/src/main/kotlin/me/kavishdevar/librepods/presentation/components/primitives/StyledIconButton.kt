@@ -37,6 +37,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.runtime.Composable
@@ -89,12 +90,14 @@ fun StyledIconButton(
 
     when (design.system) {
         DesignSystem.Material -> {
+            val iconShapes = IconButtonDefaults.shapes()
             when (materialButtonStyle) {
                 MaterialButtonStyle.Tonal -> {
                     FilledTonalIconButton(
                         onClick = onClick,
+                        shapes = iconShapes,
                         enabled = enabled,
-                        modifier = Modifier.size(52.dp)
+                        modifier = modifier.size(52.dp)
                     ) {
                         content()
                     }
@@ -102,8 +105,9 @@ fun StyledIconButton(
                 MaterialButtonStyle.Filled -> {
                     FilledIconButton(
                         onClick = onClick,
+                        shapes = iconShapes,
                         enabled = enabled,
-                        modifier = Modifier.size(52.dp)
+                        modifier = modifier.size(52.dp)
                     ) {
                         content()
                     }
@@ -111,8 +115,9 @@ fun StyledIconButton(
                 MaterialButtonStyle.Outlined -> {
                     OutlinedIconButton(
                         onClick = onClick,
+                        shapes = iconShapes,
                         enabled = enabled,
-                        modifier = Modifier.size(52.dp)
+                        modifier = modifier.size(52.dp)
                     ) {
                         content()
                     }
@@ -120,8 +125,9 @@ fun StyledIconButton(
                 MaterialButtonStyle.Normal -> {
                     IconButton(
                         onClick = onClick,
+                        shapes = iconShapes,
                         enabled = enabled,
-                        modifier = Modifier.size(52.dp)
+                        modifier = modifier.size(52.dp)
                     ) {
                         content()
                     }

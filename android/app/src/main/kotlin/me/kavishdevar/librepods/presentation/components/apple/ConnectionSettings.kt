@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -42,6 +43,7 @@ fun ConnectionSettings(
     StyledList {
         styledToggle(
             label = stringResource(R.string.ear_detection),
+            description = stringResource(R.string.ear_detection_description),
             checked = automaticEarDetectionEnabled,
             onCheckedChange = onAutomaticEarDetectionChanged
         )
@@ -62,6 +64,8 @@ fun ConnectionSettings(
 
         styledListItem(
             contentText = stringResource(R.string.prox_connect_settings),
+            supportingText = stringResource(R.string.prox_connect_settings_subtitle),
+            orientation = StyledListItemOrientation.Vertical,
             onClick = navigateToProxConnectSettings
         )
     }

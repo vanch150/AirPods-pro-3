@@ -40,8 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -82,7 +81,7 @@ fun BatteryView(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Image(
-                    bitmap = ImageBitmap.imageResource(primaryImageRes),
+                    painter = painterResource(primaryImageRes),
                     contentDescription = stringResource(R.string.headset),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -118,7 +117,7 @@ fun BatteryView(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        bitmap = ImageBitmap.imageResource(primaryImageRes),
+                        painter = painterResource(primaryImageRes),
                         contentDescription = stringResource(R.string.buds),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -175,7 +174,7 @@ fun BatteryView(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        bitmap = ImageBitmap.imageResource(caseImageRes?: coreR.drawable.img_airpods_pro_3_case),
+                        painter = painterResource(caseImageRes ?: coreR.drawable.img_airpods_pro_3_case),
                         contentDescription = stringResource(R.string.case_alt),
                         modifier = Modifier.fillMaxWidth()
                     )

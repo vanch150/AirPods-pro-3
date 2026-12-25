@@ -84,6 +84,7 @@ fun HazeSettingsScreen(
             ) {
                 StyledToggle(
                     label = stringResource(R.string.blur_content_behind_top_bar),
+                    description = stringResource(R.string.blur_content_behind_top_bar_desc),
                     checked = blurTopBarInMaterial,
                     onCheckedChange = onBlurTopBarInMaterialChanged
                 )
@@ -91,6 +92,7 @@ fun HazeSettingsScreen(
 
             StyledToggle(
                 label = stringResource(R.string.use_progressive_blur_for_top_bar),
+                description = stringResource(R.string.progressive_blur_top_bar_desc),
                 checked = progressiveBlurTopBar,
                 onCheckedChange = onProgressiveBlurTopBarChanged
             )

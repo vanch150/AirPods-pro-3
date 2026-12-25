@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -42,23 +43,31 @@ fun HearingHealthSettings(
         StyledList(title = stringResource(R.string.hearing_health)) {
             styledListItem(
                 contentText = stringResource(R.string.hearing_protection),
+                supportingText = stringResource(R.string.hearing_protection_subtitle),
+                orientation = StyledListItemOrientation.Vertical,
                 onClick = navigateToHearingProtection
             )
 
             styledListItem(
                 contentText = stringResource(R.string.hearing_aid),
+                supportingText = stringResource(R.string.hearing_aid_subtitle),
+                orientation = StyledListItemOrientation.Vertical,
                 onClick = navigateToHearingAid
             )
         }
     } else if (shouldShowHearingAid) {
         StyledListItem(
-            contentText =  stringResource(R.string.hearing_aid),
+            contentText = stringResource(R.string.hearing_aid),
+            supportingText = stringResource(R.string.hearing_aid_subtitle),
+            orientation = StyledListItemOrientation.Vertical,
             onClick = navigateToHearingAid
         )
     } else if (hasPPECapability) {
         StyledListItem(
             title = stringResource(R.string.hearing_health),
-            contentText =  stringResource(R.string.hearing_protection),
+            contentText = stringResource(R.string.hearing_protection),
+            supportingText = stringResource(R.string.hearing_protection_subtitle),
+            orientation = StyledListItemOrientation.Vertical,
             onClick = navigateToHearingProtection
         )
     }

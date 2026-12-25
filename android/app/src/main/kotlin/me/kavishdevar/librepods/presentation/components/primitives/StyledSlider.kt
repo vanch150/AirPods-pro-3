@@ -45,8 +45,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -243,137 +243,121 @@ fun StyledSlider(
 
     when (design.system) {
         DesignSystem.Material -> {
-            val defaultShape = when {
-                count == 1 -> RoundedCornerShape(24.dp)
-
-                index == 0 -> RoundedCornerShape(
-                    topStart = 24.dp,
-                    topEnd = 24.dp,
-                    bottomStart = 8.dp,
-                    bottomEnd = 8.dp
-                )
-
-                index == count - 1 -> RoundedCornerShape(
-                    topStart = 8.dp,
-                    topEnd = 8.dp,
-                    bottomStart = 24.dp,
-                    bottomEnd = 24.dp
-                )
-
-                else -> RoundedCornerShape(8.dp)
-            }
+            val segmentedShape = ListItemDefaults.segmentedShapes(index = index, count = count).shape
+            val haptics = LocalHapticFeedback.current
+            var lastSnappedValue by remember { mutableFloatStateOf(value) }
 
             Column {
                 label?.let {
                     Text(
                         text = it,
                         color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelSmallEmphasized,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                         modifier = Modifier
                             .padding(horizontal = 16.dp)
-                            .padding(top = 4.dp, bottom = 12.dp)
+                            .padding(top = 4.dp, bottom = 8.dp)
                     )
                 }
-                SegmentedListItem(
-                    shapes = ListItemDefaults.shapes().copy(
-                        shape = defaultShape,
-                        pressedShape = RoundedCornerShape(24.dp),
-                        selectedShape = RoundedCornerShape(24.dp),
-                        hoveredShape = RoundedCornerShape(24.dp),
-                    ),
-                    onClick = {},
-                    enabled = enabled,
-                    modifier = Modifier.heightIn(min = 58.dp),
-                    content = {
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            description?.let {
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-
-                            if (startLabel != null || endLabel != null) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    startLabel?.let {
-                                        Text(
-                                            text = it,
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-
-                                    Spacer(Modifier.weight(1f))
-
-                                    endLabel?.let {
-                                        Text(
-                                            text = it,
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-                                }
-                            }
+                Surface(
+                    shape = segmentedShape,
+                    color = colors.containerColor,
+                    contentColor = colors.contentColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 58.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        description?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    },
-                    supportingContent = {
-                        Column {
+
+                        if (startLabel != null || endLabel != null) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-
-                                startImageVector?.let {
-                                    Icon(
-                                        imageVector = it,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
+                                startLabel?.let {
+                                    Text(
+                                        text = it,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Spacer(Modifier.width(12.dp))
                                 }
 
-                                Slider(
-                                    modifier = Modifier.weight(1f),
-                                    value = value,
-                                    onValueChange = { newValue ->
-                                        val snapped =
-                                            if (snapPoints.isNotEmpty()) {
-                                                snapIfClose(
-                                                    newValue,
-                                                    snapPoints,
-                                                    snapThreshold
-                                                )
-                                            } else {
-                                                newValue
-                                            }
+                                Spacer(Modifier.weight(1f))
 
-                                        onValueChange(snapped)
-                                    },
-                                    valueRange = valueRange,
-                                    enabled = enabled
-                                )
-
-                                endImageVector?.let {
-                                    Spacer(Modifier.width(12.dp))
-                                    Icon(
-                                        imageVector = it,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
+                                endLabel?.let {
+                                    Text(
+                                        text = it,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                         }
-                    },
-                    colors = colors
-                )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            startImageVector?.let {
+                                Icon(
+                                    imageVector = it,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                            }
+
+                            Slider(
+                                modifier = Modifier.weight(1f),
+                                value = value,
+                                onValueChange = { newValue ->
+                                    val snapped =
+                                        if (snapPoints.isNotEmpty()) {
+                                            snapIfClose(
+                                                newValue,
+                                                snapPoints,
+                                                snapThreshold
+                                            )
+                                        } else {
+                                            newValue
+                                        }
+                                    if (snapPoints.any { it == snapped } && snapped != lastSnappedValue) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    }
+                                    lastSnappedValue = snapped
+                                    onValueChange(snapped)
+                                },
+                                valueRange = valueRange,
+                                enabled = enabled
+                            )
+
+                            endImageVector?.let {
+                                Spacer(Modifier.width(12.dp))
+                                Icon(
+                                    imageVector = it,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (index + 1 != count) {
                     Spacer(
-                        modifier = Modifier.height(2.dp)
+                        modifier = Modifier.height(ListItemDefaults.SegmentedGap)
                     )
                 }
             }

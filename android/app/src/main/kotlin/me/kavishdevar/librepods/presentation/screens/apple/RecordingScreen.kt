@@ -5,6 +5,7 @@ import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,17 +25,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import me.kavishdevar.librepods.BuildConfig
@@ -76,19 +81,11 @@ fun RecordingScreen(
     val state = uiState.state
 
     val locale = LocalLocale.current.platformLocale
-    val datePattern = DateFormat.getBestDateTimePattern(
-        locale,
-        "yMMMd"
-    )
-
-    val timePattern = DateFormat.getBestDateTimePattern(
-        locale,
-        "jms"
-    )
-
-    val formatter = DateTimeFormatter.ofPattern(
-        "$datePattern - $timePattern"
-    )
+    val formatter = remember(locale) {
+        val datePattern = DateFormat.getBestDateTimePattern(locale, "yMMMd")
+        val timePattern = DateFormat.getBestDateTimePattern(locale, "jms")
+        DateTimeFormatter.ofPattern("$datePattern - $timePattern")
+    }
 
     val context = LocalContext.current
 
@@ -131,6 +128,7 @@ fun RecordingScreen(
                 modifier = Modifier.padding(vertical = 24.dp).weight(1f)
             ) { recording ->
                 if (recording) {
+                    val waveformColor = MaterialTheme.colorScheme.error
                     Column(
                         modifier = Modifier.fillMaxSize()
                     ) {
@@ -165,7 +163,7 @@ fun RecordingScreen(
                                     .let { 6.dp.toPx() + it * (size.height * 0.45f) }
 
                                 drawRoundRect(
-                                    color = Color(0xFFFF4D4D),
+                                    color = waveformColor,
                                     topLeft = Offset(
                                         x,
                                         centerY - h
@@ -216,9 +214,15 @@ fun RecordingScreen(
                                         Instant.ofEpochMilli(it.createdAt.toEpochMilliseconds())
                                             .atZone(ZoneId.systemDefault())
                                     )
+                                    val fileBytes = it.file.length()
+                                    val sizeLabel = if (fileBytes >= 1024L * 1024L) {
+                                        stringResource(R.string.recording_size_mb, fileBytes / (1024f * 1024f))
+                                    } else {
+                                        stringResource(R.string.recording_size_kb, (fileBytes / 1024f).coerceAtLeast(0.1f))
+                                    }
                                     styledListItem(
                                         contentText = text,
-                                        supportingText = it.uuid.toString(),
+                                        supportingText = sizeLabel,
                                         orientation = StyledListItemOrientation.Vertical,
                                         onClick = {
                                             val uri = FileProvider.getUriForFile(
@@ -237,6 +241,40 @@ fun RecordingScreen(
                                             )
                                         }
                                     )
+                                }
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                    )
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.recordings_empty_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.recordings_empty_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
                                 }
                             }
                         }

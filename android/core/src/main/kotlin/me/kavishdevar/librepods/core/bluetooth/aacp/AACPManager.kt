@@ -266,11 +266,7 @@ class AACPManager(private val device: AppleDevice) {
                     currentSocket.outputStream?.write(packet.rawPacket)
                     currentSocket.outputStream?.flush()
 
-                    device.updateState {
-                        it.copy(
-                            aacpPackets = it.aacpPackets.appendBounded(packet)
-                        )
-                    }
+                    device.recordAacpPacket(packet)
 
                     true
                 } else {
@@ -286,7 +282,12 @@ class AACPManager(private val device: AppleDevice) {
 
     @OptIn(ExperimentalStdlibApi::class)
     fun processPacket(packet: ByteArray) {
-        if (!packet.toHexString().startsWith("04000400")) {
+        val hasValidHeader = packet.size >= 4 &&
+            packet[0] == 0x04.toByte() &&
+            packet[1] == 0x00.toByte() &&
+            packet[2] == 0x04.toByte() &&
+            packet[3] == 0x00.toByte()
+        if (!hasValidHeader) {
             if (
                 packet.size >= 5 &&
                 packet[0] == 0x01.toByte() &&
@@ -317,39 +318,35 @@ class AACPManager(private val device: AppleDevice) {
             return
         }
         receivedValidAacpPacket = true
-        if (device.state.value.aacpConflictDetected) {
-            device.updateState { it.copy(aacpConflictDetected = false) }
+        val curState = device.state.value
+        if (curState.aacpConflictDetected || !curState.hasReceivedAacpPacket) {
+            device.updateState { it.copy(aacpConflictDetected = false, hasReceivedAacpPacket = true) }
         }
-//        Log.d(TAG, "received packet: ${packet.toHexString()}")
         val opcode = packet[4]
         when (MessageOpcode.fromByte(opcode)) {
             MessageOpcode.BUD_ROLE -> {
-                val packet = BudRolePacket.parse(packet)
-
-                device.updateState {
-                    it.copy(
-                        primaryComponent = packet.primary,
-                        aacpPackets = it.aacpPackets.appendBounded(packet)
-                    )
+                val parsed = BudRolePacket.parse(packet)
+                device.recordAacpPacket(parsed)
+                if (device.state.value.primaryComponent != parsed.primary) {
+                    device.updateState { it.copy(primaryComponent = parsed.primary) }
                 }
             }
             MessageOpcode.CAPABILITIES -> {
                 val payload = packet.copyOfRange(6, packet.size)
-                val packet = AACPPacket.createUnknownPacket(
+                val parsed = AACPPacket.createUnknownPacket(
                     opcode = MessageOpcode.CAPABILITIES,
                     payload = payload
                 )
-
-                device.updateState {
-                    it.copy(
-                        capabilities = parseCapabilitiesResponse(packet.rawPacket),
-                        aacpPackets = it.aacpPackets.appendBounded(packet)
-                    )
+                device.recordAacpPacket(parsed)
+                val caps = parseCapabilitiesResponse(parsed.rawPacket)
+                if (device.state.value.capabilities != caps) {
+                    device.updateState { it.copy(capabilities = caps) }
                 }
             }
 
             MessageOpcode.BATTERY_INFO -> {
                 val batteryPacket = BatteryInfoPacket.parse(packet)
+                device.recordAacpPacket(batteryPacket)
                 val cacheDisconnectedComponentBattery =
                     device.settings.value.cacheDisconnectedComponentBattery
 
@@ -377,10 +374,7 @@ class AACPManager(private val device: AppleDevice) {
                         updates.values.toSet()
                     }
 
-                    state.copy(
-                        battery = merged,
-                        aacpPackets = state.aacpPackets.appendBounded(batteryPacket)
-                    )
+                    state.copy(battery = merged)
                 }
             }
 
@@ -395,6 +389,7 @@ class AACPManager(private val device: AppleDevice) {
                     return
                 }
 
+                device.recordAacpPacket(controlCommandPacket)
                 Log.i(TAG, "Received control command: ${controlCommand.identifier}, value: ${controlCommand.value.toHexString()}")
 
                 device.updateState { state ->
@@ -414,43 +409,38 @@ class AACPManager(private val device: AppleDevice) {
                     }
                     state.copy(
                         controlStates = nextControls,
-                        owns = nextOwns,
-                        aacpPackets = state.aacpPackets.appendBounded(controlCommandPacket)
+                        owns = nextOwns
                     )
                 }
             }
 
             MessageOpcode.EAR_DETECTION -> {
                 val earDetectionResponsePacket = EarDetectionResponsePacket.parse(packet, device.state.value.primaryComponent == DeviceComponent.LEFT)
-
-                device.updateState {
-                    it.copy(
-                        componentState = earDetectionResponsePacket.componentStates,
-                        aacpPackets = it.aacpPackets.appendBounded(earDetectionResponsePacket)
-                    )
+                device.recordAacpPacket(earDetectionResponsePacket)
+                if (device.state.value.componentState != earDetectionResponsePacket.componentStates) {
+                    device.updateState { it.copy(componentState = earDetectionResponsePacket.componentStates) }
                 }
             }
 
             MessageOpcode.CONVERSATION_AWARENESS -> {
                 val payload = packet.copyOfRange(6, packet.size)
-                val packet = AACPPacket.createUnknownPacket(
+                val parsed = AACPPacket.createUnknownPacket(
                     opcode = MessageOpcode.CONVERSATION_AWARENESS,
                     payload = payload
                 )
-                device.updateState {
-                    it.copy(
-                        conversationAwarenessState = payload.getOrElse(3) { 0 }.toInt(),
-                        aacpPackets = it.aacpPackets.appendBounded(packet)
-                    )
+                device.recordAacpPacket(parsed)
+                val newConvState = payload.getOrElse(3) { 0 }.toInt()
+                if (device.state.value.conversationAwarenessState != newConvState) {
+                    device.updateState { it.copy(conversationAwarenessState = newConvState) }
                 }
             }
 
             MessageOpcode.BUDDY_COMMAND -> {
-                val packet = RTBuddyPacket.parse(packet)
+                val parsed = RTBuddyPacket.parse(packet)
 
-                val rtBuddyPayload = packet.rtBuddyPayload
+                val rtBuddyPayload = parsed.rtBuddyPayload
 
-                rtBuddyManager.handlePacket(packet)
+                rtBuddyManager.handlePacket(parsed)
 
                 when (rtBuddyPayload.descriptor) {
                     RTBuddyDescriptor.SENSOR_DATA_WX -> {
@@ -462,53 +452,33 @@ class AACPManager(private val device: AppleDevice) {
                         Log.d(TAG, "Unhandled descriptor: ${rtBuddyPayload.descriptor}")
                     }
                 }
-
-//                device.updateState {
-//                    it.copy(
-//                        aacpPackets = it.aacpPackets + packet
-//                    )
-//                }
             }
 
             MessageOpcode.MAGIC_KEYS_RESPONSE -> {
-                val packet = MagicKeyResponsePacket.parse(packet)
-
-                device.updateState {
-                    it.copy(
-                        magicKeys = packet.magicKeys,
-                        aacpPackets = it.aacpPackets.appendBounded(packet)
-                    )
-                }
+                val parsed = MagicKeyResponsePacket.parse(packet)
+                device.recordAacpPacket(parsed)
+                device.updateState { it.copy(magicKeys = parsed.magicKeys) }
             }
 
             MessageOpcode.STEM_PRESS -> {
-                val packet = StemPressPacket.parse(packet)
-
+                val parsed = StemPressPacket.parse(packet)
+                device.recordAacpPacket(parsed)
                 connectionScope?.launch {
                     device.emitEvent(
                         AppleEvent.StemPress(
-                            pressType = packet.stemPressType,
-                            bud = packet.stemPressBud
+                            pressType = parsed.stemPressType,
+                            bud = parsed.stemPressBud
                         )
-                    )
-                }
-
-                device.updateState {
-                    it.copy(
-                        aacpPackets = it.aacpPackets.appendBounded(packet)
                     )
                 }
             }
 
             MessageOpcode.AUDIO_SOURCE -> {
                 try {
-                    val packet = AudioSourcePacket.parse(packet)
-
-                    device.updateState {
-                        it.copy(
-                            audioSource = packet.audioSource,
-                            aacpPackets = it.aacpPackets.appendBounded(packet)
-                        )
+                    val parsed = AudioSourcePacket.parse(packet)
+                    device.recordAacpPacket(parsed)
+                    if (device.state.value.audioSource != parsed.audioSource) {
+                        device.updateState { it.copy(audioSource = parsed.audioSource) }
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error parsing audio source response: ${e.message}")
@@ -517,14 +487,9 @@ class AACPManager(private val device: AppleDevice) {
 
             MessageOpcode.CONNECTED_DEVICES -> {
                 try {
-                    val packet = ConnectedDevicesPacket.parse(packet)
-
-                    device.updateState {
-                        it.copy (
-                            connectedDevices = packet.connectedDevices,
-                            aacpPackets = it.aacpPackets.appendBounded(packet)
-                        )
-                    }
+                    val parsed = ConnectedDevicesPacket.parse(packet)
+                    device.recordAacpPacket(parsed)
+                    device.updateState { it.copy(connectedDevices = parsed.connectedDevices) }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error parsing connected devices response: ${e.message}")
                 }
@@ -536,18 +501,11 @@ class AACPManager(private val device: AppleDevice) {
                 val sender =
                     packet.sliceArray(6..11).reversedArray().joinToString(":") { "%02X".format(it) }
 
-                // if (connectedDevices.find { it.mac == sender }?.type == null && packetString.contains("btName")) {
-                //     val nameStartIndex = packetString.indexOf("btName") + 8
-                //     val nameEndIndex = if (packetString.contains("other")) (packetString.indexOf("otherDevice") - 1) else (packetString.indexOf("nearbyAudio") - 1)
-                //     val name = packet.sliceArray(nameStartIndex..nameEndIndex).decodeToString()
-                //     connectedDevices.find { it.mac == sender }?.type = name
-                //     Log.d(TAG, "Device $sender is named $name")
-                // } // doesn't work, it's different for Mac and iPad. just hardcoding for now
                 if ("iPad" in packetString) {
                     device.state.value.connectedDevices.find { it.macAddress.value == sender }?.type = "iPad"
                 } else if ("Mac" in packetString) {
                     device.state.value.connectedDevices.find { it.macAddress.value == sender }?.type = "Mac"
-                } else if ("iPhone" in packetString) { // not sure if this is it - don't have an iphone
+                } else if ("iPhone" in packetString) {
                     device.state.value.connectedDevices.find { it.macAddress.value == sender }?.type = "iPhone"
                 } else if ("Linux" in packetString) {
                     device.state.value.connectedDevices.find { it.macAddress.value == sender }?.type = "Linux"
@@ -556,7 +514,7 @@ class AACPManager(private val device: AppleDevice) {
                 }
                 Log.i(TAG, "Smart Routing Response from $sender: $packetString, type: ${device.state.value.connectedDevices.find { it.macAddress.value == sender }?.type}")
                 if (packetString.contains("SetOwnershipToFalse")) {
-                    CoroutineScope(Dispatchers.IO).launch {
+                    connectionScope?.launch {
                         device.emitEvent(
                             AppleEvent.OwnershipToFalseRequest(
                                 sender = sender,
@@ -566,7 +524,7 @@ class AACPManager(private val device: AppleDevice) {
                     }
                 }
                 if (packetString.contains("ShowNearbyUI")) {
-                    CoroutineScope(Dispatchers.IO).launch {
+                    connectionScope?.launch {
                         device.emitEvent(
                             AppleEvent.ShowNearbyUi(
                                 sender = sender
@@ -575,16 +533,12 @@ class AACPManager(private val device: AppleDevice) {
                     }
                 }
 
-                val packet = AACPPacket.createUnknownPacket(
-                    opcode = MessageOpcode.SMART_ROUTING_RESPONSE,
-                    payload = packet.copyOfRange(6, packet.size)
-                )
-
-                device.updateState {
-                    it.copy(
-                        aacpPackets = it.aacpPackets.appendBounded(packet)
+                device.recordAacpPacket(
+                    AACPPacket.createUnknownPacket(
+                        opcode = MessageOpcode.SMART_ROUTING_RESPONSE,
+                        payload = packet.copyOfRange(6, packet.size)
                     )
-                }
+                )
             }
 
             MessageOpcode.HEADPHONE_ACCOMMODATION -> {
@@ -605,14 +559,7 @@ class AACPManager(private val device: AppleDevice) {
 
                 val eqOnMedia = (packet[10] == 0x01.toByte())
                 val eqOnPhone = (packet[11] == 0x01.toByte())
-                // there are 4 eqs. i am not sure what those are for, maybe all 4 listening modes, or maybe phone+media left+right, but then there shouldn't be another flag for phone/media visible. just directly the EQ... weird.
-                // the EQs are little endian floats
                 val eq1 = ByteBuffer.wrap(packet, 12, 32).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                ByteBuffer.wrap(packet, 44, 32).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                ByteBuffer.wrap(packet, 76, 32).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-                ByteBuffer.wrap(packet, 108, 32).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-
-                // for now, taking just the first EQ
                 val eqData = FloatArray(8) { i -> eq1.get(i) }
 
                 Log.d(
@@ -620,29 +567,25 @@ class AACPManager(private val device: AppleDevice) {
                     "EQ Data set to: ${eqData.toList()}, eqOnPhone: $eqOnPhone, eqOnMedia: $eqOnMedia"
                 )
 
-                val packet = AACPPacket.createUnknownPacket(
-                    opcode = MessageOpcode.HEADPHONE_ACCOMMODATION,
-                    payload = packet.copyOfRange(6, packet.size)
+                device.recordAacpPacket(
+                    AACPPacket.createUnknownPacket(
+                        opcode = MessageOpcode.HEADPHONE_ACCOMMODATION,
+                        payload = packet.copyOfRange(6, packet.size)
+                    )
                 )
 
                 device.updateState {
                     it.copy(
                         headphoneAccommodation = eqData,
                         headphoneAccommodationEnabledForMedia = eqOnMedia,
-                        headphoneAccommodationEnabledForPhone = eqOnPhone,
-                        aacpPackets = it.aacpPackets.appendBounded(packet)
+                        headphoneAccommodationEnabledForPhone = eqOnPhone
                     )
                 }
             }
 
             MessageOpcode.INFORMATION -> {
                 val informationPacket = InformationPacket.parse(packet)
-
-                device.updateState {
-                    it.copy(
-                        aacpPackets = it.aacpPackets.appendBounded(informationPacket)
-                    )
-                }
+                device.recordAacpPacket(informationPacket)
                 val info = informationPacket.metadata
                 device.updateMetadata { current ->
                     info.copy(
@@ -655,15 +598,8 @@ class AACPManager(private val device: AppleDevice) {
             MessageOpcode.CUSTOM_EQ -> {
                 try {
                     val customEqPacket = CustomEqPacket.parse(packet)
-
-                    val customEq = customEqPacket.customEq
-
-                    device.updateState {
-                        it.copy(
-                            customEq = customEq,
-                            aacpPackets = it.aacpPackets.appendBounded(customEqPacket)
-                        )
-                    }
+                    device.recordAacpPacket(customEqPacket)
+                    device.updateState { it.copy(customEq = customEqPacket.customEq) }
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to parse custom EQ packet", e)
                 }
@@ -686,31 +622,24 @@ class AACPManager(private val device: AppleDevice) {
                     val extra1 = packet[12]
                     val extra2 = packet[13]
                     Log.i(TAG, "Received MAC address packet: $macAddress, extra1: ${extra1.toHexString()}, extra2: ${extra2.toHexString()}")
-                    device.updateState {
-                        it.copy(
-                            aacpPackets = it.aacpPackets.appendBounded(
-                                AACPPacket.createUnknownPacket(
-                                    opcode = MessageOpcode.MAC_ADDRESS,
-                                    payload = packet.copyOfRange(6, packet.size)
-                                )
-                            )
+                    device.recordAacpPacket(
+                        AACPPacket.createUnknownPacket(
+                            opcode = MessageOpcode.MAC_ADDRESS,
+                            payload = packet.copyOfRange(6, packet.size)
                         )
-                    }
+                    )
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to parse MAC address packet", e)
                 }
             }
 
             else -> {
-                val packet = AACPPacket.createUnknownPacket(
-                    opcode = MessageOpcode.fromByte(opcode),
-                    payload = packet.copyOfRange(6, packet.size)
-                )
-                device.updateState {
-                    it.copy(
-                        aacpPackets = it.aacpPackets.appendBounded(packet)
+                device.recordAacpPacket(
+                    AACPPacket.createUnknownPacket(
+                        opcode = MessageOpcode.fromByte(opcode),
+                        payload = packet.copyOfRange(6, packet.size)
                     )
-                }
+                )
                 Log.d(TAG, "Unhandled messageOpcode received: 0x${opcode.toHexString()}")
             }
         }
@@ -1144,6 +1073,7 @@ class AACPManager(private val device: AppleDevice) {
 
     private fun resetTransientState() {
         receivedValidAacpPacket = false
+        device.clearAacpPackets()
         device.updateState {
             it.copy(
                 battery = it.battery.map { battery ->
@@ -1153,7 +1083,7 @@ class AACPManager(private val device: AppleDevice) {
                 }.toSet(),
                 connectedDevices = emptyList(),
                 controlStates = emptyMap(),
-                aacpPackets = emptyList(),
+                hasReceivedAacpPacket = false,
                 caseLidOpen = false,
                 aacpConflictDetected = false,
                 headTrackingState = BuddyState.INACTIVE,

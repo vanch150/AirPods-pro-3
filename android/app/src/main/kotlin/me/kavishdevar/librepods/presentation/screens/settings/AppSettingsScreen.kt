@@ -115,16 +115,35 @@ fun AppSettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            StyledListItem(
-                contentText = stringResource(R.string.appearance),
-                onClick = navigateToAppAppearanceScreen
-            )
+            StyledList(title = stringResource(R.string.interface_section_title)) {
+                styledListItem(
+                    contentText = stringResource(R.string.appearance),
+                    supportingText = stringResource(R.string.appearance_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
+                    onClick = navigateToAppAppearanceScreen
+                )
+
+                styledListItem(
+                    contentText = stringResource(R.string.accessibility),
+                    supportingText = stringResource(R.string.app_accessibility_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
+                    onClick = navigateToAppAccessibilityScreen
+                )
+
+                styledListItem(
+                    contentText = stringResource(R.string.island_settings),
+                    supportingText = stringResource(R.string.island_settings_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
+                    onClick = navigateToIslandSettingsScreen
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             StyledList(title = stringResource(R.string.interaction)) {
                 styledToggle(
                     label = stringResource(R.string.swipe_anywhere_to_go_back),
+                    description = stringResource(R.string.swipe_anywhere_to_go_back_desc),
                     checked = state.settings.swipeAnywhereForBack,
                     onCheckedChange = { checked ->
                         viewModel.updateSettings {
@@ -135,6 +154,7 @@ fun AppSettingsScreen(
 
                 styledToggle(
                     label = stringResource(R.string.use_highest_refresh_rate),
+                    description = stringResource(R.string.use_highest_refresh_rate_desc),
                     checked = state.settings.useHighestRefreshRate,
                     onCheckedChange = { checked ->
                         viewModel.updateSettings {
@@ -143,20 +163,6 @@ fun AppSettingsScreen(
                     }
                 )
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            StyledListItem(
-                contentText = stringResource(R.string.accessibility),
-                onClick = navigateToAppAccessibilityScreen
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            StyledListItem(
-                contentText = stringResource(R.string.island_settings),
-                onClick = navigateToIslandSettingsScreen
-            )
 
             Spacer(modifier = Modifier.height(16.dp))
 

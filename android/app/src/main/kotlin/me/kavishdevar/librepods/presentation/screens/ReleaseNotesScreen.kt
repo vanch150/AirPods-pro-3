@@ -99,64 +99,58 @@ fun ReleaseNotesScreen(
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val design = LocalDesign.current
-    val m3eEnabled = design.system == DesignSystem.Material
 
-    LibrePodsTheme(
-        design = Design(
-            system = DesignSystem.Material,
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
+        Spacer(modifier = Modifier.height(topPadding))
+        Text(
+            text = stringResource(R.string.what_s_new),
+            style = MaterialTheme.typography.displayMedium,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center
+        )
+
+        val versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
+        val url = "https://github.com/librepods-org/librepods/releases"
+        val fullText = "${stringResource(R.string.version)} $versionName"
+        val textColor = MaterialTheme.colorScheme.primary
+
+        val annotatedString = buildAnnotatedString {
+            append(fullText)
+            addLink(
+                url = LinkAnnotation.Url(
+                    url = url,
+                    styles = TextLinkStyles(
+                        style = SpanStyle(color = textColor)
+                    )
+                ),
+                start = 0,
+                end = fullText.length
+            )
+        }
+        Text(
+            text = annotatedString,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.tertiary,
+            textDecoration = TextDecoration.Underline
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+        HorizontalUncontainedCarousel(
             modifier = Modifier
-                .fillMaxSize()
-                .background(if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(52.dp)),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.height(topPadding))
-            Text(
-                text = stringResource(R.string.what_s_new),
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
-
-            val versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
-            val url = "https://github.com/kavishdevar/librepods/releases/v$versionName"
-            val fullText = "${stringResource(R.string.version)} $versionName"
-            val textColor = MaterialTheme.colorScheme.primary
-
-            val annotatedString = buildAnnotatedString {
-                append(fullText)
-                addLink(
-                    url = LinkAnnotation.Url(
-                        url = url,
-                        styles = TextLinkStyles(
-                            style = SpanStyle(color = textColor)
-                        )
-                    ),
-                    start = 0,
-                    end = fullText.length
-                )
-            }
-            Text(
-                text = annotatedString,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.tertiary,
-                textDecoration = TextDecoration.Underline
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalUncontainedCarousel(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                state = state,
-                itemSpacing = 16.dp,
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                itemWidth = LocalWindowInfo.current.containerDpSize.width - 64.dp,
-                flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state)
-            ) { index ->
+                .fillMaxWidth()
+                .weight(1f),
+            state = state,
+            itemSpacing = 16.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            itemWidth = LocalWindowInfo.current.containerDpSize.width - 64.dp,
+            flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state)
+        ) { index ->
 
                 val shape = rememberMaskShape(RoundedCornerShape(48.dp))
                 Surface(
@@ -368,7 +362,6 @@ fun ReleaseNotesScreen(
                 }
             }
             Spacer(modifier = Modifier.height(bottomPadding))
-        }
     }
 }
 

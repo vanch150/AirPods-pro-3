@@ -55,23 +55,27 @@ fun VersionScreen(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
             StyledList(title = stringResource(R.string.version)) {
-                styledListItem(
-                    contentText = stringResource(R.string.version) + " 1",
-                    supportingText = metadata.version1,
-                    enabled = false
-                )
+                val entries = listOf(
+                    R.string.version_firmware_primary to metadata.version3,
+                    R.string.version_build_revision to metadata.version2,
+                    R.string.version_hardware_revision to metadata.version1
+                ).filter { it.second.isNotBlank() }
 
-                styledListItem(
-                    contentText = stringResource(R.string.version) + " 2",
-                    supportingText = metadata.version2,
-                    enabled = false
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.version) + " 3",
-                    supportingText = metadata.version3,
-                    enabled = false
-                )
+                if (entries.isEmpty()) {
+                    styledListItem(
+                        contentText = stringResource(R.string.version),
+                        supportingText = "—",
+                        enabled = false
+                    )
+                } else {
+                    entries.forEach { (labelRes, value) ->
+                        styledListItem(
+                            contentText = stringResource(labelRes),
+                            supportingText = value,
+                            enabled = false
+                        )
+                    }
+                }
             }
             Spacer(modifier = Modifier.height(bottomPadding))
         }

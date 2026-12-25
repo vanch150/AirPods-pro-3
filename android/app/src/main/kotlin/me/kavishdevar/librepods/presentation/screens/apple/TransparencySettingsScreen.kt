@@ -81,13 +81,14 @@ fun TransparencySettingsScreen(
 ) {
     val design = LocalDesign.current
 
+    val isMaterial = design.system == DesignSystem.Material
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val textColor = if (isDarkTheme) Color.White else Color.Black
+    val textColor = if (isMaterial) MaterialTheme.colorScheme.onSurface else if (isDarkTheme) Color.White else Color.Black
     val verticalScrollState = rememberScrollState()
 
-    val trackColor = if (isDarkTheme) Color(0xFFB3B3B3) else Color(0xFF929491)
-    val activeTrackColor = if (isDarkTheme) Color(0xFF007AFF) else Color(0xFF3C6DF5)
-    val thumbColor = if (isDarkTheme) Color(0xFFFFFFFF) else Color(0xFFFFFFFF)
+    val trackColor = if (isMaterial) MaterialTheme.colorScheme.surfaceContainerHighest else if (isDarkTheme) Color(0xFFB3B3B3) else Color(0xFF929491)
+    val activeTrackColor = if (isMaterial) MaterialTheme.colorScheme.primary else if (isDarkTheme) Color(0xFF007AFF) else Color(0xFF3C6DF5)
+    val thumbColor = if (isMaterial) MaterialTheme.colorScheme.primary else Color.White
 
     val uiState by viewModel.uiState.collectAsState()
 
@@ -261,18 +262,21 @@ fun TransparencySettingsScreen(
 
                 Text(
                     text = stringResource(R.string.equalizer),
-                    style = MaterialTheme.typography.labelSmallEmphasized,
-                    color = if (design.system == DesignSystem.Material) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    modifier = Modifier.padding(16.dp, bottom = 4.dp)
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    color = if (isMaterial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(backgroundColor, RoundedCornerShape(28.dp))
+                        .background(
+                            if (isMaterial) MaterialTheme.colorScheme.surfaceContainerHigh else backgroundColor,
+                            RoundedCornerShape(if (isMaterial) 24.dp else 28.dp)
+                        )
                         .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     for (i in 0 until 8) {
                         val eqValue = remember(eq.value[i]) { mutableFloatStateOf(eq.value[i]) }
@@ -290,61 +294,75 @@ fun TransparencySettingsScreen(
                                 modifier = Modifier.padding(bottom = 4.dp)
                             )
 
-                            val sliderState = rememberSliderState(
-                                value = eqValue.floatValue,
-                                trackRange = 0f..100f
-                            )
+                            if (isMaterial) {
+                                Slider(
+                                    value = eqValue.floatValue,
+                                    onValueChange = { newVal ->
+                                        eqValue.floatValue = newVal
+                                        val newEQ = eq.value.copyOf()
+                                        newEQ[i] = eqValue.floatValue
+                                        eq.value = newEQ
+                                    },
+                                    valueRange = 0f..100f,
+                                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                                )
+                            } else {
+                                val sliderState = rememberSliderState(
+                                    value = eqValue.floatValue,
+                                    trackRange = 0f..100f
+                                )
 
-                            Slider(
-                                state = sliderState,
-                                onValueChange = { newVal ->
-                                    eqValue.floatValue = newVal
-                                    val newEQ = eq.value.copyOf()
-                                    newEQ[i] = eqValue.floatValue
-                                    eq.value = newEQ
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth(0.9f)
-                                    .height(36.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = thumbColor,
-                                    activeTrackColor = activeTrackColor,
-                                    inactiveTrackColor = trackColor
-                                ),
-                                thumb = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .shadow(4.dp, CircleShape)
-                                            .background(thumbColor, CircleShape)
-                                    )
-                                },
-                                track = {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(12.dp),
-                                        contentAlignment = Alignment.CenterStart
-                                    )
-                                    {
+                                Slider(
+                                    state = sliderState,
+                                    onValueChange = { newVal ->
+                                        eqValue.floatValue = newVal
+                                        val newEQ = eq.value.copyOf()
+                                        newEQ[i] = eqValue.floatValue
+                                        eq.value = newEQ
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.9f)
+                                        .height(36.dp),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = thumbColor,
+                                        activeTrackColor = activeTrackColor,
+                                        inactiveTrackColor = trackColor
+                                    ),
+                                    thumb = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .shadow(4.dp, CircleShape)
+                                                .background(thumbColor, CircleShape)
+                                        )
+                                    },
+                                    track = {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(4.dp)
-                                                .background(trackColor, RoundedCornerShape(4.dp))
+                                                .height(12.dp),
+                                            contentAlignment = Alignment.CenterStart
                                         )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(eqValue.floatValue / 100f)
-                                                .height(4.dp)
-                                                .background(
-                                                    activeTrackColor,
-                                                    RoundedCornerShape(4.dp)
-                                                )
-                                        )
+                                        {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(4.dp)
+                                                    .background(trackColor, RoundedCornerShape(4.dp))
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(eqValue.floatValue / 100f)
+                                                    .height(4.dp)
+                                                    .background(
+                                                        activeTrackColor,
+                                                        RoundedCornerShape(4.dp)
+                                                    )
+                                            )
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
 
                             Text(
                                 text = stringResource(R.string.band_label, i + 1),

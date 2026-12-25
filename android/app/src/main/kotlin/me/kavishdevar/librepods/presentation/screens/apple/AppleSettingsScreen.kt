@@ -223,7 +223,7 @@ fun AppleSettingsScreen(
             ) {
                 Text(
                     text = "[debug]" +
-                        "\n${state.aacpPackets.size} aacp packets" +
+                        "\naacp: ${if (state.hasReceivedAacpPacket) "active" else "idle"}" +
                         "\nstate: ${state.state}" +
                         "\ncase lid: ${state.caseLidOpen}" +
                         "\nbattery: ${state.battery.format()}" +
@@ -376,11 +376,16 @@ fun AppleSettingsScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
                 item(key = "heart_rate") {
+                    val liveBpm = state.currentHeartRate?.let { "${it.bpm} ${stringResource(R.string.bpm_unit)}" }
                     StyledListItem(
                         contentText = stringResource(R.string.heart_rate),
                         onClick = navigateToHeartRateScreen,
-                        supportingText = if (showAlertDisabledMessage) stringResource(R.string.heart_rate_alerts_disabled_warning) else state.currentHeartRate?.let { "${it.bpm} ${stringResource(R.string.bpm_unit)}" },
-                        orientation = if (showAlertDisabledMessage) StyledListItemOrientation.Vertical else StyledListItemOrientation.Horizontal
+                        supportingText = when {
+                            showAlertDisabledMessage -> stringResource(R.string.heart_rate_alerts_disabled_warning)
+                            liveBpm != null -> liveBpm
+                            else -> stringResource(R.string.heart_rate_home_subtitle)
+                        },
+                        orientation = if (liveBpm != null && !showAlertDisabledMessage) StyledListItemOrientation.Horizontal else StyledListItemOrientation.Vertical
                     )
                 }
             }
@@ -502,11 +507,12 @@ fun AppleSettingsScreen(
             }
 
             if (baseCapabilities.contains(BaseCapability.SLEEP_DETECTION)) {
-                item(key = "spacer_sleep") { Spacer(modifier = Modifier.height(16.dp)) }
+                item(key = "spacer_sleep") { Spacer(modifier = Modifier.height(12.dp)) }
                 item(key = "sleep_detection") {
                     val id = ControlCommandIdentifier.SLEEP_DETECTION_CONFIG
                     StyledToggle(
                         label = stringResource(R.string.sleep_detection),
+                        description = stringResource(R.string.sleep_detection_description),
                         checked = state.controlStates[id]?.getOrNull(0) == 0x01.toByte(),
                         onCheckedChange = { setControlCommandBoolean(id, it) }
                     )
@@ -534,10 +540,13 @@ fun AppleSettingsScreen(
                 )
             }
 
-            item(key = "spacer_accessibility") { Spacer(modifier = Modifier.height(16.dp)) }
+            item(key = "spacer_accessibility") { Spacer(modifier = Modifier.height(12.dp)) }
             item(key = "accessibility") {
                 StyledListItem(
-                    contentText = stringResource(R.string.accessibility), onClick = navigateToAccessibility
+                    contentText = stringResource(R.string.accessibility),
+                    supportingText = stringResource(R.string.device_accessibility_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
+                    onClick = navigateToAccessibility
                 )
             }
 
@@ -545,7 +554,7 @@ fun AppleSettingsScreen(
             val supportsOffToggle = baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) &&
                 (versionMajor == null || versionMajor >= 8)
             if (supportsOffToggle) {
-                item(key = "spacer_off_listening") { Spacer(modifier = Modifier.height(16.dp)) }
+                item(key = "spacer_off_listening") { Spacer(modifier = Modifier.height(12.dp)) }
                 item(key = "off_listening") {
                     val id = ControlCommandIdentifier.ALLOW_OFF_OPTION
                     StyledToggle(
@@ -557,15 +566,17 @@ fun AppleSettingsScreen(
                 }
             }
 
-            item(key = "spacer_overlay_settings") { Spacer(modifier = Modifier.height(16.dp)) }
+            item(key = "spacer_overlay_settings") { Spacer(modifier = Modifier.height(12.dp)) }
             item(key = "overlay_settings") {
                 StyledListItem(
                     contentText = stringResource(R.string.overlay_settings),
+                    supportingText = stringResource(R.string.overlay_settings_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
                     onClick = navigateToOverlaySettings
                 )
             }
 
-            item(key = "spacer_about") { Spacer(modifier = Modifier.height(32.dp)) }
+            item(key = "spacer_about") { Spacer(modifier = Modifier.height(24.dp)) }
             item(key = "about") {
                 AboutCard(
                     modelName = metadata.modelName,
@@ -576,20 +587,22 @@ fun AppleSettingsScreen(
                 )
             }
 
-            item(key = "spacer_disconnect") { Spacer(modifier = Modifier.height(28.dp)) }
+            item(key = "spacer_disconnect") { Spacer(modifier = Modifier.height(20.dp)) }
             item(key = "disconnect_button") {
                 StyledButton(
                     onClick = disconnect,
                     backdrop = rememberLayerBackdrop(),
                     isInteractive = false,
+                    surfaceColor = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.disconnect),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Start,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

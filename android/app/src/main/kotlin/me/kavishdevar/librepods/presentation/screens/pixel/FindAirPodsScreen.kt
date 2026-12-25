@@ -98,8 +98,6 @@ fun FindAirPodsScreen(
     val pixelPrefs = remember { PixelPrefsRepository.getInstance(context) }
     val config by pixelPrefs.config.collectAsState()
     val devices by AirPodsRuntimeHub.devices.collectAsState()
-    val bleSightings by AirPodsRuntimeHub.bleSightings.collectAsState()
-    val genericSightings by AirPodsRuntimeHub.genericBleSightings.collectAsState()
     val isChimePlaying by AirPodsRuntimeHub.isChimePlaying.collectAsState()
 
     val primaryDevice = remember(devices) { AirPodsRuntimeHub.primaryAppleDevice() }
@@ -135,19 +133,6 @@ fun FindAirPodsScreen(
         }
     }
 
-    val bestResolved = bleSightings.values.maxByOrNull { it.smoothedRssi }
-    val bestGeneric = if (bestResolved == null) genericSightings.values.maxByOrNull { it.smoothedRssi } else null
-
-    val activeRssi: Float? = bestResolved?.smoothedRssi ?: bestGeneric?.smoothedRssi
-    val isCaseBeacon: Boolean = bestResolved?.isCase ?: bestGeneric?.isCase ?: false
-    val isResolvedMatch: Boolean = bestResolved != null
-
-    val proximityScore = remember(activeRssi) {
-        if (activeRssi == null) 0f
-        else ((activeRssi + 96f) / 56f).coerceIn(0f, 1f)
-    }
-    val latestScore by rememberUpdatedState(proximityScore)
-
     // Stop finder chime immediately if earbuds disconnect while playing
     LaunchedEffect(isConnected) {
         if (!isConnected && isChimePlaying) {
@@ -176,27 +161,6 @@ fun FindAirPodsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Precision-finding haptic cadence: smooth pulses without cancelling on every BLE packet
-    LaunchedEffect(config.radarHapticsEnabled, activeRssi != null) {
-        if (!config.radarHapticsEnabled || activeRssi == null) return@LaunchedEffect
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Vibrator::class.java)
-        } ?: return@LaunchedEffect
-
-        while (isActive) {
-            val score = latestScore
-            val intervalMs = (1400L - (score * 1080L).toLong()).coerceIn(280L, 1400L)
-            val amplitude = (55 + (score * 185).roundToInt()).coerceIn(40, 240)
-            try {
-                vibrator.vibrate(VibrationEffect.createOneShot(24L, amplitude))
-            } catch (_: Exception) {}
-            delay(intervalMs)
-        }
-    }
-
     val scrollState = rememberScrollState()
 
     StyledScaffold(
@@ -212,12 +176,9 @@ fun FindAirPodsScreen(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
-            // BLE Radar Hero Card
-            RadarCard(
-                proximityScore = proximityScore,
-                activeRssi = activeRssi,
-                isCaseBeacon = isCaseBeacon,
-                isResolvedMatch = isResolvedMatch,
+            // BLE Radar Hero Card — scoped so high-frequency BLE ticks only recompose this subtree
+            RadarSection(
+                hapticsEnabled = config.radarHapticsEnabled,
                 deviceName = primaryDevice?.metadata?.collectAsState()?.value?.name
                     ?.ifBlank { unknownAirPodsName }
                     ?: unknownAirPodsName
@@ -417,6 +378,62 @@ fun FindAirPodsScreen(
     }
 }
 
+private val RADAR_RING_FACTORS = floatArrayOf(0.35f, 0.68f, 1f)
+
+@Composable
+private fun RadarSection(
+    hapticsEnabled: Boolean,
+    deviceName: String
+) {
+    val context = LocalContext.current
+    val bleSightings by AirPodsRuntimeHub.bleSightings.collectAsState()
+    val genericSightings by AirPodsRuntimeHub.genericBleSightings.collectAsState()
+
+    val bestResolved = remember(bleSightings) { bleSightings.values.maxByOrNull { it.smoothedRssi } }
+    val bestGeneric = remember(bestResolved, genericSightings) {
+        if (bestResolved == null) genericSightings.values.maxByOrNull { it.smoothedRssi } else null
+    }
+
+    val activeRssi: Float? = bestResolved?.smoothedRssi ?: bestGeneric?.smoothedRssi
+    val isCaseBeacon: Boolean = bestResolved?.isCase ?: bestGeneric?.isCase ?: false
+    val isResolvedMatch: Boolean = bestResolved != null
+
+    val proximityScore = remember(activeRssi) {
+        if (activeRssi == null) 0f
+        else ((activeRssi + 96f) / 56f).coerceIn(0f, 1f)
+    }
+    val latestScore by rememberUpdatedState(proximityScore)
+
+    // Precision-finding haptic cadence: smooth pulses without cancelling on every BLE packet
+    LaunchedEffect(hapticsEnabled, activeRssi != null) {
+        if (!hapticsEnabled || activeRssi == null) return@LaunchedEffect
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Vibrator::class.java)
+        } ?: return@LaunchedEffect
+
+        while (isActive) {
+            val score = latestScore
+            val intervalMs = (1400L - (score * 1080L).toLong()).coerceIn(280L, 1400L)
+            val amplitude = (55 + (score * 185).roundToInt()).coerceIn(40, 240)
+            try {
+                vibrator.vibrate(VibrationEffect.createOneShot(24L, amplitude))
+            } catch (_: Exception) {}
+            delay(intervalMs)
+        }
+    }
+
+    RadarCard(
+        proximityScore = proximityScore,
+        activeRssi = activeRssi,
+        isCaseBeacon = isCaseBeacon,
+        isResolvedMatch = isResolvedMatch,
+        deviceName = deviceName
+    )
+}
+
 @Composable
 private fun RadarCard(
     proximityScore: Float,
@@ -445,6 +462,14 @@ private fun RadarCard(
     val primary = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val ringColor = remember(onSurfaceVariant) { onSurfaceVariant.copy(alpha = 0.14f) }
+    val heatColors = remember(primary, tertiary) {
+        listOf(
+            primary.copy(alpha = 0.38f),
+            tertiary.copy(alpha = 0.14f),
+            primary.copy(alpha = 0.0f)
+        )
+    }
 
     val proximityLabel = when {
         activeRssi == null -> stringResource(R.string.find_radar_scanning)
@@ -476,14 +501,16 @@ private fun RadarCard(
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     val maxR = size.minDimension * 0.48f
+                    val ringStroke = Stroke(width = 1.4.dp.toPx())
+                    val sweepStroke = Stroke(width = 2.5.dp.toPx())
 
                     // Static concentric distance rings
-                    for (factor in listOf(0.35f, 0.68f, 1f)) {
+                    for (factor in RADAR_RING_FACTORS) {
                         drawCircle(
-                            color = onSurfaceVariant.copy(alpha = 0.14f),
+                            color = ringColor,
                             radius = maxR * factor,
                             center = Offset(cx, cy),
-                            style = Stroke(width = 1.4.dp.toPx())
+                            style = ringStroke
                         )
                     }
 
@@ -493,7 +520,7 @@ private fun RadarCard(
                         color = primary.copy(alpha = (1f - pulse) * 0.42f),
                         radius = sweepRadius,
                         center = Offset(cx, cy),
-                        style = Stroke(width = 2.5.dp.toPx())
+                        style = sweepStroke
                     )
 
                     // Signal warmth radial fill proportional to proximity
@@ -501,11 +528,7 @@ private fun RadarCard(
                         val heatR = (maxR * (0.28f + 0.70f * animatedScore)).coerceAtMost(maxR)
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(
-                                    primary.copy(alpha = 0.38f),
-                                    tertiary.copy(alpha = 0.14f),
-                                    primary.copy(alpha = 0.0f)
-                                ),
+                                colors = heatColors,
                                 center = Offset(cx, cy),
                                 radius = heatR
                             ),

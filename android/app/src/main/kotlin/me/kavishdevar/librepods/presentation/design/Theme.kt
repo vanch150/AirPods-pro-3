@@ -30,6 +30,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.material3.rememberDynamicColorScheme
@@ -127,6 +128,8 @@ private fun ColorScheme.withAmoledBlack(): ColorScheme = copy(
     surfaceContainerHighest = Color(0xFF24262C),
 )
 
+private val DefaultSystemTypography = Typography()
+
 @Composable
 fun LibrePodsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -136,10 +139,25 @@ fun LibrePodsTheme(
     content: @Composable () -> Unit
 ) {
     val typography = when (fontSettings.fontFamilyOption) {
-        FontFamilyOption.SystemDefault -> Typography()
+        FontFamilyOption.SystemDefault -> DefaultSystemTypography
         FontFamilyOption.RobotoFlex -> RobotoFlexTypography
         FontFamilyOption.RobotoFlexExpressive -> RobotoFlexExpressiveTypography
         FontFamilyOption.Inter -> InterTypography
+    }
+
+    val glassAccessibility = remember(
+        accessibilitySettings.reduceTransparency,
+        accessibilitySettings.increaseContrast,
+        accessibilitySettings.showBorders
+    ) {
+        GlassAccessibilitySettings(
+            reduceTransparency = accessibilitySettings.reduceTransparency,
+            increaseContrast = accessibilitySettings.increaseContrast,
+            showBorders = accessibilitySettings.showBorders,
+        )
+    }
+    val hazePerfMode = remember(design.hazePerformanceMode) {
+        HazePerformanceMode.Fixed(design.hazePerformanceMode)
     }
 
     CompositionLocalProvider(
@@ -149,12 +167,8 @@ fun LibrePodsTheme(
             IconStyle.Material -> MaterialIcons
             IconStyle.Apple -> AppleIcons
         },
-        LocalGlassAccessibilitySettings provides GlassAccessibilitySettings(
-            reduceTransparency = accessibilitySettings.reduceTransparency,
-            increaseContrast = accessibilitySettings.increaseContrast,
-            showBorders = accessibilitySettings.showBorders,
-        ),
-        LocalHazePerformanceMode provides HazePerformanceMode.Fixed(design.hazePerformanceMode),
+        LocalGlassAccessibilitySettings provides glassAccessibility,
+        LocalHazePerformanceMode provides hazePerfMode,
     ) {
         val context = LocalContext.current
         val baseScheme = when (design.colorStyle) {
@@ -168,13 +182,17 @@ fun LibrePodsTheme(
                 )
             }
             ColorStyle.Default -> if (darkTheme) PixelDarkColorScheme else PixelLightColorScheme
-            ColorStyle.Wallpaper -> if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            ColorStyle.Wallpaper -> remember(context, darkTheme) {
+                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            }
         }
 
-        val colorScheme = if (darkTheme && design.amoledMode && design.colorStyle != ColorStyle.Custom) {
-            baseScheme.withAmoledBlack()
-        } else {
-            baseScheme
+        val colorScheme = remember(baseScheme, darkTheme, design.amoledMode, design.colorStyle) {
+            if (darkTheme && design.amoledMode && design.colorStyle != ColorStyle.Custom) {
+                baseScheme.withAmoledBlack()
+            } else {
+                baseScheme
+            }
         }
 
         MaterialExpressiveTheme(
@@ -188,28 +206,27 @@ fun LibrePodsTheme(
                 MaterialTheme.colorScheme.surfaceContainer.copy(0.3f)
             }
 
-            val hazeBlurStyle = when (design.hazeBlurStyle) {
-                LibrePodsHazeBlurStyle.UltraThin -> HazeMaterials.ultraThin(containerColor).then {
-                    progressive(if (design.progressiveBlurEnabled) HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) else null)
+            val baseBlurStyle = when (design.hazeBlurStyle) {
+                LibrePodsHazeBlurStyle.UltraThin -> HazeMaterials.ultraThin(containerColor)
+                LibrePodsHazeBlurStyle.Thin -> HazeMaterials.thin(containerColor)
+                LibrePodsHazeBlurStyle.Regular -> HazeMaterials.regular(containerColor)
+                LibrePodsHazeBlurStyle.Thick -> HazeMaterials.thick(containerColor)
+                LibrePodsHazeBlurStyle.UltraThick -> HazeMaterials.ultraThick(containerColor)
+                LibrePodsHazeBlurStyle.Custom -> remember(containerColor, design.hazeBlurRadius, design.hazeNoiseFactor, design.alpha) {
+                    HazeBlurDefaults.style.then {
+                        backgroundColor(containerColor)
+                        blurRadius(design.hazeBlurRadius)
+                        noiseFactor(design.hazeNoiseFactor)
+                        alpha(design.alpha)
+                    }
                 }
-                LibrePodsHazeBlurStyle.Thin -> HazeMaterials.thin(containerColor).then {
-                    progressive(if (design.progressiveBlurEnabled) HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) else null)
-                }
-                LibrePodsHazeBlurStyle.Regular -> HazeMaterials.regular(containerColor).then {
-                    progressive(if (design.progressiveBlurEnabled) HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) else null)
-                }
-                LibrePodsHazeBlurStyle.Thick -> HazeMaterials.thick(containerColor).then {
-                    progressive(if (design.progressiveBlurEnabled) HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) else null)
-                }
-                LibrePodsHazeBlurStyle.UltraThick -> HazeMaterials.ultraThick(containerColor).then {
-                    progressive(if (design.progressiveBlurEnabled) HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) else null)
-                }
-                LibrePodsHazeBlurStyle.Custom -> HazeBlurDefaults.style.then {
-                    backgroundColor(containerColor)
-                    blurRadius(design.hazeBlurRadius)
-                    noiseFactor(design.hazeNoiseFactor)
-                    alpha(design.alpha)
-                    progressive(if (design.progressiveBlurEnabled) HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) else null)
+            }
+            val hazeBlurStyle = remember(baseBlurStyle, design.progressiveBlurEnabled) {
+                baseBlurStyle.then {
+                    progressive(
+                        if (design.progressiveBlurEnabled) HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f)
+                        else null
+                    )
                 }
             }
 

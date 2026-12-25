@@ -35,12 +35,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -58,14 +61,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
@@ -134,6 +137,13 @@ class QuickSettingsDialogActivity : ComponentActivity() {
                 NightTheme.Dark -> true
                 NightTheme.Light -> false
                 NightTheme.System -> isSystemInDarkTheme()
+            }
+
+            val view = LocalView.current
+            LaunchedEffect(darkTheme) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
             }
 
             LibrePodsTheme(
@@ -242,7 +252,7 @@ private fun QuickControlSheetContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        bitmap = ImageBitmap.imageResource(spec.primaryImageRes),
+                        painter = painterResource(spec.primaryImageRes),
                         contentDescription = null,
                         modifier = Modifier.size(36.dp)
                     )
@@ -271,14 +281,20 @@ private fun QuickControlSheetContent(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalIconButton(onClick = { onOpenApp(LibrePodsIntents.Routes.FIND_AIRPODS) }) {
+                FilledTonalIconButton(
+                    onClick = { onOpenApp(LibrePodsIntents.Routes.FIND_AIRPODS) },
+                    shapes = IconButtonDefaults.shapes()
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_qs_find_radar),
                         contentDescription = stringResource(R.string.find_airpods),
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                FilledTonalIconButton(onClick = { onOpenApp(null) }) {
+                FilledTonalIconButton(
+                    onClick = { onOpenApp(null) },
+                    shapes = IconButtonDefaults.shapes()
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
                         contentDescription = stringResource(R.string.settings),
@@ -483,6 +499,7 @@ private fun QuickControlSheetContent(
                     ) {
                         Button(
                             onClick = { AirPodsRuntimeHub.connectOrTakeover(context, device?.macAddress) },
+                            shapes = ButtonDefaults.shapes(),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
@@ -494,7 +511,8 @@ private fun QuickControlSheetContent(
                             Text(stringResource(R.string.qs_takeover_button))
                         }
                         FilledTonalButton(
-                            onClick = { onOpenApp(LibrePodsIntents.Routes.FIND_AIRPODS) }
+                            onClick = { onOpenApp(LibrePodsIntents.Routes.FIND_AIRPODS) },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(stringResource(R.string.qs_tile_find_label))
                         }
@@ -547,15 +565,26 @@ private fun BatteryPillCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            LinearProgressIndicator(
-                progress = { level / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape),
-                color = progressColor,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
+            if (charging) {
+                LinearWavyProgressIndicator(
+                    progress = { level / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp),
+                    color = progressColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { level / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape),
+                    color = progressColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                )
+            }
         }
     }
 }

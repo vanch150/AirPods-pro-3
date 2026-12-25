@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -260,7 +261,7 @@ fun HeartRateScreen(
                             supportingContent = {
                                 if (currentHr != null) {
                                     val locale = LocalLocale.current.platformLocale
-                                    val timePattern = DateFormat.getBestDateTimePattern(locale, "jms")
+                                    val timePattern = remember(locale) { DateFormat.getBestDateTimePattern(locale, "jms") }
                                     val formatter = remember(timePattern) { DateTimeFormatter.ofPattern(timePattern) }
                                     val timeString = formatter.format(
                                         Instant.ofEpochMilli(
@@ -279,12 +280,13 @@ fun HeartRateScreen(
                                 }
                             },
                             leadingContent = {
+                                val softBurstShape = MaterialShapes.SoftBurst.normalized().toShape()
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .background(
                                             MaterialTheme.colorScheme.primaryContainer,
-                                            MaterialShapes.SoftBurst.normalized().toShape()
+                                            softBurstShape
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -315,12 +317,13 @@ fun HeartRateScreen(
                     onClick = { healthPermissions.launchPermissionRequest() },
                     supportingText = stringResource(R.string.permission_description_healthconnect),
                     leadingContent = {
+                        val softBurstShape = MaterialShapes.SoftBurst.normalized().toShape()
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
                                 .background(
                                     MaterialTheme.colorScheme.surfaceContainerLow,
-                                    MaterialShapes.SoftBurst.normalized().toShape()
+                                    softBurstShape
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -482,9 +485,18 @@ private fun HeartRateHistoryCard(
                     )
                 }
             } else {
-                val minBpm = samples.minOf { it.bpm }
-                val maxBpm = samples.maxOf { it.bpm }
-                val avgBpm = samples.map { it.bpm }.average().roundToInt()
+                val stats = remember(samples) {
+                    var mn = Int.MAX_VALUE
+                    var mx = Int.MIN_VALUE
+                    var sum = 0L
+                    for (s in samples) {
+                        if (s.bpm < mn) mn = s.bpm
+                        if (s.bpm > mx) mx = s.bpm
+                        sum += s.bpm
+                    }
+                    Triple(mn, (sum.toDouble() / samples.size).roundToInt(), mx)
+                }
+                val (minBpm, avgBpm, maxBpm) = stats
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -547,98 +559,99 @@ private fun HeartRateHistoryCard(
                                 }
                             }
                         }
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val w = size.width
-                        val h = size.height
-                        val padTop = 10.dp.toPx()
-                        val padBottom = 10.dp.toPx()
-                        val chartH = (h - padTop - padBottom).coerceAtLeast(1f)
+                        .drawWithCache {
+                            val w = size.width
+                            val h = size.height
+                            val padTop = 10.dp.toPx()
+                            val padBottom = 10.dp.toPx()
+                            val chartH = (h - padTop - padBottom).coerceAtLeast(1f)
 
-                        fun yFor(bpm: Float): Float {
-                            val norm = ((bpm - yMin) / ySpan).coerceIn(0f, 1f)
-                            return padTop + chartH * (1f - norm)
-                        }
+                            fun yFor(bpm: Float): Float {
+                                val norm = ((bpm - yMin) / ySpan).coerceIn(0f, 1f)
+                                return padTop + chartH * (1f - norm)
+                            }
 
-                        // Subtle horizontal grid lines
-                        for (i in 0..3) {
-                            val gy = padTop + chartH * (i / 3f)
-                            drawLine(
-                                color = gridColor,
-                                start = Offset(0f, gy),
-                                end = Offset(w, gy),
-                                strokeWidth = 1.dp.toPx()
+                            val threshY = yFor(alertThreshold.toFloat())
+                            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                            val gridStrokePx = 1.dp.toPx()
+                            val threshStrokePx = 1.2.dp.toPx()
+                            val lineStroke = Stroke(
+                                width = 2.6.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
                             )
-                        }
+                            val fillBrush = Brush.verticalGradient(
+                                colors = listOf(fillTopColor, fillBottomColor),
+                                startY = padTop,
+                                endY = padTop + chartH
+                            )
 
-                        // Alert threshold dashed line
-                        val threshY = yFor(alertThreshold.toFloat())
-                        drawLine(
-                            color = thresholdColor,
-                            start = Offset(0f, threshY),
-                            end = Offset(w, threshY),
-                            strokeWidth = 1.2.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                        )
+                            val pts = samples.mapIndexed { idx, s ->
+                                val x = if (samples.size == 1) w / 2f else w * (idx.toFloat() / (samples.size - 1))
+                                Offset(x, yFor(s.bpm.toFloat()))
+                            }
 
-                        val pts = samples.mapIndexed { idx, s ->
-                            val x = if (samples.size == 1) w / 2f else w * (idx.toFloat() / (samples.size - 1))
-                            Offset(x, yFor(s.bpm.toFloat()))
-                        }
+                            val strokePath = if (pts.size > 1) {
+                                Path().apply {
+                                    moveTo(pts.first().x, pts.first().y)
+                                    for (i in 1 until pts.size) {
+                                        val prev = pts[i - 1]
+                                        val curr = pts[i]
+                                        val midX = (prev.x + curr.x) / 2f
+                                        cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
+                                    }
+                                }
+                            } else null
 
-                        if (pts.size == 1) {
-                            drawCircle(color = lineColor, radius = 6.dp.toPx(), center = pts[0])
-                        } else {
-                            val strokePath = Path().apply {
-                                moveTo(pts.first().x, pts.first().y)
-                                for (i in 1 until pts.size) {
-                                    val prev = pts[i - 1]
-                                    val curr = pts[i]
-                                    val midX = (prev.x + curr.x) / 2f
-                                    cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
+                            val fillPath = strokePath?.let { sp ->
+                                Path().apply {
+                                    addPath(sp)
+                                    lineTo(pts.last().x, padTop + chartH)
+                                    lineTo(pts.first().x, padTop + chartH)
+                                    close()
                                 }
                             }
 
-                            val fillPath = Path().apply {
-                                addPath(strokePath)
-                                lineTo(pts.last().x, padTop + chartH)
-                                lineTo(pts.first().x, padTop + chartH)
-                                close()
+                            onDrawBehind {
+                                for (i in 0..3) {
+                                    val gy = padTop + chartH * (i / 3f)
+                                    drawLine(
+                                        color = gridColor,
+                                        start = Offset(0f, gy),
+                                        end = Offset(w, gy),
+                                        strokeWidth = gridStrokePx
+                                    )
+                                }
+
+                                drawLine(
+                                    color = thresholdColor,
+                                    start = Offset(0f, threshY),
+                                    end = Offset(w, threshY),
+                                    strokeWidth = threshStrokePx,
+                                    pathEffect = dashEffect
+                                )
+
+                                if (pts.size == 1) {
+                                    drawCircle(color = lineColor, radius = 6.dp.toPx(), center = pts[0])
+                                } else if (strokePath != null && fillPath != null) {
+                                    drawPath(path = fillPath, brush = fillBrush)
+                                    drawPath(path = strokePath, color = lineColor, style = lineStroke)
+                                }
+
+                                val activePt = pts.getOrNull(inspectedIndex)
+                                if (activePt != null) {
+                                    drawLine(
+                                        color = lineColor.copy(alpha = 0.4f),
+                                        start = Offset(activePt.x, padTop),
+                                        end = Offset(activePt.x, padTop + chartH),
+                                        strokeWidth = 1.5.dp.toPx()
+                                    )
+                                    drawCircle(color = lineColor, radius = 7.dp.toPx(), center = activePt)
+                                    drawCircle(color = dotSurface, radius = 3.5.dp.toPx(), center = activePt)
+                                }
                             }
-
-                            drawPath(
-                                path = fillPath,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(fillTopColor, fillBottomColor),
-                                    startY = padTop,
-                                    endY = padTop + chartH
-                                )
-                            )
-
-                            drawPath(
-                                path = strokePath,
-                                color = lineColor,
-                                style = Stroke(
-                                    width = 2.6.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round
-                                )
-                            )
                         }
-
-                        val activePt = pts.getOrNull(inspectedIndex)
-                        if (activePt != null) {
-                            drawLine(
-                                color = lineColor.copy(alpha = 0.4f),
-                                start = Offset(activePt.x, padTop),
-                                end = Offset(activePt.x, padTop + chartH),
-                                strokeWidth = 1.5.dp.toPx()
-                            )
-                            drawCircle(color = lineColor, radius = 7.dp.toPx(), center = activePt)
-                            drawCircle(color = dotSurface, radius = 3.5.dp.toPx(), center = activePt)
-                        }
-                    }
-                }
+                )
             }
         }
     }

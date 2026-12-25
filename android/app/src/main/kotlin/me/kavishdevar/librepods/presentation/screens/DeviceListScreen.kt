@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -67,12 +67,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import me.kavishdevar.librepods.R
@@ -115,6 +114,7 @@ fun DeviceListScreen(
     val context = LocalContext.current
     val design = LocalDesign.current
     val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
 
     val density = LocalDensity.current
 
@@ -140,6 +140,7 @@ fun DeviceListScreen(
                 if (design.system == DesignSystem.Material) {
                     FilledTonalIconButton(
                         onClick = navigateToAppSettings,
+                        shapes = IconButtonDefaults.shapes(),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Uniform)),
@@ -171,7 +172,7 @@ fun DeviceListScreen(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(32.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
@@ -192,7 +193,7 @@ fun DeviceListScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Image(
-                            bitmap = ImageBitmap.imageResource(pro3Spec.primaryImageRes),
+                            painter = painterResource(pro3Spec.primaryImageRes),
                             contentDescription = null,
                             modifier = Modifier.size(96.dp)
                         )
@@ -221,6 +222,7 @@ fun DeviceListScreen(
                                         }
                                     )
                                 },
+                                shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(stringResource(R.string.open_bluetooth_settings))
@@ -230,7 +232,8 @@ fun DeviceListScreen(
                                     context.startActivity(
                                         Intent(context, QuickSettingsDialogActivity::class.java)
                                     )
-                                }
+                                },
+                                shapes = ButtonDefaults.shapes()
                             ) {
                                 Text(stringResource(R.string.qs_preview_short))
                             }
@@ -465,7 +468,8 @@ fun DeviceListScreen(
                                         try {
                                             context.startActivity(intent)
                                         } catch (_: Exception) {}
-                                    }
+                                    },
+                                    shapes = ButtonDefaults.shapes()
                                 ) {
                                     Text(stringResource(R.string.aacp_conflict_action))
                                 }
@@ -496,7 +500,7 @@ fun DeviceListScreen(
                                                 pressed = false
                                             },
                                             onTap = {
-                                                CoroutineScope(Dispatchers.IO).launch {
+                                                coroutineScope.launch(Dispatchers.IO) {
                                                     when (connectionState) {
                                                         ConnectionState.CONNECTED -> device.disconnect()
                                                         ConnectionState.AVAILABLE -> device.connect()
@@ -648,7 +652,7 @@ fun DeviceListScreen(
                                                         showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0) == 1.toByte(),
                                                         noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 2,
                                                         onNoiseControlModeChanged = { newMode ->
-                                                            CoroutineScope(Dispatchers.IO).launch {
+                                                            coroutineScope.launch(Dispatchers.IO) {
                                                                 (device as AppleDevice).setControlCommand(
                                                                     ControlCommandIdentifier.LISTENING_MODE,
                                                                     newMode.toByte()
@@ -657,7 +661,7 @@ fun DeviceListScreen(
                                                         },
                                                         adaptiveStrength = deviceState.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toInt() ?: 50,
                                                         onAdaptiveStrengthChanged = {
-                                                            CoroutineScope(Dispatchers.IO).launch {
+                                                            coroutineScope.launch(Dispatchers.IO) {
                                                                 (device as AppleDevice).setControlCommand(
                                                                     ControlCommandIdentifier.AUTO_ANC_STRENGTH,
                                                                     it
@@ -672,13 +676,12 @@ fun DeviceListScreen(
                                         if (conversationAwarenessCapability) {
                                             styledToggle(
                                                 label = stringResource(R.string.conversation_awareness),
+                                                description = stringResource(R.string.conversation_awareness_description),
                                                 checked = deviceState.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.getOrNull(
                                                     0
                                                 ) == 1.toByte(),
                                                 onCheckedChange = { newMode: Boolean ->
-                                                    CoroutineScope(
-                                                        Dispatchers.IO
-                                                    ).launch {
+                                                    coroutineScope.launch(Dispatchers.IO) {
                                                         (device as AppleDevice).setControlCommand(
                                                             ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG,
                                                             newMode
@@ -690,9 +693,11 @@ fun DeviceListScreen(
 
                                         if (hrmCapability) {
                                             val bpmUnit = stringResource(R.string.bpm_unit)
+                                            val liveBpm = deviceState.currentHeartRate?.let { "${it.bpm} $bpmUnit" }
                                             styledListItem(
                                                 contentText = stringResource(R.string.heart_rate),
-                                                supportingText = deviceState.currentHeartRate?.let { "${it.bpm} $bpmUnit" },
+                                                supportingText = liveBpm ?: stringResource(R.string.heart_rate_home_subtitle),
+                                                orientation = if (liveBpm != null) StyledListItemOrientation.Horizontal else StyledListItemOrientation.Vertical,
                                                 onClick = {
                                                     navigateToHeartRateScreen(
                                                         macAddress

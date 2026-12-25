@@ -36,9 +36,10 @@ fun AppNavGraph(
     val devices by devicesState
     val context = LocalContext.current
 
-    val appDataRepository by lazy { (context.applicationContext as LibrePodsApplication).appDataRepository }
-    val recordingRepository by lazy { (context.applicationContext as LibrePodsApplication).recordingRepository }
-    val heartRateRepository by lazy { (context.applicationContext as LibrePodsApplication).heartRateRepository }
+    val app = remember(context) { context.applicationContext as LibrePodsApplication }
+    val appDataRepository = remember(app) { app.appDataRepository }
+    val recordingRepository = remember(app) { app.recordingRepository }
+    val heartRateRepository = remember(app) { app.heartRateRepository }
 
     val currentDevice: Device<*, *, *>? = devices[backStack.lastOrNull()?.let { (it as? DeviceScreen)?.macAddress }]
 

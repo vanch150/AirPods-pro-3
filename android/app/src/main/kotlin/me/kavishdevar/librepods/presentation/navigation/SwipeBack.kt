@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -181,6 +182,8 @@ private fun <T : Any> SwipeBackSceneContent(
         }
     }
 
+    var isDragging by remember { mutableStateOf(false) }
+
     val draggableState = rememberDraggableState { delta ->
         scope.launch {
             val offset =
@@ -195,22 +198,27 @@ private fun <T : Any> SwipeBackSceneContent(
         }
     }
 
+    val showPreviousEntry = previousEntry != null &&
+        (isDragging || transitionProgress != 0f || animatedOffset.value > 0.5f)
+
     CompositionLocalProvider(
         LocalTransitionProgress provides transitionProgress
     ) {
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(
-                LocalIsCurrentEntry provides false
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val progress = (animatedOffset.value / screenWidthPx).coerceIn(0f, 1f)
-                            translationX = -(screenWidthPx / 3f) * (1f - progress)
-                        }
+            if (showPreviousEntry) {
+                CompositionLocalProvider(
+                    LocalIsCurrentEntry provides false
                 ) {
-                    previousEntry?.Content()
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val progress = (animatedOffset.value / screenWidthPx).coerceIn(0f, 1f)
+                                translationX = -(screenWidthPx / 3f) * (1f - progress)
+                            }
+                    ) {
+                        previousEntry.Content()
+                    }
                 }
             }
 
@@ -227,7 +235,9 @@ private fun <T : Any> SwipeBackSceneContent(
                             enabled = swipeEnabled && previousEntry != null,
                             state = draggableState,
                             orientation = Orientation.Horizontal,
+                            onDragStarted = { isDragging = true },
                             onDragStopped = { velocity ->
+                                isDragging = false
                                 val currentOffset = animatedOffset.value
                                 val shouldDismiss = currentOffset > screenWidthPx * 0.35f || velocity > 1000f
 

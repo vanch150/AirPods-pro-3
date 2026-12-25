@@ -33,7 +33,7 @@
                 android:layout_gravity="center">
                 <ProgressBar
                     android:id="@+id/phone_battery_progress_background"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:indeterminate="false"
@@ -42,7 +42,7 @@
                     android:progressDrawable="@drawable/progress_bar_background" />
                 <ProgressBar
                     android:id="@+id/phone_battery_progress"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:indeterminate="false"
@@ -95,7 +95,7 @@
                 android:layout_gravity="center">
                 <ProgressBar
                     android:id="@+id/left_battery_progress_background"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:indeterminate="false"
@@ -104,7 +104,7 @@
                     android:progressDrawable="@drawable/progress_bar_background" />
                 <ProgressBar
                     android:id="@+id/left_battery_progress"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:indeterminate="false"
@@ -157,7 +157,7 @@
                 android:layout_gravity="center">
                 <ProgressBar
                     android:id="@+id/right_battery_progress_background"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:indeterminate="false"
@@ -166,7 +166,7 @@
                     android:progressDrawable="@drawable/progress_bar_background" />
                 <ProgressBar
                     android:id="@+id/right_battery_progress"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:indeterminate="false"
@@ -218,7 +218,7 @@
                 android:layout_gravity="center">
                 <ProgressBar
                     android:id="@+id/case_battery_progress_background"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:indeterminate="false"
@@ -227,7 +227,7 @@
                     android:progressDrawable="@drawable/progress_bar_background" />
                 <ProgressBar
                     android:id="@+id/case_battery_progress"
-                    style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:indeterminate="false"

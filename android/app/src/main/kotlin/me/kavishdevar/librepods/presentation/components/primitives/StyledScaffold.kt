@@ -126,28 +126,38 @@ fun StyledScaffold(
             ?.toDp() ?: 0.dp
     }
 
-    val screenCutoutShape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius, bottomStart = bottomRadius, bottomEnd = bottomRadius)
+    val screenCutoutShape = remember(topRadius, bottomRadius) {
+        RoundedCornerShape(
+            topStart = topRadius,
+            topEnd = topRadius,
+            bottomStart = bottomRadius,
+            bottomEnd = bottomRadius
+        )
+    }
+    val isTransitioning = LocalTransitionProgress.current != 0f
 
     when (design.system) {
         DesignSystem.Material -> {
             Scaffold(
                 containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
-                modifier = Modifier
-                    .then(
-                        if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Modifier.shadow(
-                            elevation = 36.dp,
-                            shape = screenCutoutShape,
-                            ambientColor = Color.Black,
-                            spotColor = Color.Black
-                        ) else Modifier.shadow(
-                            elevation = 36.dp,
-                            shape = screenCutoutShape,
-                            ambientColor = Color.Gray,
-                            spotColor = Color.Gray
+                modifier = if (isTransitioning) {
+                    Modifier
+                        .then(
+                            if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Modifier.shadow(
+                                elevation = 36.dp,
+                                shape = screenCutoutShape,
+                                ambientColor = Color.Black,
+                                spotColor = Color.Black
+                            ) else Modifier.shadow(
+                                elevation = 36.dp,
+                                shape = screenCutoutShape,
+                                ambientColor = Color.Gray,
+                                spotColor = Color.Gray
+                            )
                         )
-                    )
-                    .clip(screenCutoutShape),
+                        .clip(screenCutoutShape)
+                } else Modifier,
                 topBar = {
                     AnimatedVisibility(
                         visible = visible,
@@ -161,14 +171,14 @@ fun StyledScaffold(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         FilledTonalIconButton(
                                             onClick = navigateBack,
+                                            shapes = IconButtonDefaults.shapes(),
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
                                                 .size(
                                                     IconButtonDefaults.mediumContainerSize(
                                                         IconButtonDefaults.IconButtonWidthOption.Narrow
                                                     )
-                                                ),
-                                            shape = IconButtonDefaults.mediumRoundShape
+                                                )
                                         ) {
                                             Icon(
                                                 Icons.AutoMirrored.Default.ArrowBack,
@@ -215,8 +225,8 @@ fun StyledScaffold(
                             ) else Modifier
                         )
                         .fillMaxSize()
-                        .hazeSource(hazeState)
-                        .clip(screenCutoutShape)
+                        .then(if (design.blurTopBarInMaterial) Modifier.hazeSource(hazeState) else Modifier)
+                        .then(if (isTransitioning) Modifier.clip(screenCutoutShape) else Modifier)
                 ) {
                     content(paddingValues.calculateTopPadding(), paddingValues.calculateBottomPadding())
                 }
@@ -226,21 +236,23 @@ fun StyledScaffold(
             Scaffold(
                 containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
-                modifier = Modifier
-                    .then(
-                        if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Modifier.shadow(
-                            elevation = 36.dp,
-                            shape = screenCutoutShape,
-                            ambientColor = Color.Black,
-                            spotColor = Color.Black
-                        ) else Modifier.shadow(
-                            elevation = 36.dp,
-                            shape = screenCutoutShape,
-                            ambientColor = Color.Gray,
-                            spotColor = Color.Gray
+                modifier = if (isTransitioning) {
+                    Modifier
+                        .then(
+                            if (MaterialTheme.colorScheme.surface.luminance() > 0.5) Modifier.shadow(
+                                elevation = 36.dp,
+                                shape = screenCutoutShape,
+                                ambientColor = Color.Black,
+                                spotColor = Color.Black
+                            ) else Modifier.shadow(
+                                elevation = 36.dp,
+                                shape = screenCutoutShape,
+                                ambientColor = Color.Gray,
+                                spotColor = Color.Gray
+                            )
                         )
-                    )
-                    .clip(screenCutoutShape)
+                        .clip(screenCutoutShape)
+                } else Modifier
             ) { paddingValues ->
                 val topPadding = paddingValues.calculateTopPadding()
                 val bottomPadding = paddingValues.calculateBottomPadding()

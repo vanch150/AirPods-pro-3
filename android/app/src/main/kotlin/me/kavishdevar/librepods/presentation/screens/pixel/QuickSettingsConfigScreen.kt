@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,8 +46,10 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
 import me.kavishdevar.librepods.presentation.activities.QuickSettingsDialogActivity
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
+import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.services.AirPodsQSService
@@ -146,6 +149,7 @@ fun QuickSettingsConfigScreen(
                         Intent(context, QuickSettingsDialogActivity::class.java)
                     )
                 },
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.qs_preview_sheet_button))
@@ -230,33 +234,17 @@ fun QuickSettingsConfigScreen(
             }
 
             // 1-Tap Dynamic Tile Catalog (StatusBarManager.requestAddTileService)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.qs_catalog_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                Text(
-                    text = stringResource(R.string.qs_catalog_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-
+            StyledList(
+                title = stringResource(R.string.qs_catalog_title),
+                description = stringResource(R.string.qs_catalog_subtitle)
+            ) {
                 tileCatalog.forEach { item ->
                     val label = stringResource(item.titleRes)
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    styledListItem(
+                        contentText = label,
+                        supportingText = stringResource(item.descRes),
+                        orientation = StyledListItemOrientation.Vertical,
+                        leadingContent = {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
@@ -269,33 +257,21 @@ fun QuickSettingsConfigScreen(
                                     modifier = Modifier.padding(10.dp)
                                 )
                             }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = stringResource(item.descRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
+                        },
+                        trailingContent = {
                             FilledTonalButton(
                                 onClick = {
                                     requestPinTile(context, item.serviceClass, label, item.iconRes)
-                                }
+                                },
+                                shapes = ButtonDefaults.shapes()
                             ) {
                                 Text(stringResource(R.string.qs_add_tile_button))
                             }
+                        },
+                        onClick = {
+                            requestPinTile(context, item.serviceClass, label, item.iconRes)
                         }
-                    }
+                    )
                 }
             }
 

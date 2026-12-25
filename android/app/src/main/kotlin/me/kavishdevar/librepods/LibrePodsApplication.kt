@@ -13,8 +13,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import me.kavishdevar.librepods.core.utils.GestureFeedback
 import me.kavishdevar.librepods.database.LibrePodsDatabase
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
@@ -28,11 +26,16 @@ import me.kavishdevar.librepods.utils.XposedServiceHolder
 import me.kavishdevar.librepods.utils.XposedState
 
 class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener, DefaultLifecycleObserver {
-    lateinit var database: LibrePodsDatabase
-        private set
+    val database: LibrePodsDatabase by lazy {
+        Room.databaseBuilder(
+            applicationContext,
+            LibrePodsDatabase::class.java,
+            "librepods.db"
+        ).build()
+    }
 
     val appleRepository by lazy { AppleRepository(database.appleDao()) }
-    val appDataRepository by lazy { AppDataRepository(database.appSettingsDao(), database.appStateDao()) }
+    val appDataRepository by lazy { AppDataRepository(applicationContext, database.appSettingsDao(), database.appStateDao()) }
     val widgetConfigRepository by lazy { WidgetConfigRepository(database.widgetConfigDao()) }
 
     val recordingRepository by lazy { RecordingRepository(applicationContext) }
@@ -47,53 +50,58 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         }
     }
 
-    lateinit var islandWindow: IslandWindow
-        private set
+    private val islandWindowDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        IslandWindow(
+            LibrePodsAccessibilityService.instance.value ?: applicationContext,
+            appDataRepository.settings.value
+        )
+    }
+    val islandWindow: IslandWindow by islandWindowDelegate
 
-    lateinit var proximityCardWindow: ProximityCardWindow
-        private set
+    private val proximityCardWindowDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        ProximityCardWindow(
+            LibrePodsAccessibilityService.instance.value ?: applicationContext,
+            appDataRepository.settings.value
+        )
+    }
+    val proximityCardWindow: ProximityCardWindow by proximityCardWindowDelegate
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
-        System.loadLibrary("hiddenapi")
+        super<Application>.onCreate()
 
-        database = Room.databaseBuilder(
-            applicationContext,
-            LibrePodsDatabase::class.java,
-            "librepods.db"
-        ).build()
+        System.loadLibrary("hiddenapi")
 
         XposedServiceHelper.registerListener(this)
 
-        runBlocking(Dispatchers.IO) {
-            appDataRepository.awaitInitialized()
-        }
-
-        islandWindow = IslandWindow(applicationContext, appDataRepository.settings.value)
-        proximityCardWindow = ProximityCardWindow(applicationContext, appDataRepository.settings.value)
+        // Kick off non-blocking DB warm-up on IO without blocking Application.onCreate()
+        val repo = appDataRepository
 
         scope.launch {
             LibrePodsAccessibilityService.instance.collect {
                 Log.d("LibrePodsApplication", "LibrePodsAccessibilityService instance: $it")
-                islandWindow.updateContext(it?: applicationContext)
-                proximityCardWindow.updateContext(it?: applicationContext)
+                if (islandWindowDelegate.isInitialized()) {
+                    islandWindow.updateContext(it ?: applicationContext)
+                }
+                if (proximityCardWindowDelegate.isInitialized()) {
+                    proximityCardWindow.updateContext(it ?: applicationContext)
+                }
             }
         }
 
         scope.launch {
-            appDataRepository.settings.collect {
-                islandWindow.updateSettings(it)
-                proximityCardWindow.updateSettings(it)
+            repo.settings.collect {
+                if (islandWindowDelegate.isInitialized()) {
+                    islandWindow.updateSettings(it)
+                }
+                if (proximityCardWindowDelegate.isInitialized()) {
+                    proximityCardWindow.updateSettings(it)
+                }
             }
         }
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
-
-        GestureFeedback.init(this)
-
-        super<Application>.onCreate()
-
     }
 
     override fun onResume(owner: LifecycleOwner) {

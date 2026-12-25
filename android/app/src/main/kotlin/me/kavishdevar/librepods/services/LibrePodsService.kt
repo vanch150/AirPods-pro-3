@@ -687,9 +687,13 @@ class LibrePodsService: Service() {
         }
     }
 
+    private val createdNotificationChannels = ConcurrentHashMap<MacAddress, String>()
+    private val lastNotificationRenderKey = ConcurrentHashMap<MacAddress, String>()
+
     private fun ensureDeviceNotificationChannel(device: Device<*, *, *>) {
-        val notificationManager = getSystemService(NotificationManager::class.java) ?: return
         val displayName = device.metadata.value.name.ifBlank { "AirPods" }
+        if (createdNotificationChannels[device.macAddress] == displayName) return
+        val notificationManager = getSystemService(NotificationManager::class.java) ?: return
         val channelName = getString(R.string.device_notification_channel, displayName)
         val channel = NotificationChannel(
             "device_${device.macAddress}",
@@ -697,6 +701,7 @@ class LibrePodsService: Service() {
             NotificationManager.IMPORTANCE_LOW
         )
         notificationManager.createNotificationChannel(channel)
+        createdNotificationChannels[device.macAddress] = displayName
     }
 
     private fun loadDevices() {
@@ -989,9 +994,7 @@ class LibrePodsService: Service() {
             device.state.collect { state ->
                 val deviceSettings = device.settings.value
 
-                if (state.aacpPackets.size != previousState.aacpPackets.size ||
-                    state.aacpPackets.lastOrNull() !== previousState.aacpPackets.lastOrNull()
-                ) {
+                if (state.hasReceivedAacpPacket && !previousState.hasReceivedAacpPacket) {
                     if (!appDataRepository.state.value.hasConnectedToAACP) {
                         appDataRepository.updateState { it.copy(hasConnectedToAACP = true) }
                     }
@@ -1384,33 +1387,21 @@ class LibrePodsService: Service() {
         val notificationId = device.macAddress.toNotificationId()
 
         if (!pixelPrefsRepository.config.value.shadeNotificationEnabled) {
-            notificationManager.cancel(notificationId)
+            if (lastNotificationRenderKey.remove(device.macAddress) != null) {
+                notificationManager.cancel(notificationId)
+            }
             return
         }
         ensureDeviceNotificationChannel(device)
 
-        val sheetIntent = Intent(this, QuickSettingsDialogActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            notificationId,
-            sheetIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         if (device.connectionState.value == ConnectionState.CONNECTED || device.connectionState.value == ConnectionState.AVAILABLE) {
             when (device) {
                 is AppleDevice -> {
-                    Log.d(
-                        TAG,
-                        "Updating notification for Apple device ${device.macAddress.toRedactedString()}"
-                    )
-
                     val isConnected = device.connectionState.value == ConnectionState.CONNECTED
+                    val mode = if (isConnected) AirPodsRuntimeHub.currentListeningMode(device) else -1
                     val batteryText = AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
                     val modeText = if (isConnected) {
-                        AirPodsRuntimeHub.modeShortLabel(this, AirPodsRuntimeHub.currentListeningMode(device))
+                        AirPodsRuntimeHub.modeShortLabel(this, mode)
                     } else {
                         getString(R.string.qs_status_nearby)
                     }
@@ -1421,9 +1412,30 @@ class LibrePodsService: Service() {
                         if (isConnected) getString(R.string.island_connected_text) else getString(R.string.qs_tile_takeover_nearby)
                     }
 
+                    val renderKey = "$isConnected|$mode|$contentTitle|$contentText"
+                    if (lastNotificationRenderKey[device.macAddress] == renderKey) {
+                        return
+                    }
+                    lastNotificationRenderKey[device.macAddress] = renderKey
+
+                    Log.d(
+                        TAG,
+                        "Updating notification for Apple device ${device.macAddress.toRedactedString()}"
+                    )
+
+                    val sheetIntent = Intent(this, QuickSettingsDialogActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    }
+                    val pendingIntent = PendingIntent.getActivity(
+                        this,
+                        notificationId,
+                        sheetIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+
                     val updatedNotificationBuilder =
                         NotificationCompat.Builder(this, "device_${device.macAddress}")
-                            .setSmallIcon(if (isConnected) AirPodsRuntimeHub.modeIconRes(AirPodsRuntimeHub.currentListeningMode(device)) else R.drawable.ic_airpods)
+                            .setSmallIcon(if (isConnected) AirPodsRuntimeHub.modeIconRes(mode) else R.drawable.ic_airpods)
                             .setContentTitle(contentTitle)
                             .setContentText(contentText)
                             .setContentIntent(pendingIntent)
@@ -1497,7 +1509,9 @@ class LibrePodsService: Service() {
             }
 
         } else {
-            notificationManager.cancel(notificationId)
+            if (lastNotificationRenderKey.remove(device.macAddress) != null) {
+                notificationManager.cancel(notificationId)
+            }
         }
     }
 

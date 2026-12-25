@@ -7,10 +7,18 @@
 -keepclasseswithmembers class * {
     public static kotlinx.serialization.KSerializer serializer(...);
 }
--keep class me.kavishdevar.librepods.pixel.** { *; }
+-keep class me.kavishdevar.librepods.pixel.PixelConfig { *; }
+-keep class me.kavishdevar.librepods.pixel.SavedAirPodsLocation { *; }
+-keep class me.kavishdevar.librepods.pixel.AppListeningRule { *; }
 -keep class me.kavishdevar.librepods.data.app.** { *; }
 -keep class me.kavishdevar.librepods.core.data.** { *; }
--keep class me.kavishdevar.librepods.core.devices.** { *; }
+-keep class me.kavishdevar.librepods.core.devices.AppleMetadata { *; }
+-keep class me.kavishdevar.librepods.core.devices.AppleSettings { *; }
+-keep class me.kavishdevar.librepods.core.devices.AirPodsModel { *; }
+-keep class me.kavishdevar.librepods.core.devices.Battery { *; }
+-keep class me.kavishdevar.librepods.core.devices.BatteryComponent { *; }
+-keep class me.kavishdevar.librepods.core.devices.BatteryStatus { *; }
+-keep class me.kavishdevar.librepods.core.devices.BatterySource { *; }
 -keep class me.kavishdevar.librepods.core.bluetooth.MacAddress { *; }
 -keep class me.kavishdevar.librepods.core.bluetooth.aacp.types.** { *; }
 -keep class me.kavishdevar.librepods.presentation.navigation.Screen** { *; }
@@ -20,3 +28,9 @@
 -keep class me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.** { *; }
 -keep class * extends com.google.protobuf.GeneratedMessage { *; }
 -keep class * extends com.google.protobuf.GeneratedMessage$Builder { *; }
+
+# Strip verbose/debug logging calls and their String allocations in Release builds (keep Log.i/w/e)
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

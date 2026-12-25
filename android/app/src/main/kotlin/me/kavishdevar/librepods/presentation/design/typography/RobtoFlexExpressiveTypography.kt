@@ -64,6 +64,14 @@ val labelEmphasized = robotoFlex(
 
 val RobotoFlexExpressiveTypography = Typography().run {
     copy(
+        headlineSmall = headlineSmall.copy(fontFamily = display),
+        headlineMedium = headlineMedium.copy(fontFamily = display),
+        headlineLarge = headlineLarge.copy(fontFamily = display),
+
+        headlineSmallEmphasized = headlineSmallEmphasized.copy(fontFamily = displayEmphasized),
+        headlineMediumEmphasized = headlineMediumEmphasized.copy(fontFamily = displayEmphasized),
+        headlineLargeEmphasized = headlineLargeEmphasized.copy(fontFamily = displayEmphasized),
+
         titleSmall = titleSmall.copy(fontFamily = display),
         titleMedium = titleMedium.copy(fontFamily = display),
         titleLarge = titleLarge.copy(fontFamily = display),

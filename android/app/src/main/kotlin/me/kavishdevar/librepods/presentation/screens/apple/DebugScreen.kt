@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacketType
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.BatteryInfoPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.ControlCommandPacket
@@ -52,9 +53,11 @@ fun DebugRoute(
     navigateBack: (() -> Unit)?
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val aacpPackets by viewModel.aacpPackets.collectAsState()
 
     DebugScreen(
         uiState = uiState,
+        aacpPackets = aacpPackets,
         navigateBack = navigateBack,
         sendPacket = viewModel::sendRawPacket,
     )
@@ -63,6 +66,7 @@ fun DebugRoute(
 @Composable
 fun DebugScreen(
     uiState: AppleUiState,
+    aacpPackets: List<AACPPacket> = emptyList(),
     navigateBack: (() -> Unit)?,
     sendPacket: (ByteArray) -> Boolean,
 ) {
@@ -158,9 +162,9 @@ fun DebugScreen(
                 modifier = Modifier
                     .weight(1f),
                 scrollEnabled = true,
-                title = "Packets ${state.aacpPackets.size}",
+                title = "Packets ${aacpPackets.size}",
             ) {
-                state.aacpPackets.reversed().forEach { packet ->
+                aacpPackets.reversed().forEach { packet ->
                     styledListItem(
                         content = {
                             val text = richText(

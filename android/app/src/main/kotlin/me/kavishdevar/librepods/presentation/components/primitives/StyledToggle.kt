@@ -91,20 +91,24 @@ fun StyledToggle(
             Text(
                 text = it,
                 color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                style = MaterialTheme.typography.bodyMediumEmphasized,
+                style = MaterialTheme.typography.labelLargeEmphasized,
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
-                    .padding(top = 4.dp, bottom = if (m3eEnabled) 12.dp else 4.dp)
+                    .padding(top = 4.dp, bottom = if (m3eEnabled) 8.dp else 4.dp)
             )
         }
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .background(
-                    if (m3eEnabled) if (header) MaterialTheme.colorScheme.primaryContainer else Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    RoundedCornerShape(if (m3eEnabled) (if (header) 64.dp else 16.dp) else 28.dp)
+                .then(
+                    if (m3eEnabled) Modifier
+                    else Modifier
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            RoundedCornerShape(28.dp)
+                        )
+                        .clip(RoundedCornerShape(28.dp))
                 )
-                .clip(RoundedCornerShape(if (m3eEnabled) (if (header) 64.dp else 16.dp) else 28.dp))
         ) {
             if (m3eEnabled) {
                 StyledToggleContent(
@@ -203,41 +207,34 @@ private fun StyledToggleContent(
     val m3eEnabled = design.system == DesignSystem.Material
 
     if (m3eEnabled) {
-        val defaultShape = when {
-            count == 1 -> RoundedCornerShape(24.dp)
-
-            index == 0 -> RoundedCornerShape(
-                topStart = 24.dp,
-                topEnd = 24.dp,
-                bottomStart = 8.dp,
-                bottomEnd = 8.dp
+        val segmentedShapes = if (header) {
+            ListItemDefaults.shapes().copy(
+                shape = RoundedCornerShape(28.dp),
+                pressedShape = RoundedCornerShape(20.dp),
+                selectedShape = RoundedCornerShape(28.dp),
+                hoveredShape = RoundedCornerShape(28.dp),
             )
-
-            index == count - 1 -> RoundedCornerShape(
-                topStart = 8.dp,
-                topEnd = 8.dp,
-                bottomStart = 24.dp,
-                bottomEnd = 24.dp
-            )
-
-            else -> RoundedCornerShape(8.dp)
+        } else {
+            ListItemDefaults.segmentedShapes(index = index, count = count)
         }
-        Column (modifier = modifier) {
+        val differentiateWithoutColor = LocalAccessibilitySettings.current.differentiateWithoutColor
+        val toggleWithHaptics: (Boolean) -> Unit = { newValue ->
+            haptics.performHapticFeedback(
+                if (newValue) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
+            )
+            onCheckedChange(newValue)
+        }
+        Column(modifier = modifier) {
             SegmentedListItem(
-                shapes = ListItemDefaults.shapes().copy(
-                    shape = defaultShape,
-                    pressedShape = RoundedCornerShape(24.dp),
-                    selectedShape = RoundedCornerShape(24.dp),
-                    hoveredShape = RoundedCornerShape(24.dp),
-                ),
-                onClick = { onCheckedChange(!currentChecked) },
+                shapes = segmentedShapes,
+                onClick = { toggleWithHaptics(!currentChecked) },
                 trailingContent = {
                     Switch(
                         checked = currentChecked,
-                        onCheckedChange = onCheckedChange,
+                        onCheckedChange = toggleWithHaptics,
                         modifier = Modifier.padding(end = if (header) 8.dp else 0.dp),
                         enabled = enabled,
-                        thumbContent = if (LocalAccessibilitySettings.current.differentiateWithoutColor) {
+                        thumbContent = if (currentChecked || differentiateWithoutColor) {
                             {
                                 Icon(
                                     imageVector = if (currentChecked) LocalIcons.current.Check else LocalIcons.current.Close,
@@ -282,8 +279,8 @@ private fun StyledToggleContent(
                 modifier = Modifier.heightIn(min = 64.dp),
                 colors = colors
             )
-            if (index+1 != count) {
-                Spacer(modifier = Modifier.height(2.dp))
+            if (index + 1 != count) {
+                Spacer(modifier = Modifier.height(ListItemDefaults.SegmentedGap))
             }
         }
     } else {

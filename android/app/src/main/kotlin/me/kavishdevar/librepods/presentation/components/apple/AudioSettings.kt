@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -80,6 +81,8 @@ fun AudioSettings(
             if (customEqCapability) {
                 styledListItem(
                     contentText = stringResource(R.string.equalizer),
+                    supportingText = stringResource(R.string.equalizer_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
                     onClick = navigateToEqualizer,
                 )
             }
