@@ -640,9 +640,8 @@ fun DeviceListScreen(
 
                                 val listeningModeCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.LISTENING_MODE)
                                 val conversationAwarenessCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
-                                val hrmCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.HRM)
 
-                                if (listeningModeCapability || conversationAwarenessCapability || hrmCapability) {
+                                if (listeningModeCapability || conversationAwarenessCapability) {
                                     StyledList {
                                         if (listeningModeCapability) {
                                             styledListItem(
@@ -688,21 +687,6 @@ fun DeviceListScreen(
                                                         )
                                                     }
                                                 }
-                                            )
-                                        }
-
-                                        if (hrmCapability) {
-                                            val bpmUnit = stringResource(R.string.bpm_unit)
-                                            val liveBpm = deviceState.currentHeartRate?.let { "${it.bpm} $bpmUnit" }
-                                            styledListItem(
-                                                contentText = stringResource(R.string.heart_rate),
-                                                supportingText = liveBpm ?: stringResource(R.string.heart_rate_home_subtitle),
-                                                orientation = if (liveBpm != null) StyledListItemOrientation.Horizontal else StyledListItemOrientation.Vertical,
-                                                onClick = {
-                                                    navigateToHeartRateScreen(
-                                                        macAddress
-                                                    )
-                                                },
                                             )
                                         }
                                     }

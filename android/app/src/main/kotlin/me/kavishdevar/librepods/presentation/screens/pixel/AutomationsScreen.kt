@@ -59,9 +59,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
 import me.kavishdevar.librepods.pixel.AppListeningRule
-import me.kavishdevar.librepods.pixel.ListeningPreset
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
@@ -96,24 +94,7 @@ fun AutomationsScreen(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
-            // 1. Smart Presets section
-            StyledList(
-                title = stringResource(R.string.presets_title),
-                description = stringResource(R.string.presets_description)
-            ) {
-                ListeningPreset.entries.forEach { preset ->
-                    styledListItem(
-                        contentText = stringResource(preset.titleRes),
-                        supportingText = stringResource(preset.subtitleRes),
-                        selected = config.activePresetId == preset.id,
-                        onClick = {
-                            AirPodsRuntimeHub.applyPreset(context, preset)
-                        }
-                    )
-                }
-            }
-
-            // 2. Auto listening mode when putting AirPods in ears
+            // 1. Auto listening mode when putting AirPods in ears
             StyledList(
                 title = stringResource(R.string.auto_ear_insert_title),
                 description = stringResource(R.string.auto_ear_insert_desc)

@@ -220,8 +220,8 @@ fun ProximityCardContent(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(28.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                            .padding(horizontal = 22.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(

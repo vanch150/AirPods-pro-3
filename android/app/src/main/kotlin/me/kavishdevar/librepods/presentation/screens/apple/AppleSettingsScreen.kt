@@ -66,6 +66,8 @@ import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.BaseCapability
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
@@ -78,11 +80,14 @@ import me.kavishdevar.librepods.presentation.components.apple.HearingHealthSetti
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.apple.PressAndHoldSettings
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
+import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
+import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
+import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
@@ -354,8 +359,10 @@ fun AppleSettingsScreen(
                 }
             }
 
-            val supportsRecorder = (metadata.version3.firstOrNull()?.digitToIntOrNull() ?: 0) >= 8 ||
-                state.capabilities.any { it.capability == me.kavishdevar.librepods.core.bluetooth.aacp.types.Capability.FAR_FIELD_UPLINK }
+            val supportsRecorder = debugMode && (
+                (metadata.version3.firstOrNull()?.digitToIntOrNull() ?: 0) >= 8 ||
+                    state.capabilities.any { it.capability == me.kavishdevar.librepods.core.bluetooth.aacp.types.Capability.FAR_FIELD_UPLINK }
+                )
             if (supportsRecorder) {
                 item(key = "spacer_recording") {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -538,6 +545,81 @@ fun AppleSettingsScreen(
                     checked = state.controlStates[ControlCommandIdentifier.DYNAMIC_END_OF_CHARGE]?.getOrNull(0) == 0x01.toByte(),
                     onCheckedChange = { setControlCommandBoolean(ControlCommandIdentifier.DYNAMIC_END_OF_CHARGE, it) }
                 )
+            }
+
+            if (spec.caseImageRes != null) {
+                item(key = "spacer_charging_case") { Spacer(modifier = Modifier.height(16.dp)) }
+                item(key = "charging_case") {
+                    val caseBattery = state.battery.find { it.component == BatteryComponent.CASE }
+                    val caseToneEnabled = state.controlStates[ControlCommandIdentifier.IN_CASE_TONE_CONFIG]
+                        ?.getOrNull(0)?.let { it == 0x01.toByte() } ?: true
+                    val rawCaseToneVol = state.controlStates[ControlCommandIdentifier.IN_CASE_TONE_VOLUME]
+                        ?.getOrNull(0)?.toInt()?.and(0xFF)?.coerceIn(15, 100) ?: 100
+                    var caseToneSlider by remember(rawCaseToneVol) { mutableFloatStateOf(rawCaseToneVol.toFloat()) }
+                    var caseToneUserEdited by remember { mutableStateOf(false) }
+
+                    LaunchedEffect(caseToneSlider, caseToneUserEdited) {
+                        if (!caseToneUserEdited) return@LaunchedEffect
+                        kotlinx.coroutines.delay(140L)
+                        setControlCommandInt(
+                            ControlCommandIdentifier.IN_CASE_TONE_VOLUME,
+                            caseToneSlider.roundToInt().coerceIn(0, 100)
+                        )
+                        caseToneUserEdited = false
+                    }
+
+                    val caseStatusText = when {
+                        caseBattery == null || caseBattery.level !in 1..100 ->
+                            stringResource(R.string.case_status_unavailable)
+                        caseBattery.status == BatteryStatus.CHARGING || caseBattery.status == BatteryStatus.OPTIMIZED_CHARGING ->
+                            stringResource(R.string.case_status_charging, caseBattery.level)
+                        caseBattery.status == BatteryStatus.DISCONNECTED ->
+                            stringResource(R.string.case_status_cached, caseBattery.level)
+                        state.caseLidOpen ->
+                            stringResource(R.string.case_status_lid_open, caseBattery.level)
+                        else ->
+                            stringResource(R.string.case_status_ready, caseBattery.level)
+                    }
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        StyledList(title = stringResource(R.string.charging_case_section)) {
+                            styledListItem(
+                                contentText = stringResource(R.string.case_status_label),
+                                supportingText = caseStatusText,
+                                orientation = StyledListItemOrientation.Vertical,
+                                enabled = false
+                            )
+                            styledToggle(
+                                label = stringResource(R.string.case_sounds_toggle),
+                                description = stringResource(R.string.case_sounds_toggle_desc),
+                                checked = caseToneEnabled,
+                                onCheckedChange = { enabled ->
+                                    setControlCommandBoolean(ControlCommandIdentifier.IN_CASE_TONE_CONFIG, enabled)
+                                }
+                            )
+                        }
+
+                        AnimatedVisibility(visible = caseToneEnabled) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                StyledSlider(
+                                    label = stringResource(R.string.case_tone_volume),
+                                    value = caseToneSlider,
+                                    onValueChange = {
+                                        caseToneSlider = it
+                                        caseToneUserEdited = true
+                                    },
+                                    valueRange = 15f..100f,
+                                    snapPoints = listOf(15f, 50f, 100f),
+                                    startImageVector = LocalIcons.current.SpeakerMin,
+                                    endImageVector = LocalIcons.current.SpeakerMax,
+                                    independent = true,
+                                    description = "${caseToneSlider.roundToInt()}%"
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             item(key = "spacer_accessibility") { Spacer(modifier = Modifier.height(12.dp)) }

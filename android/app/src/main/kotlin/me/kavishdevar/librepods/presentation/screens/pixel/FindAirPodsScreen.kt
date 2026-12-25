@@ -73,13 +73,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
 import me.kavishdevar.librepods.pixel.SavedAirPodsLocation
+import me.kavishdevar.librepods.presentation.components.primitives.StyledConfirmationDialog
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
@@ -102,6 +107,18 @@ fun FindAirPodsScreen(
 
     val primaryDevice = remember(devices) { AirPodsRuntimeHub.primaryAppleDevice() }
     val isConnected = primaryDevice?.connectionState?.collectAsState()?.value == ConnectionState.CONNECTED
+    val deviceState = primaryDevice?.state?.collectAsState()?.value
+    val leftInEar = deviceState?.componentState?.any {
+        it.component == DeviceComponent.LEFT && it.status == ComponentStatus.IN_EAR
+    } == true
+    val rightInEar = deviceState?.componentState?.any {
+        it.component == DeviceComponent.RIGHT && it.status == ComponentStatus.IN_EAR
+    } == true
+    val anyBudInEar = leftInEar || rightInEar
+
+    val showInEarConfirm = remember { mutableStateOf(false) }
+    val backdrop = rememberLayerBackdrop()
+    var isVolumeMuted by remember { mutableStateOf(AirPodsRuntimeHub.isMediaVolumeMuted(context)) }
 
     val unknownAirPodsName = stringResource(R.string.find_unknown_airpods)
     var hasLocPerm by remember {
@@ -133,11 +150,18 @@ fun FindAirPodsScreen(
         }
     }
 
-    // Stop finder chime immediately if earbuds disconnect while playing
+    // Stop finder chime immediately if earbuds disconnect or are placed into ears while playing
     LaunchedEffect(isConnected) {
         if (!isConnected && isChimePlaying) {
             AirPodsRuntimeHub.stopFinderChime()
         }
+    }
+    var prevAnyBudInEar by remember { mutableStateOf(anyBudInEar) }
+    LaunchedEffect(anyBudInEar) {
+        if (!prevAnyBudInEar && anyBudInEar && isChimePlaying) {
+            AirPodsRuntimeHub.stopFinderChime()
+        }
+        prevAnyBudInEar = anyBudInEar
     }
 
     // Track background location permission dynamically on resume
@@ -155,6 +179,7 @@ fun FindAirPodsScreen(
                     context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 hasBgLocation = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
                     context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+                isVolumeMuted = AirPodsRuntimeHub.isMediaVolumeMuted(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -170,6 +195,7 @@ fun FindAirPodsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(backdrop)
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -212,12 +238,49 @@ fun FindAirPodsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (isConnected && anyBudInEar) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.find_in_ear_notice),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                    if (isConnected && isVolumeMuted) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.find_volume_muted_warning),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Button(
-                            onClick = { AirPodsRuntimeHub.toggleFinderChime() },
+                            onClick = {
+                                isVolumeMuted = AirPodsRuntimeHub.isMediaVolumeMuted(context)
+                                if (isChimePlaying) {
+                                    AirPodsRuntimeHub.stopFinderChime()
+                                } else if (anyBudInEar) {
+                                    showInEarConfirm.value = true
+                                } else {
+                                    AirPodsRuntimeHub.startFinderChime(context)
+                                }
+                            },
                             enabled = isConnected || isChimePlaying,
                             modifier = Modifier.weight(1f)
                         ) {
@@ -376,6 +439,26 @@ fun FindAirPodsScreen(
             Spacer(modifier = Modifier.height(bottomPadding))
         }
     }
+
+    val inEarMessage = when {
+        leftInEar && rightInEar -> stringResource(R.string.find_in_ear_dialog_both)
+        leftInEar -> stringResource(R.string.find_in_ear_dialog_left)
+        else -> stringResource(R.string.find_in_ear_dialog_right)
+    }
+
+    StyledConfirmationDialog(
+        showDialog = showInEarConfirm,
+        title = stringResource(R.string.find_in_ear_dialog_title),
+        message = inEarMessage,
+        confirmText = stringResource(R.string.find_in_ear_confirm_play),
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {
+            showInEarConfirm.value = false
+            AirPodsRuntimeHub.startFinderChime(context)
+        },
+        onDismiss = { showInEarConfirm.value = false },
+        backdrop = backdrop
+    )
 }
 
 private val RADAR_RING_FACTORS = floatArrayOf(0.35f, 0.68f, 1f)
@@ -416,10 +499,11 @@ private fun RadarSection(
 
         while (isActive) {
             val score = latestScore
-            val intervalMs = (1400L - (score * 1080L).toLong()).coerceIn(280L, 1400L)
-            val amplitude = (55 + (score * 185).roundToInt()).coerceIn(40, 240)
+            // Calm, gentle radar tick so vibration guides without being harsh or tiring
+            val intervalMs = (2000L - (score * 1150L).toLong()).coerceIn(850L, 2000L)
+            val amplitude = (22 + (score * 50).roundToInt()).coerceIn(22, 72)
             try {
-                vibrator.vibrate(VibrationEffect.createOneShot(24L, amplitude))
+                vibrator.vibrate(VibrationEffect.createOneShot(10L, amplitude))
             } catch (_: Exception) {}
             delay(intervalMs)
         }

@@ -190,21 +190,23 @@ fun HeadTrackingScreen(
                     .padding(top = 8.dp)
             ) {
                 StyledToggle(
-                    label = stringResource(R.string.posture_alert),
-                    description = stringResource(R.string.posture_alert_description),
-                    checked = settings.postureAlertEnabled,
-                    onCheckedChange = { viewModel.setPostureAlertEnabled(it) },
-                    header = true
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-                StyledToggle(
                     label = stringResource(R.string.head_gestures),
                     checked = settings.headGesturesEnabled,
                     onCheckedChange = { viewModel.setHeadGesturesEnabled(it) },
                     description = stringResource(R.string.head_gestures_details),
                     header = true
                 )
+
+                if (LocalDebugMode.current) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    StyledToggle(
+                        label = stringResource(R.string.posture_alert),
+                        description = stringResource(R.string.posture_alert_description),
+                        checked = settings.postureAlertEnabled,
+                        onCheckedChange = { viewModel.setPostureAlertEnabled(it) },
+                        header = true
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
                 PitchYawRatePlot()
@@ -439,7 +441,7 @@ private fun PitchYawRatePlot() {
                         )
                     }
 
-                    val thresholdYOffset = 0.85f * yScale
+                    val thresholdYOffset = 0.55f * yScale
                     drawLine(
                         color = onSurface.copy(alpha = 0.2f),
                         start = Offset(0f, zeroY - thresholdYOffset),

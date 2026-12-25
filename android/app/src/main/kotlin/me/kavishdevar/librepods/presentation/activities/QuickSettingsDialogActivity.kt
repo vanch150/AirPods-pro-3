@@ -14,7 +14,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,8 +84,6 @@ import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
 import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
-import me.kavishdevar.librepods.pixel.ListeningPreset
-import me.kavishdevar.librepods.pixel.PixelPrefsRepository
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.design.LocalDesign
@@ -182,10 +179,8 @@ private fun QuickControlSheetHost(
     onDismiss: () -> Unit,
     onOpenApp: (String?) -> Unit
 ) {
-    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val devices by AirPodsRuntimeHub.devices.collectAsState()
-    val pixelConfig by PixelPrefsRepository.getInstance(context).config.collectAsState()
 
     val device: AppleDevice? = remember(devices) {
         AirPodsRuntimeHub.primaryAppleDevice()
@@ -200,7 +195,6 @@ private fun QuickControlSheetHost(
     ) {
         QuickControlSheetContent(
             device = device,
-            activePresetId = pixelConfig.activePresetId,
             onOpenApp = onOpenApp
         )
     }
@@ -209,7 +203,6 @@ private fun QuickControlSheetHost(
 @Composable
 private fun QuickControlSheetContent(
     device: AppleDevice?,
-    activePresetId: String?,
     onOpenApp: (String?) -> Unit
 ) {
     val context = LocalContext.current
@@ -223,7 +216,6 @@ private fun QuickControlSheetContent(
     val allowOff = state?.controlStates?.get(ControlCommandIdentifier.ALLOW_OFF_OPTION)?.getOrNull(0)?.toInt() == 1
     val adaptiveRaw = state?.controlStates?.get(ControlCommandIdentifier.AUTO_ANC_STRENGTH)?.getOrNull(0)?.toInt() ?: 50
     val conversationOn = state?.controlStates?.get(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG)?.getOrNull(0) == 0x01.toByte()
-    val hearingProtectionOn = state?.controlStates?.get(ControlCommandIdentifier.PPE_TOGGLE_CONFIG)?.getOrNull(0)?.toInt() == 1
 
     Column(
         modifier = Modifier
@@ -304,19 +296,22 @@ private fun QuickControlSheetContent(
             }
         }
 
-        // Battery pills (filter to valid live 1..100 readings)
-        val validBatteries = state?.battery.orEmpty().filter {
-            it.level in 1..100 && it.status != BatteryStatus.DISCONNECTED
+        // Battery pills (live buds + live or last-known cached Case)
+        val allBatteries = state?.battery.orEmpty()
+        val left = allBatteries.find {
+            it.component == BatteryComponent.LEFT && it.level in 1..100 && it.status != BatteryStatus.DISCONNECTED
         }
-        if (validBatteries.isNotEmpty()) {
+        val right = allBatteries.find {
+            it.component == BatteryComponent.RIGHT && it.level in 1..100 && it.status != BatteryStatus.DISCONNECTED
+        }
+        val caseBat = allBatteries.find {
+            it.component == BatteryComponent.CASE && it.level in 1..100
+        }
+        if (left != null || right != null || caseBat != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                val left = validBatteries.find { it.component == BatteryComponent.LEFT }
-                val right = validBatteries.find { it.component == BatteryComponent.RIGHT }
-                val caseBat = validBatteries.find { it.component == BatteryComponent.CASE }
-
                 left?.let {
                     BatteryPillCard(
                         label = stringResource(R.string.left),
@@ -409,74 +404,26 @@ private fun QuickControlSheetContent(
                 }
             }
 
-            // Quick toggles row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FilterChip(
-                    selected = conversationOn,
-                    onClick = { AirPodsRuntimeHub.toggleConversationAwareness(context, device.macAddress) },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.qs_tile_conversation_label),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_qs_conversation),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-
-                FilterChip(
-                    selected = hearingProtectionOn,
-                    onClick = { AirPodsRuntimeHub.toggleHearingProtection(context, device.macAddress) },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.qs_tile_hearing_protection_label),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_qs_hearing_protection),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Smart Presets quick row
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.presets_title),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ListeningPreset.entries.forEach { preset ->
-                        FilterChip(
-                            selected = activePresetId == preset.id,
-                            onClick = { AirPodsRuntimeHub.applyPreset(context, preset, device.macAddress) },
-                            label = { Text(stringResource(preset.titleRes)) }
-                        )
-                    }
-                }
-            }
+            // Conversation Awareness quick toggle
+            FilterChip(
+                selected = conversationOn,
+                onClick = { AirPodsRuntimeHub.toggleConversationAwareness(context, device.macAddress) },
+                label = {
+                    Text(
+                        text = stringResource(R.string.conversation_awareness),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_qs_conversation),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
         } else {
             // Not connected -> instant Takeover / Connect CTA
             Surface(
@@ -531,8 +478,10 @@ private fun BatteryPillCard(
 ) {
     val level = battery.level.coerceIn(0, 100)
     val charging = battery.status == BatteryStatus.CHARGING || battery.status == BatteryStatus.OPTIMIZED_CHARGING
+    val isCached = battery.status == BatteryStatus.DISCONNECTED
     val progressColor = when {
         charging -> MaterialTheme.colorScheme.tertiary
+        isCached -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
         level <= 20 -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.primary
     }

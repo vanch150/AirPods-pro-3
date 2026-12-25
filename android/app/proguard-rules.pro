@@ -10,6 +10,7 @@
 -keep class me.kavishdevar.librepods.pixel.PixelConfig { *; }
 -keep class me.kavishdevar.librepods.pixel.SavedAirPodsLocation { *; }
 -keep class me.kavishdevar.librepods.pixel.AppListeningRule { *; }
+-keep class me.kavishdevar.librepods.pixel.CachedCaseBattery { *; }
 -keep class me.kavishdevar.librepods.data.app.** { *; }
 -keep class me.kavishdevar.librepods.core.data.** { *; }
 -keep class me.kavishdevar.librepods.core.devices.AppleMetadata { *; }

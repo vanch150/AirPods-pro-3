@@ -148,6 +148,20 @@ android {
         jniLibs {
             useLegacyPackaging = false
         }
+        resources {
+            excludes += setOf(
+                "DebugProbesKt.bin",
+                "**/*.proto",
+                "google/**",
+                "src/**",
+                "java/**",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/*.version"
+            )
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -159,6 +173,7 @@ android {
     }
     androidResources {
         generateLocaleConfig = true
+        localeFilters += listOf("en", "ru")
     }
     externalNativeBuild {
         cmake {
@@ -234,12 +249,11 @@ aboutLibraries {
 val releaseDir = rootProject.file("../release")
 
 tasks.register<Copy>("collectReleaseArtifacts") {
-    description = "Collects Pixel 11 ARMv9 and Universal ARM64 release APKs into release/."
+    description = "Collects PixelPods Pixel 11 ARMv9 and Universal ARM64 release APKs into release/."
 
     dependsOn(
         "assembleFossPixel11Armv9Release",
-        "assembleFossUniversalArm64Release",
-        "assembleFossPixel11Armv9Debug"
+        "assembleFossUniversalArm64Release"
     )
 
     into(releaseDir)
@@ -248,7 +262,7 @@ tasks.register<Copy>("collectReleaseArtifacts") {
         include("*.apk")
         rename(
             ".*\\.apk",
-            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-pixel11-armv9-release.apk"
+            "PixelPods-v${appVersionName}-${appVersionCode}-pixel11-armv9-release.apk"
         )
     }
 
@@ -256,15 +270,7 @@ tasks.register<Copy>("collectReleaseArtifacts") {
         include("*.apk")
         rename(
             ".*\\.apk",
-            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-universal-arm64-release.apk"
-        )
-    }
-
-    from(layout.buildDirectory.dir("outputs/apk/fossPixel11Armv9/debug")) {
-        include("*.apk")
-        rename(
-            ".*\\.apk",
-            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-pixel11-armv9-debug.apk"
+            "PixelPods-v${appVersionName}-${appVersionCode}-universal-arm64-release.apk"
         )
     }
 }

@@ -7,11 +7,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
+import android.os.SystemClock
 import android.service.quicksettings.TileService
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +76,7 @@ object AirPodsRuntimeHub {
 
     private val tileRefreshPending = AtomicBoolean(false)
     private val chimeGeneration = AtomicLong(0L)
+    private val lastServiceKickElapsedMs = AtomicLong(0L)
     @Volatile
     private var desiredRadarBoost = false
     @Volatile
@@ -364,6 +368,7 @@ object AirPodsRuntimeHub {
         val cPrefix = context.getString(R.string.battery_prefix_case)
 
         fun Battery.isValidLive(): Boolean = level in 1..100 && status != BatteryStatus.DISCONNECTED
+        fun Battery.isValidCase(): Boolean = level in 1..100
 
         val parts = buildList {
             batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.isValidLive() }?.let {
@@ -374,7 +379,7 @@ object AirPodsRuntimeHub {
                 val bolt = if (it.isChargingNow()) "⚡" else ""
                 add("$rPrefix ${it.level}%$bolt")
             }
-            batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.isValidLive() }?.let {
+            batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.isValidCase() }?.let {
                 val bolt = if (it.isChargingNow()) "⚡" else ""
                 add("$cPrefix ${it.level}%$bolt")
             }
@@ -420,28 +425,71 @@ object AirPodsRuntimeHub {
         }, 200L)
     }
 
-    fun toggleFinderChime() {
-        if (_isChimePlaying.value) {
-            stopFinderChime()
-        } else {
-            startFinderChime()
+    fun isMediaVolumeMuted(context: Context): Boolean {
+        return try {
+            val am = context.getSystemService(AudioManager::class.java) ?: return false
+            am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+        } catch (_: Exception) {
+            false
         }
     }
 
-    fun startFinderChime() {
+    fun toggleFinderChime(context: Context? = null) {
+        if (_isChimePlaying.value) {
+            stopFinderChime()
+        } else {
+            startFinderChime(context)
+        }
+    }
+
+    fun ensureServiceStartedThrottled(context: Context) {
+        if (_service.value != null) return
+        val now = SystemClock.elapsedRealtime()
+        val prev = lastServiceKickElapsedMs.get()
+        if (now - prev < 5_000L) return
+        if (!lastServiceKickElapsedMs.compareAndSet(prev, now)) return
+        try {
+            context.applicationContext.startForegroundService(
+                Intent(context.applicationContext, LibrePodsService::class.java)
+            )
+        } catch (_: Exception) {}
+    }
+
+    private fun haltActiveChimeTrack() {
+        activeChimeTrack?.let { t ->
+            try { t.pause() } catch (_: Exception) {}
+            try { t.flush() } catch (_: Exception) {}
+            try { t.stop() } catch (_: Exception) {}
+        }
+    }
+
+    fun startFinderChime(context: Context? = null) {
         val myGen = chimeGeneration.incrementAndGet()
-        chimeJob?.cancel()
+        val previousJob = chimeJob
+        haltActiveChimeTrack()
+        previousJob?.cancel()
         _isChimePlaying.value = true
 
         chimeJob = scope.launch {
-            val sampleRate = 44100
-            val beepSamples = (sampleRate * 0.22).toInt()
-            val pcm = ShortArray(beepSamples)
+            // Wait for any previous track teardown / focus abandon before starting the new stream
+            try { previousJob?.join() } catch (_: Exception) {}
+            if (!isActive || chimeGeneration.get() != myGen) return@launch
+
+            // Continuous 48 kHz STEREO PCM stream with real zero-filled silence frames (no delay() underruns on A2DP!)
+            val sampleRate = 48000
+            val channels = 2
+            val chunkShorts = 1920 // 20 ms stereo slice -> bounded cancellation latency <= 20 ms
+            val warmupFrames = (sampleRate * 0.18).toInt()
+            val chirpFrames = (sampleRate * 0.18).toInt()
+            val interChirpFrames = (sampleRate * 0.08).toInt()
+            val cycleGapFrames = (sampleRate * 0.42).toInt()
+
             val minBuf = AudioTrack.getMinBufferSize(
                 sampleRate,
-                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.CHANNEL_OUT_STEREO,
                 AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(beepSamples * 2)
+            ).coerceAtLeast(chirpFrames * channels * 2)
+            val bufferBytes = maxOf(minBuf * 2, sampleRate / 4 * channels * 2)
 
             val attrs = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -450,14 +498,22 @@ object AirPodsRuntimeHub {
             val format = AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(sampleRate)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                 .build()
+
+            val audioManager = context?.applicationContext?.getSystemService(AudioManager::class.java)
+            val focusRequest = if (audioManager != null) {
+                AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(attrs)
+                    .setAcceptsDelayedFocusGain(false)
+                    .build()
+            } else null
 
             val track = try {
                 AudioTrack.Builder()
                     .setAudioAttributes(attrs)
                     .setAudioFormat(format)
-                    .setBufferSizeInBytes(maxOf(minBuf, beepSamples * 2))
+                    .setBufferSizeInBytes(bufferBytes)
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
             } catch (e: Exception) {
@@ -466,31 +522,63 @@ object AirPodsRuntimeHub {
                 return@launch
             }
 
+            fun writeBlocking(pcm: ShortArray): Boolean {
+                var offset = 0
+                while (offset < pcm.size && isActive && chimeGeneration.get() == myGen) {
+                    val toWrite = minOf(chunkShorts, pcm.size - offset)
+                    val written = track.write(pcm, offset, toWrite, AudioTrack.WRITE_BLOCKING)
+                    if (written <= 0) return false
+                    offset += written
+                }
+                return isActive && chimeGeneration.get() == myGen
+            }
+
+            val warmupSilence = ShortArray(warmupFrames * channels)
+            val interSilence = ShortArray(interChirpFrames * channels)
+            val cycleSilence = ShortArray(cycleGapFrames * channels)
+            val chirpPcm = ShortArray(chirpFrames * channels)
+
+            var focusAcquired = false
             try {
+                if (!isActive || chimeGeneration.get() != myGen) return@launch
+                if (focusRequest != null) {
+                    try {
+                        audioManager?.requestAudioFocus(focusRequest)
+                        focusAcquired = true
+                    } catch (_: Exception) {}
+                }
                 activeChimeTrack = track
                 track.play()
+
+                // 180 ms silent A2DP link wake-up so the very first chirp is never clipped
+                if (!writeBlocking(warmupSilence)) return@launch
+
                 val frequencies = doubleArrayOf(2200.0, 2793.83, 3322.44)
                 var cycle = 0
-                while (isActive && cycle < 20) {
-                    val gain = (0.35 + (cycle.coerceAtMost(6) * 0.1)).coerceAtMost(0.95)
-                    for (freq in frequencies) {
-                        if (!isActive) break
-                        for (i in pcm.indices) {
-                            val t = i.toDouble() / sampleRate
+                while (isActive && chimeGeneration.get() == myGen && cycle < 24) {
+                    val gain = (0.38 + (cycle.coerceAtMost(5) * 0.11)).coerceAtMost(0.95)
+                    for ((idx, freq) in frequencies.withIndex()) {
+                        if (!isActive || chimeGeneration.get() != myGen) break
+                        val harmonicFreq = freq * 2.0
+                        for (frame in 0 until chirpFrames) {
+                            val t = frame.toDouble() / sampleRate
                             val env = when {
-                                i < 400 -> i / 400.0
-                                i > pcm.size - 600 -> (pcm.size - i) / 600.0
+                                frame < 480 -> frame / 480.0
+                                frame > chirpFrames - 720 -> (chirpFrames - frame) / 720.0
                                 else -> 1.0
                             }
-                            val sample = sin(2.0 * PI * freq * t) * gain * env
-                            pcm[i] = (sample * Short.MAX_VALUE).toInt()
+                            val raw = (0.85 * sin(2.0 * PI * freq * t) + 0.15 * sin(2.0 * PI * harmonicFreq * t)) * gain * env
+                            val sample = (raw * Short.MAX_VALUE).toInt()
                                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                                 .toShort()
+                            val pos = frame * 2
+                            chirpPcm[pos] = sample
+                            chirpPcm[pos + 1] = sample
                         }
-                        track.write(pcm, 0, pcm.size)
-                        delay(70)
+                        if (!writeBlocking(chirpPcm)) break
+                        if (idx < frequencies.lastIndex && !writeBlocking(interSilence)) break
                     }
-                    delay(480)
+                    if (!writeBlocking(cycleSilence)) break
                     cycle++
                 }
             } catch (e: Exception) {
@@ -499,6 +587,9 @@ object AirPodsRuntimeHub {
                 if (activeChimeTrack === track) activeChimeTrack = null
                 try { track.stop() } catch (_: Exception) {}
                 try { track.release() } catch (_: Exception) {}
+                if (focusAcquired && focusRequest != null) {
+                    try { audioManager?.abandonAudioFocusRequest(focusRequest) } catch (_: Exception) {}
+                }
                 if (chimeGeneration.get() == myGen) {
                     _isChimePlaying.value = false
                 }
@@ -508,11 +599,7 @@ object AirPodsRuntimeHub {
 
     fun stopFinderChime() {
         chimeGeneration.incrementAndGet()
-        activeChimeTrack?.let { t ->
-            try { t.pause() } catch (_: Exception) {}
-            try { t.flush() } catch (_: Exception) {}
-            try { t.stop() } catch (_: Exception) {}
-        }
+        haltActiveChimeTrack()
         chimeJob?.cancel()
         chimeJob = null
         _isChimePlaying.value = false

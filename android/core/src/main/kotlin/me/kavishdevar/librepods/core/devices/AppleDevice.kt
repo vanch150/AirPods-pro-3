@@ -330,10 +330,41 @@ class AppleDevice(
         setControlCommand(ControlCommandIdentifier.LISTENING_MODE_CONFIGS, newValue)
     }
 
+    fun seedCachedCaseBattery(battery: Battery) {
+        if (battery.component != BatteryComponent.CASE || battery.level !in 1..100) return
+        _state.update { current ->
+            val existing = current.battery.find { it.component == BatteryComponent.CASE }
+            if (existing != null && existing.level in 1..100) {
+                current
+            } else {
+                current.copy(
+                    battery = (current.battery.filterNot { it.component == BatteryComponent.CASE } + battery).toSet()
+                )
+            }
+        }
+    }
+
     fun setLongPressAction(side: String, action: StemAction) {
         _settings.update {
             if (side.lowercase() == "left") it.copy(leftLongPressAction = action) else it.copy(rightLongPressAction = action)
         }
+        syncLongPressConfig()
+    }
+
+    fun syncLongPressConfig() {
+        if (!aacp.isConnected()) return
+        val cfg = _settings.value
+        val leftCustomized = cfg.leftLongPressAction != StemAction.CYCLE_listening_mode_MODES
+        val rightCustomized = cfg.rightLongPressAction != StemAction.CYCLE_listening_mode_MODES
+        val longPressCustomized = leftCustomized || rightCustomized
+
+        // First update native CLICK_HOLD_MODE (byte 0 = right, byte 1 = left: 0x01 = Listening Mode, 0x05 = Assistant)
+        val rightCode: Byte = if (cfg.rightLongPressAction == StemAction.DIGITAL_ASSISTANT) 0x05 else 0x01
+        val leftCode: Byte = if (cfg.leftLongPressAction == StemAction.DIGITAL_ASSISTANT) 0x05 else 0x01
+        setControlCommand(ControlCommandIdentifier.CLICK_HOLD_MODE, byteArrayOf(rightCode, leftCode))
+
+        // Enable raw long-press stem events when either bud is set to Assistant so Android handles it reliably without Apple host
+        aacp.sendRawGesturesConfig(longPressCustomized = longPressCustomized)
     }
 
     fun renameDevice(newName: String) {

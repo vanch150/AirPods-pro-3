@@ -91,30 +91,6 @@ fun AppSettingsScreen(
             Spacer(modifier = Modifier.height(topPadding))
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Pixel Fork Features hub
-            StyledList(title = stringResource(R.string.pixel_tools_section)) {
-                styledListItem(
-                    contentText = stringResource(R.string.qs_settings_title),
-                    supportingText = stringResource(R.string.qs_settings_home_subtitle),
-                    orientation = StyledListItemOrientation.Vertical,
-                    onClick = navigateToQuickSettings
-                )
-                styledListItem(
-                    contentText = stringResource(R.string.find_airpods),
-                    supportingText = stringResource(R.string.find_airpods_home_subtitle),
-                    orientation = StyledListItemOrientation.Vertical,
-                    onClick = navigateToFindAirPods
-                )
-                styledListItem(
-                    contentText = stringResource(R.string.automations_title),
-                    supportingText = stringResource(R.string.automations_home_subtitle),
-                    orientation = StyledListItemOrientation.Vertical,
-                    onClick = navigateToAutomations
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             StyledList(title = stringResource(R.string.interface_section_title)) {
                 styledListItem(
                     contentText = stringResource(R.string.appearance),

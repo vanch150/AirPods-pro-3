@@ -14,16 +14,16 @@ data class AppleSettings(
 
     val cacheDisconnectedComponentBattery: Boolean = true,
 
-    val postureAlertEnabled: Boolean = true,
+    val postureAlertEnabled: Boolean = false,
     val postureAlertThreshold: Int = 20,
 
-    val headGesturesEnabled: Boolean = true, // head_gestures_enabled
+    val headGesturesEnabled: Boolean = false, // head_gestures_enabled
     val headTrackingInterval: Duration = 40.milliseconds,
 
     val leftLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // left_long_press_action
     val rightLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // right_long_press_action
 
-    val showIslandPopup: Boolean = true, // show_island_popup
+    val showIslandPopup: Boolean = false, // show_island_popup
     val showBottomSheetPopup: Boolean = true, // show_bottom_sheet_popup
 
     val alwaysConnectWhenAccessoryDisconnected: Boolean = true,

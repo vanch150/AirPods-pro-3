@@ -62,7 +62,11 @@ class AirPodsQSService : ReactiveAirPodsTileService() {
         when (device?.connectionState?.value) {
             ConnectionState.CONNECTED -> {
                 val mode = AirPodsRuntimeHub.currentListeningMode(device)
-                val modeLabel = AirPodsRuntimeHub.modeShortLabel(this, mode)
+                val modeLabel = if (mode == 1) {
+                    getString(R.string.qs_mode_off_tile_label)
+                } else {
+                    AirPodsRuntimeHub.modeShortLabel(this, mode)
+                }
                 val batterySummary = if (config.qsShowBatteryInSubtitle) {
                     AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
                 } else ""

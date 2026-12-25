@@ -202,7 +202,11 @@ class AppleViewModel(
         }
     }
 
-    fun setLongPressAction(side: String, action: StemAction) = device.setLongPressAction(side, action)
+    fun setLongPressAction(side: String, action: StemAction) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            device.setLongPressAction(side, action)
+        }
+    }
 
     fun renameDevice(newName: String) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {

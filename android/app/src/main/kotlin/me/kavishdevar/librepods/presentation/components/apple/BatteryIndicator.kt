@@ -82,9 +82,10 @@ fun BatteryIndicator(
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val batteryFillColor = if (battery.status != BatteryStatus.DISCONNECTED) {
         if (battery.level > 25) if (isDarkTheme) Color(0xFF2ED158) else Color(0xFF35C759)
-            else if (isDarkTheme) Color(0xFFFC4244) else Color(0xFFfe373C)
-        }
-        else MaterialTheme.colorScheme.surfaceContainerHighest
+        else if (isDarkTheme) Color(0xFFFC4244) else Color(0xFFfe373C)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    }
 
     val charging = battery.status == BatteryStatus.CHARGING || battery.status == BatteryStatus.OPTIMIZED_CHARGING
     val scaleAnim = remember { Animatable(if (charging) 1f else 0f) }
@@ -212,7 +213,7 @@ fun BatteryIndicator(
 
         if (showLabel) {
             Row {
-                val color = MaterialTheme.colorScheme.onSurface.copy(if (battery.status == BatteryStatus.DISCONNECTED) 0.3f else 1f)
+                val color = MaterialTheme.colorScheme.onSurface.copy(if (battery.status == BatteryStatus.DISCONNECTED) 0.68f else 1f)
                 val colorHex = String.format(
                     "%08X",
                     color.toArgb()

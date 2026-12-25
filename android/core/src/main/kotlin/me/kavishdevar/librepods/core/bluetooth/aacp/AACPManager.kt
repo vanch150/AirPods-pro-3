@@ -20,6 +20,7 @@ package me.kavishdevar.librepods.core.bluetooth.aacp
 
 import android.bluetooth.BluetoothSocket
 import android.os.ParcelUuid
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,8 +82,15 @@ class AACPManager(private val device: AppleDevice) {
     private var socket: BluetoothSocket? = null
     private var pendingSocket: BluetoothSocket? = null
     private var connectGeneration: Long = 0L
+    private data class PendingListeningModeRequest(
+        val mode: Int,
+        val elapsedMs: Long
+    )
+
     @Volatile
     private var receivedValidAacpPacket: Boolean = false
+    @Volatile
+    private var pendingListeningMode: PendingListeningModeRequest? = null
     private var connectionScope: CoroutineScope? = null
 
     fun isConnected(): Boolean = synchronized(connectionLock) {
@@ -346,22 +354,30 @@ class AACPManager(private val device: AppleDevice) {
                 device.recordAacpPacket(batteryPacket)
                 val cacheDisconnectedComponentBattery =
                     device.settings.value.cacheDisconnectedComponentBattery
+                val nowMs = System.currentTimeMillis()
 
                 device.updateState { state ->
                     val previous = state.battery.associateBy { it.component }
 
                     val updates = batteryPacket.batteries.associate { battery ->
                         val existing = previous[battery.component]
-
-                        battery.component to if (
-                            cacheDisconnectedComponentBattery &&
-                            battery.status == BatteryStatus.DISCONNECTED &&
+                        val isFreshCaseAdvert = battery.component == me.kavishdevar.librepods.core.devices.BatteryComponent.CASE &&
                             existing != null &&
-                            battery.source == BatterySource.AACP
-                        ) {
-                            battery.copy(level = existing.level)
-                        } else {
-                            battery
+                            existing.source == BatterySource.CASE_ADVERT &&
+                            existing.level in 1..100 &&
+                            existing.status != BatteryStatus.DISCONNECTED &&
+                            (nowMs - existing.timestamp) <= 10 * 60 * 1000L
+
+                        battery.component to when {
+                            battery.status == BatteryStatus.DISCONNECTED && isFreshCaseAdvert -> existing
+                            cacheDisconnectedComponentBattery &&
+                                battery.status == BatteryStatus.DISCONNECTED &&
+                                existing != null &&
+                                existing.level in 1..100 &&
+                                battery.source == BatterySource.AACP -> {
+                                battery.copy(level = existing.level, timestamp = existing.timestamp)
+                            }
+                            else -> battery
                         }
                     }
 
@@ -378,6 +394,20 @@ class AACPManager(private val device: AppleDevice) {
             MessageOpcode.CONTROL_COMMAND -> {
                 val controlCommandPacket = ControlCommandPacket.parse(packet)
                 val controlCommand = controlCommandPacket.controlCommand
+
+                // Guard against legacy AirPods firmware echoing 0x01 (Off) right after requesting Adaptive (0x04)
+                if (controlCommand.identifier == ControlCommandIdentifier.LISTENING_MODE) {
+                    val echoedMode = controlCommand.value.getOrNull(0)?.toInt()
+                    val req = pendingListeningMode
+                    if (req != null && req.mode == 4 && echoedMode == 1) {
+                        val elapsed = SystemClock.elapsedRealtime() - req.elapsedMs
+                        if (elapsed in 0L..900L) {
+                            Log.w(TAG, "Ignoring transient 0x01 echo ${elapsed}ms after requesting Adaptive (0x04)")
+                            device.recordAacpPacket(controlCommandPacket)
+                            return
+                        }
+                    }
+                }
 
                 val existingBytes = device.state.value.controlStates[controlCommand.identifier]
                 val valueUnchanged = existingBytes != null && existingBytes.contentEquals(controlCommand.value)
@@ -647,6 +677,11 @@ class AACPManager(private val device: AppleDevice) {
         val controlCommand = ControlCommand(id, value)
         val packet = ControlCommandPacket.create(controlCommand)
 
+        if (id == ControlCommandIdentifier.LISTENING_MODE) {
+            val mode = value.getOrNull(0)?.toInt()
+            pendingListeningMode = mode?.let { PendingListeningModeRequest(it, SystemClock.elapsedRealtime()) }
+        }
+
         val sent = sendPacket(packet)
         if (sent) {
             device.updateState {
@@ -689,9 +724,9 @@ class AACPManager(private val device: AppleDevice) {
         return sendPacket(packet)
     }
 
-    // todo: implement adaptive volume
+    // Full source feature bitmask (0xFF) required for AirPods Pro 2/3 Adaptive Audio & Conversation Awareness
     fun sendSourceFeatureCapabilities(): Boolean {
-        val payload = byteArrayOf(0xd7.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
+        val payload = byteArrayOf(0xFF.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
         val packet = AACPPacket.createUnknownPacket(
             opcode = MessageOpcode.SOURCE_FEATURE_CAPABILITIES,
             payload
@@ -1070,6 +1105,7 @@ class AACPManager(private val device: AppleDevice) {
 
     private fun resetTransientState() {
         receivedValidAacpPacket = false
+        pendingListeningMode = null
         device.clearAacpPackets()
         device.updateState {
             it.copy(

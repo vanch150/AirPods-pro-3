@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name" translatable="false">LibrePods Pixel</string>
+    <string name="app_name" translatable="false">PixelPods</string>
     <string name="app_description">Liberate your AirPods from Apple\'s ecosystem.</string>
     <string name="app_widget_description">See your AirPods battery status right from your home screen!</string>
     <string name="accessibility">Accessibility</string>
@@ -50,7 +50,7 @@
     <string name="island_moved_to_other_device_text">Moved to %1$s</string>
     <string name="island_moved_to_other_device_reversed_text">Reconnect from notification</string>
     <string name="head_tracking">Head Tracking</string>
-    <string name="head_gestures_details">Nod to answer calls, and shake your head to decline.</string>
+    <string name="head_gestures_details">Incoming calls only: nod gently to answer, shake to decline. Safe to leave off when riding or moving.</string>
     <string name="general_settings_header">General</string>
     <string name="qs_click_behavior_title">Quick Settings Tile Action</string>
     <string name="qs_click_behavior_dialog_desc">Show noise control dialog on tap.</string>
@@ -87,7 +87,7 @@
     <string name="loud_sound_reduction">Loud Sound Reduction</string>
     <string name="call_controls">Call Controls</string>
     <string name="automatically_connect">Connect to this device automatically</string>
-    <string name="automatically_connect_description">When enabled, AirPods will try to connect to this device automatically. Else, they will try to autoconnect only when last connected.</string>
+    <string name="automatically_connect_description">On: always connect to this Pixel when worn, even if last used on a PC or another device. Off: auto-connect only if Pixel was the last device.</string>
     <string name="sleep_detection">Pause media when falling asleep</string>
     <string name="off_listening_mode">Off Listening Mode</string>
     <string name="off_listening_mode_description">When this is on, AirPods listening modes will include an Off option. Loud sound levels are not reduced when the listening mode is set to Off.</string>
@@ -277,7 +277,7 @@
     <string name="subject">Subject</string>
     <string name="describe_your_issue">Describe your issue</string>
     <string name="optimized_charging">Optimized Charge Limit</string>
-    <string name="optimized_charging_description">AirPods can learn from your daily usage and determine when to charge to an optmized limit and when to allow or full charge. This limit adapts to your daily usage and preserves your battery lifespan over time.\nThis setting may not affect unsupported AirPods, or AirPods on an older firmware version.</string>
+    <string name="optimized_charging_description">AirPods firmware learns your routine and pauses charging near 80% when possible to preserve battery health. Apple does not expose a fixed 80% lock over Bluetooth.</string>
     <string name="enable_app_in_xposed_or_update_device">Update your device or enable LibrePods in Xposed and reopen the app to proceed.</string>
     <string name="play_foss_premium_banner">Your app was updated to the Google Play version; advanced features will be disabled in %1$d days. Update from your original source to stay on the FOSS version, wait for this period to end to purchase the upgrade directly, or tap here to request a promo code if you are already a supporter.</string>
     <string name="custom">Custom</string>
@@ -466,8 +466,8 @@
     <string name="angular_velocity">Angular velocity</string>
     <string name="test_head_gestures">Test Head Gestures</string>
 
-    <!-- LibrePods Pixel additions -->
-    <string name="about_project_title">LibrePods Pixel</string>
+    <!-- PixelPods additions -->
+    <string name="about_project_title">PixelPods</string>
     <string name="about_project_credits">Material 3 Expressive fork tailored for Pixel &amp; AirPods Pro 3. Based on LibrePods by Kavish Devar (GPLv3).</string>
     <string name="package_id_label">Package ID</string>
     <string name="upstream_section_title">Source &amp; Licenses</string>
@@ -512,7 +512,7 @@
     <string name="palette_content">Content</string>
 
     <string name="privacy_overview_title">100% Local &amp; Private</string>
-    <string name="privacy_overview_body">LibrePods Pixel is a fully open-source FOSS build. It contains no analytics, telemetry, crash trackers, ads, or billing SDKs.</string>
+    <string name="privacy_overview_body">PixelPods is a fully open-source FOSS build. It contains no analytics, telemetry, crash trackers, ads, or billing SDKs.</string>
     <string name="privacy_local_data_title">Data stored only on your phone</string>
     <string name="privacy_local_data_body">AirPods settings, battery cache, heart rate history, automation rules, and optional last-seen disconnect coordinates stay strictly on your Pixel.</string>
     <string name="privacy_open_source_title">Open Source (GPLv3)</string>
@@ -526,9 +526,10 @@
     <string name="qs_tile_panel_label">AirPods Modes</string>
     <string name="qs_tile_cycle_label">Cycle ANC</string>
     <string name="qs_tile_cycle_subtitle">Tap to switch</string>
-    <string name="qs_tile_takeover_label">Connect AirPods</string>
-    <string name="qs_tile_takeover_subtitle">Take over audio</string>
-    <string name="qs_tile_takeover_nearby">Nearby · tap to connect</string>
+    <string name="qs_tile_takeover_label">Take Over AirPods</string>
+    <string name="qs_tile_takeover_subtitle">Tap to take over</string>
+    <string name="qs_tile_takeover_connected">Connected to Pixel</string>
+    <string name="qs_tile_takeover_nearby">Nearby · tap to take over</string>
     <string name="qs_tile_battery_label">AirPods Battery</string>
     <string name="qs_tile_conversation_label">Conversation</string>
     <string name="qs_tile_hearing_protection_label">82 dB Limit</string>
@@ -539,6 +540,7 @@
     <string name="qs_tile_find_radar">BLE Radar</string>
 
     <string name="qs_mode_off_short">Off</string>
+    <string name="qs_mode_off_tile_label">Modes: Off</string>
     <string name="qs_mode_anc_short">ANC</string>
     <string name="qs_mode_transparency_short">Transparency</string>
     <string name="qs_mode_adaptive_short">Adaptive</string>
@@ -575,7 +577,7 @@
     <string name="qs_tile_already_added_toast">Tile already in Quick Settings: %1$s</string>
     <string name="qs_catalog_panel_desc">1×1: dynamic mode icon · 2×1: active mode + live battery. Tap opens MD3 sheet.</string>
     <string name="qs_catalog_cycle_desc">1-tap instant cycle between Transparency, Adaptive, and ANC without opening a sheet.</string>
-    <string name="qs_catalog_takeover_desc">1-tap audio takeover from a PC or another device; shows battery when connected.</string>
+    <string name="qs_catalog_takeover_desc">1-tap audio takeover to Pixel from a PC or another device.</string>
     <string name="qs_catalog_battery_desc">1×1: live circular percentage gauge · 2×1: L/R &amp; case charge (works via BLE too).</string>
     <string name="qs_catalog_conversation_desc">Instant toggle for Conversation Awareness.</string>
     <string name="qs_catalog_protection_desc">Instant toggle for EN 352 82 dBA safe volume limit.</string>
@@ -618,9 +620,9 @@
     <string name="open_app_settings">Open App Settings</string>
 
     <!-- Smart Presets & Automations -->
-    <string name="automations_title">Profiles &amp; Automations</string>
+    <string name="automations_title">Automations</string>
     <string name="automations_short">Automations</string>
-    <string name="automations_home_subtitle">Quick acoustic presets &amp; per-app auto noise control</string>
+    <string name="automations_home_subtitle">Ear-insert mode &amp; per-app auto noise control</string>
     <string name="presets_title">Quick Presets</string>
     <string name="presets_description">Apply listening mode, adaptive strength, and conversation awareness in one tap.</string>
     <string name="preset_transit_title">Transit / Flight</string>
@@ -638,7 +640,7 @@
     <string name="auto_ear_insert_desc">Automatically set a preferred listening mode whenever you put your earbuds on.</string>
     <string name="auto_ear_insert_none">Keep current mode</string>
     <string name="automations_a11y_title">Enable Accessibility Service</string>
-    <string name="automations_a11y_desc">To detect foreground apps for per-app listening modes, enable LibrePods Pixel in Android Accessibility settings.</string>
+    <string name="automations_a11y_desc">To detect foreground apps for per-app listening modes, enable PixelPods in Android Accessibility settings.</string>
     <string name="open_accessibility_settings">Open Accessibility</string>
     <string name="app_rules_title">Per-App Listening Modes</string>
     <string name="app_rules_description">Automatically switch AirPods listening mode when launching selected apps.</string>
@@ -655,12 +657,12 @@
     <string name="empty_devices_desc">Pair your AirPods Pro 3 in Android Bluetooth settings and they will appear here automatically with full battery, ANC, heart rate, and Quick Settings controls.</string>
     <string name="open_bluetooth_settings">Open Bluetooth</string>
     <string name="shortcut_quick_panel">Quick Panel</string>
-    <string name="widget_service_unavailable">Service not available. Please ensure LibrePods Pixel is running and try again.</string>
+    <string name="widget_service_unavailable">Service not available. Please ensure PixelPods is running and try again.</string>
     <string name="widget_no_devices_found">No paired AirPods found. Pair your AirPods in Bluetooth settings and try again.</string>
     <string name="done_action">Done</string>
     <string name="about_device">About Device</string>
     <string name="aacp_conflict_title">Original LibrePods is holding AirPods</string>
-    <string name="aacp_conflict_desc">Another LibrePods instance is occupying the AirPods control channel. Force-stop or uninstall the original app so LibrePods Pixel receives battery and settings.</string>
+    <string name="aacp_conflict_desc">Another LibrePods instance is occupying the AirPods control channel. Force-stop or uninstall the original app so PixelPods receives battery and settings.</string>
     <string name="aacp_conflict_action">Open original LibrePods settings</string>
 
     <!-- Audit polish & accessibility strings -->
@@ -707,4 +709,25 @@
     <string name="version_firmware_primary">Firmware version</string>
     <string name="version_build_revision">Build revision</string>
     <string name="version_hardware_revision">Hardware / case version</string>
+
+    <!-- Charging Case & Find AirPods Safety -->
+    <string name="case_open_lid_hint">Open case lid</string>
+    <string name="charging_case_section">Charging Case</string>
+    <string name="case_status_label">Case status</string>
+    <string name="case_status_unavailable">Open the case lid near Pixel to read battery</string>
+    <string name="case_status_charging">Charging · %1$d%%</string>
+    <string name="case_status_cached">Last known charge · %1$d%% (case asleep)</string>
+    <string name="case_status_lid_open">Lid open · %1$d%%</string>
+    <string name="case_status_ready">On battery · %1$d%%</string>
+    <string name="case_sounds_toggle">Charging case sounds</string>
+    <string name="case_sounds_toggle_desc">Play speaker tones on the case when charging or low on battery.</string>
+    <string name="case_tone_volume">Case speaker volume</string>
+
+    <string name="find_in_ear_notice">Earbuds are currently detected in your ears. Playback will ask for confirmation first.</string>
+    <string name="find_volume_muted_warning">Bluetooth media volume is at 0%. Turn up volume so you can hear the chime.</string>
+    <string name="find_in_ear_dialog_title">Earbuds are in your ears</string>
+    <string name="find_in_ear_dialog_both">Both AirPods are currently detected in your ears. Playing the finder chime may be uncomfortably loud. Remove them first or confirm if this is a sensor false positive.</string>
+    <string name="find_in_ear_dialog_left">Your left AirPod is currently detected in your ear. Playing the finder chime may be loud. Remove it first or confirm if this is a sensor false positive.</string>
+    <string name="find_in_ear_dialog_right">Your right AirPod is currently detected in your ear. Playing the finder chime may be loud. Remove it first or confirm if this is a sensor false positive.</string>
+    <string name="find_in_ear_confirm_play">Play anyway</string>
 </resources>

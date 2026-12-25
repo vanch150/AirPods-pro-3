@@ -75,7 +75,7 @@ fun IslandExpandedSizeAndPositionRoute(
         resetSettings = {
             viewModel.updateSettings {
                 it.copy(
-                    islandSettings = initialSettings
+                    islandSettings = IslandSettings()
                 )
             }
         },

@@ -34,6 +34,13 @@ data class AppListeningRule(
 )
 
 @Serializable
+data class CachedCaseBattery(
+    val level: Int,
+    val charging: Boolean = false,
+    val timestampMs: Long = 0L
+)
+
+@Serializable
 data class PixelConfig(
     // Quick Settings & Shade Notification
     val qsPanelTileOpensSheet: Boolean = true,
@@ -52,7 +59,10 @@ data class PixelConfig(
     val appAutomationsEnabled: Boolean = false,
     val restoreModeOnAppExit: Boolean = true,
     val autoModeOnEarInsert: Int? = null, // null = disabled, 2=ANC, 3=Transparency, 4=Adaptive
-    val appRules: List<AppListeningRule> = defaultAppRules()
+    val appRules: List<AppListeningRule> = defaultAppRules(),
+
+    // Persistent last-known case battery per device MAC
+    val lastCaseBatteries: Map<String, CachedCaseBattery> = emptyMap()
 )
 
 enum class ListeningPreset(
@@ -200,6 +210,23 @@ class PixelPrefsRepository private constructor(context: Context) {
     fun clearLocation(macAddress: String) {
         update { cfg ->
             cfg.copy(lastLocations = cfg.lastLocations - macAddress)
+        }
+    }
+
+    fun saveCaseBattery(macAddress: String, level: Int, charging: Boolean, timestampMs: Long = System.currentTimeMillis()) {
+        if (level !in 1..100) return
+        val existing = _config.value.lastCaseBatteries[macAddress]
+        if (existing != null && existing.level == level && existing.charging == charging &&
+            (timestampMs - existing.timestampMs) < 60_000L
+        ) {
+            return
+        }
+        update { cfg ->
+            cfg.copy(
+                lastCaseBatteries = cfg.lastCaseBatteries + (
+                    macAddress to CachedCaseBattery(level = level, charging = charging, timestampMs = timestampMs)
+                )
+            )
         }
     }
 

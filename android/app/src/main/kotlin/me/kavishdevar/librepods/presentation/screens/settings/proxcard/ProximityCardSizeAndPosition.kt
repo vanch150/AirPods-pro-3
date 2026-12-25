@@ -104,7 +104,7 @@ fun ProximityCardSizeAndPositionRoute(
         resetSettings = {
             viewModel.updateSettings {
                 it.copy(
-                    proximityCardSettings = initialSettings
+                    proximityCardSettings = ProximityCardSettings()
                 )
             }
         },
@@ -175,7 +175,7 @@ fun ProximityCardSizeAndPositionScreen(
                             )
                         )
                     },
-                    valueRange = 0f..(screenHeight / 2f),
+                    valueRange = 400f..maxOf(500f, screenHeight * 0.58f),
                     independent = true
                 )
 

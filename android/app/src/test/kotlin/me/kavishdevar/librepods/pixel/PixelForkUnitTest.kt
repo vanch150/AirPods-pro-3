@@ -62,7 +62,14 @@ class PixelForkUnitTest {
             appAutomationsEnabled = true,
             restoreModeOnAppExit = false,
             autoModeOnEarInsert = 2,
-            appRules = defaultAppRules()
+            appRules = defaultAppRules(),
+            lastCaseBatteries = mapOf(
+                "AA:BB:CC:DD:EE:FF" to CachedCaseBattery(
+                    level = 64,
+                    charging = true,
+                    timestampMs = 1766690123000L
+                )
+            )
         )
 
         val encoded = cbor.encodeToByteArray(original)
@@ -71,6 +78,8 @@ class PixelForkUnitTest {
         assertEquals(original, decoded)
         assertEquals(55.7558, decoded.lastLocations["AA:BB:CC:DD:EE:FF"]!!.latitude, 0.00001)
         assertEquals("Л 85% · П 80% · К 60%", decoded.lastLocations["AA:BB:CC:DD:EE:FF"]!!.batterySummary)
+        assertEquals(64, decoded.lastCaseBatteries["AA:BB:CC:DD:EE:FF"]!!.level)
+        assertTrue(decoded.lastCaseBatteries["AA:BB:CC:DD:EE:FF"]!!.charging)
     }
 
     @Test

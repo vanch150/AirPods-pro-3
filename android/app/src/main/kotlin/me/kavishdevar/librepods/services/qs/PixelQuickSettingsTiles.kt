@@ -1,7 +1,10 @@
 package me.kavishdevar.librepods.services.qs
 
+import android.Manifest
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
 import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
@@ -53,6 +57,9 @@ abstract class ReactiveAirPodsTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
+            AirPodsRuntimeHub.ensureServiceStartedThrottled(this)
+        }
         lastRenderKey = null
         updateTile()
 
@@ -105,11 +112,30 @@ abstract class ReactiveAirPodsTileService : TileService() {
 }
 
 internal fun TileService.launchActivityUnlocking(requestCode: Int, intent: Intent) {
+    val options = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA -> {
+            ActivityOptions.makeBasic()
+                .setPendingIntentCreatorBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+                )
+                .toBundle()
+        }
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> {
+            @Suppress("DEPRECATION")
+            ActivityOptions.makeBasic()
+                .setPendingIntentCreatorBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                )
+                .toBundle()
+        }
+        else -> null
+    }
     val pi = PendingIntent.getActivity(
         this,
         requestCode,
         intent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        options
     )
     val launcher = Runnable {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -160,7 +186,11 @@ class AirPodsCycleModeTileService : ReactiveAirPodsTileService() {
         val device = AirPodsRuntimeHub.primaryAppleDevice()
         if (device?.connectionState?.value == ConnectionState.CONNECTED) {
             val mode = AirPodsRuntimeHub.currentListeningMode(device)
-            val modeName = AirPodsRuntimeHub.modeShortLabel(this, mode)
+            val modeName = if (mode == 1) {
+                getString(R.string.qs_mode_off_tile_label)
+            } else {
+                AirPodsRuntimeHub.modeShortLabel(this, mode)
+            }
             val stateVal = if (mode == 1) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
             val subtitle = getString(R.string.qs_tile_cycle_subtitle)
             val iconRes = AirPodsRuntimeHub.modeIconRes(mode)
@@ -187,57 +217,43 @@ class AirPodsCycleModeTileService : ReactiveAirPodsTileService() {
 
 /**
  * Tile 3: One-tap AirPods takeover/connect back from Windows PC or other devices.
+ * Always keeps its clear Takeover identity and forces audio routing to Pixel on tap.
  */
 class AirPodsTakeoverTileService : ReactiveAirPodsTileService() {
-    private var cachedBondedName: String? = null
-    private var bondedChecked = false
-
-    override fun onStartListening() {
-        bondedChecked = false
-        super.onStartListening()
-    }
-
     override fun onClick() {
         super.onClick()
         val device = AirPodsRuntimeHub.primaryAppleDevice()
-        if (device?.connectionState?.value == ConnectionState.CONNECTED) {
-            launchSheet(1003)
-        } else {
-            AirPodsRuntimeHub.connectOrTakeover(this, device?.macAddress)
-        }
+        AirPodsRuntimeHub.connectOrTakeover(this, device?.macAddress)
     }
 
     override fun updateTile() {
         val device = AirPodsRuntimeHub.primaryAppleDevice()
         val state = device?.connectionState?.value
+        val label = getString(R.string.qs_tile_takeover_label)
         when (state) {
             ConnectionState.CONNECTED -> {
-                val battery = AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
-                val label = device.metadata.value.name.ifBlank { "AirPods" }
-                val subtitle = battery.ifBlank { getString(R.string.island_connected_text) }
+                val subtitle = getString(R.string.qs_tile_takeover_connected)
                 commitTileIfChanged("conn:$label:$subtitle") { tile ->
                     tile.state = Tile.STATE_ACTIVE
                     tile.label = label
                     tile.subtitle = subtitle
-                    tile.icon = Icon.createWithResource(this, R.drawable.ic_airpods)
-                    tile.stateDescription = getString(R.string.island_connected_text)
+                    tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
+                    tile.stateDescription = subtitle
                 }
             }
 
             ConnectionState.CONNECTING -> {
-                val label = getString(R.string.connecting)
-                val subtitle = device.metadata.value.name.ifBlank { "AirPods" }
+                val subtitle = getString(R.string.connecting)
                 commitTileIfChanged("ing:$label:$subtitle") { tile ->
                     tile.state = Tile.STATE_ACTIVE
                     tile.label = label
                     tile.subtitle = subtitle
                     tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
-                    tile.stateDescription = label
+                    tile.stateDescription = subtitle
                 }
             }
 
             ConnectionState.AVAILABLE -> {
-                val label = getString(R.string.qs_tile_takeover_label)
                 val subtitle = getString(R.string.qs_tile_takeover_nearby)
                 commitTileIfChanged("avail:$label:$subtitle") { tile ->
                     tile.state = Tile.STATE_INACTIVE
@@ -249,18 +265,13 @@ class AirPodsTakeoverTileService : ReactiveAirPodsTileService() {
             }
 
             else -> {
-                if (!bondedChecked) {
-                    bondedChecked = true
-                    cachedBondedName = AirPodsRuntimeHub.findAnyBondedAppleDevice(this)?.name
-                }
-                val label = getString(R.string.qs_tile_takeover_label)
-                val subtitle = cachedBondedName ?: getString(R.string.qs_tile_takeover_subtitle)
+                val subtitle = getString(R.string.qs_tile_takeover_subtitle)
                 commitTileIfChanged("disc:$label:$subtitle") { tile ->
                     tile.state = Tile.STATE_INACTIVE
                     tile.label = label
                     tile.subtitle = subtitle
                     tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_takeover)
-                    tile.stateDescription = getString(R.string.qs_status_disconnected)
+                    tile.stateDescription = subtitle
                 }
             }
         }
@@ -284,9 +295,9 @@ class AirPodsBatteryTileService : ReactiveAirPodsTileService() {
         val (lowestLevel, charging) = AirPodsRuntimeHub.lowestBudBattery(batteries)
 
         if (lowestLevel != null) {
-            val left = batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.level in 1..100 && it.status != me.kavishdevar.librepods.core.devices.BatteryStatus.DISCONNECTED }
-            val right = batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.level in 1..100 && it.status != me.kavishdevar.librepods.core.devices.BatteryStatus.DISCONNECTED }
-            val caseBat = batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.level in 1..100 && it.status != me.kavishdevar.librepods.core.devices.BatteryStatus.DISCONNECTED }
+            val left = batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.level in 1..100 && it.status != BatteryStatus.DISCONNECTED }
+            val right = batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.level in 1..100 && it.status != BatteryStatus.DISCONNECTED }
+            val caseBat = batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.level in 1..100 }
 
             val lPref = getString(R.string.battery_prefix_left)
             val rPref = getString(R.string.battery_prefix_right)

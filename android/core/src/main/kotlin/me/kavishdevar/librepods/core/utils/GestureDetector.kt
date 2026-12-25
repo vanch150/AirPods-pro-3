@@ -33,15 +33,15 @@ class GestureDetector {
     companion object {
         private const val TAG = "GestureDetector"
 
-        private const val PEAK_VELOCITY_THRESHOLD = 0.85f
-        private const val FEEDBACK_VELOCITY_THRESHOLD = 1.2f
-        private const val DOMINANCE_RATIO = 1.35f
+        private const val PEAK_VELOCITY_THRESHOLD = 0.55f
+        private const val FEEDBACK_VELOCITY_THRESHOLD = 0.72f
+        private const val DOMINANCE_RATIO = 1.25f
 
-        private const val MIN_HALF_CYCLE_MS = 80L
-        private const val MAX_HALF_CYCLE_MS = 600L
-        private const val GESTURE_TIMEOUT_MS = 800L
+        private const val MIN_HALF_CYCLE_MS = 90L
+        private const val MAX_HALF_CYCLE_MS = 750L
+        private const val GESTURE_TIMEOUT_MS = 950L
 
-        private const val REQUIRED_ALTERNATIONS = 4
+        private const val REQUIRED_ALTERNATIONS = 3
     }
 
     private data class Extreme(

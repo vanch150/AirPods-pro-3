@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.services
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,7 +11,9 @@ import android.app.Service
 import android.appwidget.AppWidgetManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -27,6 +30,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.os.IBinder
 import android.os.ParcelUuid
+import android.os.Process
 import android.os.ext.SdkExtensions
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -55,9 +59,13 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.EldDecoder
 import me.kavishdevar.librepods.audio.WavWriter
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
+import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.core.data.StemPressBud
+import me.kavishdevar.librepods.core.data.StemPressType
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.data.recording.Recording
@@ -65,7 +73,9 @@ import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
@@ -903,9 +913,12 @@ class LibrePodsService: Service() {
                     )
                 }
 
+                seedCachedCaseBatteryIfRecent(device)
+
                 observeAppleState(device)
                 observeAppleSettings(device)
                 observeAppleMetadata(device)
+                observeAppleEvents(device)
                 observeAppleMicrophoneFrames(device)
 
                 // Connect asynchronously off the main thread AFTER cache & observers are ready
@@ -999,6 +1012,10 @@ class LibrePodsService: Service() {
                     }
                     if (appDataRepository.state.value.firstSuccessfulConnectionTime == null) {
                         appDataRepository.updateState { it.copy(firstSuccessfulConnectionTime = System.currentTimeMillis()) }
+                    }
+                    serviceCoroutineScope.launch {
+                        kotlinx.coroutines.delay(850L)
+                        device.syncLongPressConfig()
                     }
                 }
 
@@ -1105,6 +1122,18 @@ class LibrePodsService: Service() {
                     }
 
                     if (proximityCardWindow.isVisible) proximityCardWindow.updateBatteries(state.battery)
+                    state.battery.find {
+                        it.component == BatteryComponent.CASE &&
+                            it.level in 1..100 &&
+                            it.status != BatteryStatus.DISCONNECTED
+                    }?.let { liveCase ->
+                        pixelPrefsRepository.saveCaseBattery(
+                            macAddress = device.macAddress.value,
+                            level = liveCase.level,
+                            charging = liveCase.status == BatteryStatus.CHARGING || liveCase.status == BatteryStatus.OPTIMIZED_CHARGING,
+                            timestampMs = liveCase.timestamp
+                        )
+                    }
                     checkLowBatteryAlert(device)
                     needsUiBroadcast = true
                 }
@@ -1266,6 +1295,140 @@ class LibrePodsService: Service() {
                 }
                 previousMetadata = metadata
             }
+        }
+    }
+
+    private fun seedCachedCaseBatteryIfRecent(device: AppleDevice) {
+        val cached = pixelPrefsRepository.config.value.lastCaseBatteries[device.macAddress.value] ?: return
+        val ageMs = System.currentTimeMillis() - cached.timestampMs
+        if (cached.level in 1..100 && ageMs in 0L..(24L * 60L * 60L * 1000L)) {
+            device.seedCachedCaseBattery(
+                Battery(
+                    component = BatteryComponent.CASE,
+                    level = cached.level,
+                    status = BatteryStatus.DISCONNECTED,
+                    source = BatterySource.CASE_ADVERT,
+                    timestamp = cached.timestampMs
+                )
+            )
+        }
+    }
+
+    private fun observeAppleEvents(device: AppleDevice) {
+        serviceCoroutineScope.launch {
+            device.events.collect { event ->
+                when (event) {
+                    is AppleEvent.StemPress -> handleStemPress(device, event)
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    private fun handleStemPress(device: AppleDevice, event: AppleEvent.StemPress) {
+        Log.i(TAG, "StemPress received: bud=${event.bud}, type=${event.pressType}")
+        if (event.pressType != StemPressType.LONG_PRESS) return
+
+        val action = when (event.bud) {
+            StemPressBud.LEFT -> device.settings.value.leftLongPressAction
+            StemPressBud.RIGHT -> device.settings.value.rightLongPressAction
+        }
+        when (action) {
+            StemAction.DIGITAL_ASSISTANT -> launchVoiceAssistant(device)
+            StemAction.CYCLE_listening_mode_MODES -> cycleConfiguredListeningModes(device)
+            StemAction.PLAY_PAUSE -> MediaController.sendPlayPause()
+            StemAction.NEXT_TRACK -> MediaController.sendNextTrack()
+            StemAction.PREVIOUS_TRACK -> MediaController.sendPreviousTrack()
+        }
+    }
+
+    private fun isAppInForeground(): Boolean {
+        return try {
+            val am = getSystemService(ActivityManager::class.java) ?: return false
+            val myPid = Process.myPid()
+            am.runningAppProcesses?.any { proc ->
+                proc.pid == myPid &&
+                    proc.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            } == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun cycleConfiguredListeningModes(device: AppleDevice) {
+        val currentMode = AirPodsRuntimeHub.currentListeningMode(device)
+        val allowOff = AirPodsRuntimeHub.isOffModeAllowed(device)
+        val configByte = device.state.value.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]
+            ?.getOrNull(0)?.toInt() ?: 0
+
+        val enabledModes = buildList {
+            if (allowOff && (configByte and 0x01) != 0) add(1)
+            if ((configByte and 0x04) != 0) add(3)
+            if ((configByte and 0x08) != 0) add(4)
+            if ((configByte and 0x02) != 0) add(2)
+        }.ifEmpty {
+            buildList {
+                if (allowOff) add(1)
+                add(3)
+                add(4)
+                add(2)
+            }
+        }
+
+        val currentIdx = enabledModes.indexOf(currentMode)
+        val nextMode = enabledModes[if (currentIdx == -1) 0 else (currentIdx + 1) % enabledModes.size]
+        device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, nextMode)
+        AirPodsRuntimeHub.requestAllTilesUpdate(this)
+    }
+
+    private fun launchVoiceAssistant(device: AppleDevice) {
+        val a11yCtx = LibrePodsAccessibilityService.instance.value
+        val hostCtx: Context = a11yCtx ?: this
+        val canStartActivityDirectly = a11yCtx != null || Settings.canDrawOverlays(this) || isAppInForeground()
+
+        if (canStartActivityDirectly) {
+            val candidates = listOf(
+                Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            for (intent in candidates) {
+                try {
+                    if (intent.resolveActivity(packageManager) != null) {
+                        hostCtx.startActivity(intent)
+                        Log.i(TAG, "Launched voice assistant via ${intent.action}")
+                        return
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed launching ${intent.action}: ${e.message}")
+                }
+            }
+        }
+
+        // BAL-exempt fallback via system Bluetooth HFP Voice Recognition (opens Assistant over AirPods mic)
+        startBluetoothVoiceRecognition(device.bluetoothDevice)
+    }
+
+    private fun startBluetoothVoiceRecognition(bluetoothDevice: BluetoothDevice) {
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return
+        val listener = object : BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                try {
+                    val headset = proxy as? BluetoothHeadset
+                    val ok = headset?.startVoiceRecognition(bluetoothDevice) == true
+                    Log.i(TAG, "BluetoothHeadset.startVoiceRecognition result=$ok")
+                } catch (e: Exception) {
+                    Log.w(TAG, "BluetoothHeadset.startVoiceRecognition failed: ${e.message}")
+                } finally {
+                    try { adapter.closeProfileProxy(profile, proxy) } catch (_: Exception) {}
+                }
+            }
+
+            override fun onServiceDisconnected(profile: Int) {}
+        }
+        try {
+            adapter.getProfileProxy(this, listener, BluetoothProfile.HEADSET)
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to bind BluetoothHeadset profile proxy: ${e.message}")
         }
     }
 

@@ -59,7 +59,7 @@
     <string name="island_moved_to_other_device_reversed_text">Вернуть из уведомления</string>
 
     <string name="head_tracking">Отслеживание головы</string>
-    <string name="head_gestures_details">Кивните, чтобы принять вызов, или покачайте головой, чтобы отклонить.</string>
+    <string name="head_gestures_details">Только во время входящего звонка: мягкий кивок — принять, поворот головы — сбросить. В обычной жизни и на велосипеде можно держать выключенным.</string>
     <string name="general_settings_header">Основные</string>
     <string name="qs_click_behavior_title">Действие плитки в шторке</string>
     <string name="qs_click_behavior_dialog_desc">Открывать панель управления при нажатии.</string>
@@ -100,7 +100,7 @@
 
     <string name="call_controls">Управление вызовами</string>
     <string name="automatically_connect">Подключаться автоматически</string>
-    <string name="automatically_connect_description">Сам подключает AirPods к этому Pixel, даже если ранее играл другой девайс.</string>
+    <string name="automatically_connect_description">Вкл: всегда подключать к этому Pixel (даже если до этого играл ПК или другой девайс). Выкл: подключать, только если Pixel был последним устройством.</string>
     <string name="sleep_detection">Пауза при засыпании</string>
     <string name="off_listening_mode">Режим «Выключено»</string>
     <string name="off_listening_mode_description">Добавляет в список режимов пункт «Выкл» (без работы микрофонов). В этом режиме защита от громких звуков неактивна.</string>
@@ -214,7 +214,7 @@
     <string name="custom_camera_package">Пакет приложения камеры</string>
     <string name="custom_camera_package_set_success">Пакет камеры сохранён</string>
     <string name="app_listener_service_label">Отслеживание приложений</string>
-    <string name="app_listener_service_description">Служба LibrePods Pixel для автоматизации режимов по приложениям, пульта камеры и интерактивного «Острова».</string>
+    <string name="app_listener_service_description">Служба PixelPods для автоматизации режимов по приложениям, пульта камеры и интерактивного «Острова».</string>
 
     <string name="open_source_licenses">Лицензии открытого ПО</string>
     <string name="hearing_test">Обновить проверку слуха</string>
@@ -298,9 +298,9 @@
     <string name="describe_your_issue">Опишите проблему</string>
 
     <string name="optimized_charging">Оптимизированная зарядка</string>
-    <string name="optimized_charging_description">Изучает ваш график зарядки и бережёт ресурс батареи (зависит от прошивки).</string>
+    <string name="optimized_charging_description">Прошивка AirPods сама подстраивает лимит около 80% по графику зарядки (жёсткого лимита ровно 80% в протоколе Apple нет).</string>
     <string name="enable_app_in_xposed_or_update_device">Обновите систему до Android 16/17 или активируйте модуль в Xposed.</string>
-    <string name="play_foss_premium_banner">Открытая сборка LibrePods Pixel без ограничений (%1$d).</string>
+    <string name="play_foss_premium_banner">Открытая сборка PixelPods без ограничений (%1$d).</string>
 
     <string name="custom">Свой</string>
     <string name="recommended">Рекомендуется</string>
@@ -500,8 +500,8 @@
     <string name="angular_velocity">Угловая скорость (гироскоп)</string>
     <string name="test_head_gestures">Проверить жесты головой</string>
 
-    <!-- LibrePods Pixel additions -->
-    <string name="about_project_title">LibrePods Pixel</string>
+    <!-- PixelPods additions -->
+    <string name="about_project_title">PixelPods</string>
     <string name="about_project_credits">Форк с интерфейсом Material 3 Expressive, динамическими плитками шторки, локальным поиском и русской локализацией для Pixel и AirPods Pro 3. На базе LibrePods (Kavish Devar, GPLv3).</string>
     <string name="package_id_label">Идентификатор пакета</string>
     <string name="upstream_section_title">Исходный код и лицензии</string>
@@ -545,7 +545,7 @@
     <string name="palette_content">По контенту</string>
 
     <string name="privacy_overview_title">Полностью локально и приватно</string>
-    <string name="privacy_overview_body">LibrePods Pixel — полностью открытая сборка без телеметрии, аналитики, рекламы, трекеров и модулей оплаты Google Play.</string>
+    <string name="privacy_overview_body">PixelPods — полностью открытая сборка без телеметрии, аналитики, рекламы, трекеров и модулей оплаты Google Play.</string>
     <string name="privacy_local_data_title">Все данные остаются на смартфоне</string>
     <string name="privacy_local_data_body">Настройки AirPods, история пульса, правила автоматизаций и опциональные координаты последнего отключения хранятся исключительно на вашем Pixel.</string>
     <string name="privacy_open_source_title">Открытый исходный код (GPLv3)</string>
@@ -560,7 +560,8 @@
     <string name="qs_tile_cycle_label">Режимы · цикл</string>
     <string name="qs_tile_cycle_subtitle">Сменить режим</string>
     <string name="qs_tile_takeover_label">Перехват AirPods</string>
-    <string name="qs_tile_takeover_subtitle">Перехват звука</string>
+    <string name="qs_tile_takeover_subtitle">Нажмите для перехвата</string>
+    <string name="qs_tile_takeover_connected">Подключены к Pixel</string>
     <string name="qs_tile_takeover_nearby">Рядом · перехват</string>
     <string name="qs_tile_battery_label">Заряд AirPods</string>
     <string name="qs_tile_conversation_label">Разговор</string>
@@ -572,6 +573,7 @@
     <string name="qs_tile_find_radar">BLE-радар</string>
 
     <string name="qs_mode_off_short">Выкл</string>
+    <string name="qs_mode_off_tile_label">Режимы: Выкл</string>
     <string name="qs_mode_anc_short">Шумодав</string>
     <string name="qs_mode_transparency_short">Прозрачность</string>
     <string name="qs_mode_adaptive_short">Адаптивный</string>
@@ -608,7 +610,7 @@
     <string name="qs_tile_already_added_toast">Плитка «%1$s» уже есть в шторке</string>
     <string name="qs_catalog_panel_desc">1×1: иконка активного режима · 2×1: режим и заряд Л/П/К. Нажатие открывает быструю панель.</string>
     <string name="qs_catalog_cycle_desc">Мгновенная смена режима по кругу в одно нажатие без открытия панели.</string>
-    <string name="qs_catalog_takeover_desc">Перехват AirPods с ПК или другого устройства на Pixel в одно нажатие.</string>
+    <string name="qs_catalog_takeover_desc">Принудительный перехват звука AirPods на Pixel с ПК или другого устройства в одно нажатие.</string>
     <string name="qs_catalog_battery_desc">1×1: круговая шкала с цифрами заряда · 2×1: Л / П и кейс (работает и по BLE).</string>
     <string name="qs_catalog_conversation_desc">Быстрый переключатель распознавания разговора.</string>
     <string name="qs_catalog_protection_desc">Быстрое включение и отключение лимита громкости EN 352 (82 дБА).</string>
@@ -652,8 +654,8 @@
 
     <!-- Smart Presets & Automations -->
     <string name="automations_title">Автоматизации</string>
-    <string name="automations_short">Профили</string>
-    <string name="automations_home_subtitle">Быстрые сценарии и автошумоподавление для приложений</string>
+    <string name="automations_short">Автоматизации</string>
+    <string name="automations_home_subtitle">Режим при надевании и автошумодав для приложений</string>
     <string name="presets_title">Быстрые профили</string>
     <string name="presets_description">Применяйте режим прослушивания, силу адаптивности и распознавание разговора в одно касание.</string>
     <string name="preset_transit_title">Транспорт / Самолёт</string>
@@ -671,7 +673,7 @@
     <string name="auto_ear_insert_desc">Автоматически включать выбранный режим, когда вы вставляете AirPods в уши.</string>
     <string name="auto_ear_insert_none">Не менять текущий режим</string>
     <string name="automations_a11y_title">Включите службу спецвозможностей</string>
-    <string name="automations_a11y_desc">Чтобы автоматически менять режим при открытии YouTube, музыки или карт, активируйте LibrePods Pixel в системных спецвозможностях.</string>
+    <string name="automations_a11y_desc">Чтобы автоматически менять режим при открытии YouTube, музыки или карт, активируйте PixelPods в системных спецвозможностях.</string>
     <string name="open_accessibility_settings">Открыть спецвозможности</string>
     <string name="app_rules_title">Авторежимы по приложениям</string>
     <string name="app_rules_description">Автоматически включает нужный режим прослушивания при запуске выбранного приложения.</string>
@@ -688,12 +690,12 @@
     <string name="empty_devices_desc">Подключите AirPods в Bluetooth — заряд, шумоподавление и пульс появятся здесь.</string>
     <string name="open_bluetooth_settings">Открыть Bluetooth</string>
     <string name="shortcut_quick_panel">Быстрая панель</string>
-    <string name="widget_service_unavailable">Служба недоступна. Откройте LibrePods Pixel и попробуйте снова.</string>
+    <string name="widget_service_unavailable">Служба недоступна. Откройте PixelPods и попробуйте снова.</string>
     <string name="widget_no_devices_found">Сопряжённые AirPods не найдены. Подключите наушники в настройках Bluetooth и попробуйте снова.</string>
     <string name="done_action">Готово</string>
     <string name="about_device">Об устройстве</string>
     <string name="aacp_conflict_title">Канал занят оригинальным LibrePods</string>
-    <string name="aacp_conflict_desc">Старое приложение LibrePods удерживает служебное соединение AirPods. Остановите его в настройках (или удалите), чтобы LibrePods Pixel получал заряд и управлял наушниками.</string>
+    <string name="aacp_conflict_desc">Старое приложение LibrePods удерживает служебное соединение AirPods. Остановите его в настройках (или удалите), чтобы PixelPods получал заряд и управлял наушниками.</string>
     <string name="aacp_conflict_action">Открыть настройки LibrePods</string>
 
     <!-- Audit polish & accessibility strings -->
@@ -740,4 +742,25 @@
     <string name="version_firmware_primary">Прошивка (основная)</string>
     <string name="version_build_revision">Ревизия сборки</string>
     <string name="version_hardware_revision">Версия кейса / железа</string>
+
+    <!-- Зарядный кейс и защита ушей в поиске -->
+    <string name="case_open_lid_hint">Откройте кейс</string>
+    <string name="charging_case_section">Зарядный кейс</string>
+    <string name="case_status_label">Состояние кейса</string>
+    <string name="case_status_unavailable">Откройте крышку кейса рядом с Pixel, чтобы обновить заряд</string>
+    <string name="case_status_charging">Заряжается · %1$d%%</string>
+    <string name="case_status_cached">Последний известный заряд · %1$d%% (кейс в спящем режиме)</string>
+    <string name="case_status_lid_open">Крышка открыта · %1$d%%</string>
+    <string name="case_status_ready">От батареи · %1$d%%</string>
+    <string name="case_sounds_toggle">Звуки зарядного кейса</string>
+    <string name="case_sounds_toggle_desc">Звуковые сигналы динамика кейса при зарядке и низком заряде.</string>
+    <string name="case_tone_volume">Громкость звуков кейса</string>
+
+    <string name="find_in_ear_notice">Наушники сейчас в ушах — перед сигналом приложение попросит подтверждение.</string>
+    <string name="find_volume_muted_warning">Громкость медиа по Bluetooth на 0% — прибавьте громкость, чтобы услышать сигнал.</string>
+    <string name="find_in_ear_dialog_title">Наушники в ушах</string>
+    <string name="find_in_ear_dialog_both">Оба наушника сейчас определяются в ушах. Сигнал поиска может прозвучать слишком громко — снимите их или подтвердите, если датчик сработал ложно.</string>
+    <string name="find_in_ear_dialog_left">Левый наушник сейчас определяется в ухе. Сигнал поиска может быть громким — снимите его или подтвердите, если датчик сработал ложно.</string>
+    <string name="find_in_ear_dialog_right">Правый наушник сейчас определяется в ухе. Сигнал поиска может быть громким — снимите его или подтвердите, если датчик сработал ложно.</string>
+    <string name="find_in_ear_confirm_play">Всё равно подать</string>
 </resources>
