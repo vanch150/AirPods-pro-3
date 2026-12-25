@@ -336,19 +336,16 @@ fun HeadTrackingScreen(
 
 @Composable
 private fun PitchYawRatePlot() {
-    val report by HeadTracking.motionReport.collectAsState()
+    val headRates by HeadTracking.headRates.collectAsState()
     val maxPoints = 100
     val points = remember { mutableStateListOf<Pair<Float, Float>>() }
     var maxAbs by remember { mutableFloatStateOf(3.5f) }
 
-    LaunchedEffect(report) {
-        val r = report ?: return@LaunchedEffect
-        val q = r.quaternion
-        if (q.size == 4 && q[0] == 0f && q[1] == 0f && q[2] == 0f && q[3] == 1f) return@LaunchedEffect
+    LaunchedEffect(headRates) {
+        if (headRates.sampleId == 0L) return@LaunchedEffect
 
-        val (rx, ry, rz) = r.rotationRate
-        val pitchRate = rz
-        val yawRate = (rx * 0.78f) + (ry * 0.62f)
+        val pitchRate = headRates.pitchRate
+        val yawRate = headRates.yawRate
 
         points.add(Pair(yawRate, pitchRate))
         if (points.size > maxPoints) {

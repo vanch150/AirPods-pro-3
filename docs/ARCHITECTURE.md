@@ -62,7 +62,7 @@ flowchart LR
 
 | Параметр | `pixel11Armv9` | `universalArm64` |
 |---|---|---|
-| Имя файла | `PixelPods-v2.0.0-alpha.5-200000005-pixel11-armv9-release.apk` | `PixelPods-v2.0.0-alpha.5-200000005-universal-arm64-release.apk` |
+| Имя файла | `PixelPods-v2.0.0-alpha.6-200000006-pixel11-armv9-release.apk` | `PixelPods-v2.0.0-alpha.6-200000006-universal-arm64-release.apk` |
 | Целевая ISA (`-march`) | `armv9.2-a` (`-O3`, `-ffunction-sections`, `-fdata-sections`) | `armv8-a` (базовый ARM64) |
 | Аппаратная безопасность | **PAC + BTI** (`-mbranch-protection=standard`, секция `.note.gnu.property`: `BTI, PAC`) | Совместимость со всеми ARM64-устройствами (Android 13+) |
 | Выравнивание ELF | **16 KB page alignment** (`LOAD align 0x4000`, `zipalign -P 16 4`) | **16 KB page alignment** (`LOAD align 0x4000`, `zipalign -P 16 4`) |

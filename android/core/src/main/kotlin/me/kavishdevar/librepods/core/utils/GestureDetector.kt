@@ -52,6 +52,7 @@ class GestureDetector {
     )
 
     private val extremes = ArrayList<Extreme>()
+    private val rateEstimator = HeadRateEstimator()
     private var currentVertPeak = 0f
     private var currentHorizPeak = 0f
     private var lastFeedbackTimeMs = 0L
@@ -102,10 +103,10 @@ class GestureDetector {
         if (q[0] == 0f && q[1] == 0f && q[2] == 0f && q[3] == 1f) return null
 
         val now = report.sensorTimestampUs.toLong() / 1000L
-        val (rx, ry, rz) = report.rotationRate
+        val rates = rateEstimator.update(report)
 
-        val vertVel = rz
-        val horizVel = (rx * 0.78f) + (ry * 0.62f)
+        val vertVel = rates.pitchRate
+        val horizVel = rates.yawRate
 
         if (extremes.isNotEmpty() && (now - extremes.last().timestampMs) > GESTURE_TIMEOUT_MS) {
             extremes.clear()
@@ -211,6 +212,7 @@ class GestureDetector {
 
     private fun resetState() {
         extremes.clear()
+        rateEstimator.reset()
         currentVertPeak = 0f
         currentHorizPeak = 0f
         lastFeedbackTimeMs = 0L

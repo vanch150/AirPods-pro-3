@@ -277,7 +277,7 @@
     <string name="subject">Subject</string>
     <string name="describe_your_issue">Describe your issue</string>
     <string name="optimized_charging">Optimized Charge Limit</string>
-    <string name="optimized_charging_description">AirPods firmware learns your routine and pauses charging near 80% when possible to preserve battery health. Apple does not expose a fixed 80% lock over Bluetooth.</string>
+    <string name="optimized_charging_description" formatted="false">AirPods firmware learns your routine and pauses charging near 80% when possible to preserve battery health. Apple does not expose a fixed 80% lock over Bluetooth.</string>
     <string name="enable_app_in_xposed_or_update_device">Update your device or enable LibrePods in Xposed and reopen the app to proceed.</string>
     <string name="play_foss_premium_banner">Your app was updated to the Google Play version; advanced features will be disabled in %1$d days. Update from your original source to stay on the FOSS version, wait for this period to end to purchase the upgrade directly, or tap here to request a promo code if you are already a supporter.</string>
     <string name="custom">Custom</string>
@@ -730,4 +730,6 @@
     <string name="find_in_ear_dialog_left">Your left AirPod is currently detected in your ear. Playing the finder chime may be loud. Remove it first or confirm if this is a sensor false positive.</string>
     <string name="find_in_ear_dialog_right">Your right AirPod is currently detected in your ear. Playing the finder chime may be loud. Remove it first or confirm if this is a sensor false positive.</string>
     <string name="find_in_ear_confirm_play">Play anyway</string>
+    <string name="save_action">Save</string>
+    <string name="rename_saved_toast">Name updated</string>
 </resources>

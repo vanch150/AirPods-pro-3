@@ -12,7 +12,23 @@ data class RenamePacket(
 
     override val opcode = MessageOpcode.RENAME
 
-    override val payload: ByteArray = byteArrayOf(0x01, name.length.toByte()) + name.toByteArray() + byteArrayOf(0x00)
+    private val nameBytes: ByteArray = name.toByteArray(Charsets.UTF_8).let { bytes ->
+        if (bytes.size <= 255) {
+            bytes
+        } else {
+            // Back up to a valid UTF-8 codepoint boundary so multi-byte chars are never split
+            var end = 255
+            while (end > 0 && (bytes[end].toInt() and 0xC0) == 0x80) end--
+            bytes.copyOf(end)
+        }
+    }
+
+    // Apple AAP format: 04 00 04 00 1A 00 01 [lenLo] [lenHi] [utf8Bytes]
+    override val payload: ByteArray = byteArrayOf(
+        0x01,
+        (nameBytes.size and 0xFF).toByte(),
+        ((nameBytes.size shr 8) and 0xFF).toByte()
+    ) + nameBytes
 
     companion object {
         fun create(

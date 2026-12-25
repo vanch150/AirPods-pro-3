@@ -368,14 +368,16 @@ class AppleDevice(
     }
 
     fun renameDevice(newName: String) {
-        aacp.sendRename(newName)
+        val cleaned = newName.trim()
+        if (cleaned.isEmpty()) return
+        aacp.sendRename(cleaned)
         try {
-            bluetoothDevice.setAlias(newName)
+            bluetoothDevice.setAlias(cleaned)
         } catch (e: Exception) {
             Log.d(TAG, "Could not update Bluetooth alias: ${e.message}")
         }
         _metadata.update {
-            it.copy(name = newName)
+            it.copy(name = cleaned)
         }
     }
 

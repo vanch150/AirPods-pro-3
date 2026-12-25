@@ -1013,9 +1013,14 @@ class LibrePodsService: Service() {
                     if (appDataRepository.state.value.firstSuccessfulConnectionTime == null) {
                         appDataRepository.updateState { it.copy(firstSuccessfulConnectionTime = System.currentTimeMillis()) }
                     }
-                    serviceCoroutineScope.launch {
-                        kotlinx.coroutines.delay(850L)
-                        device.syncLongPressConfig()
+                    val cfg = device.settings.value
+                    if (cfg.leftLongPressAction != StemAction.CYCLE_listening_mode_MODES ||
+                        cfg.rightLongPressAction != StemAction.CYCLE_listening_mode_MODES
+                    ) {
+                        serviceCoroutineScope.launch {
+                            kotlinx.coroutines.delay(850L)
+                            device.syncLongPressConfig()
+                        }
                     }
                 }
 

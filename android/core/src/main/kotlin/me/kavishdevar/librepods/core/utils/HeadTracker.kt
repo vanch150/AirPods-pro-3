@@ -22,8 +22,170 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.kavishdevar.librepods.core.data.apple.AppleMotionReport
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.sqrt
+
+data class HeadMotionRates(
+    val pitchRate: Float = 0f,
+    val yawRate: Float = 0f,
+    val timestampMs: Long = 0L,
+    val sampleId: Long = 0L
+)
+
+/**
+ * Orientation-invariant 3D IMU yaw/pitch estimator.
+ * Decomposes sensor-frame angular velocity relative to the live gravity axis (filteredAcceleration,
+ * with quaternion fallback) so both "Yes" (nod) and "No" (head shake) work accurately regardless
+ * of AirPods generation (Pro 2 / Pro 3), left vs right primary earbud, or ear fit angle.
+ */
+class HeadRateEstimator {
+    private var gHat: FloatArray? = null
+    private var pHat: FloatArray? = null
+    private var pitchAxisLocked: Boolean = false
+    private var lastPerpActiveMs: Long = Long.MIN_VALUE
+    private var sampleCounter: Long = 0L
+
+    @Synchronized
+    fun reset() {
+        gHat = null
+        pHat = null
+        pitchAxisLocked = false
+        lastPerpActiveMs = Long.MIN_VALUE
+    }
+
+    @Synchronized
+    fun update(report: AppleMotionReport): HeadMotionRates {
+        val nextSampleId = ++sampleCounter
+        val (rx, ry, rz) = report.rotationRate
+        val nowMs = (report.sensorTimestampUs / 1000UL).toLong()
+        val omegaNorm = sqrt(rx * rx + ry * ry + rz * rz)
+
+        val gNew = extractGravityUnit(report)
+        if (gNew != null) {
+            val prev = gHat
+            if (prev == null) {
+                gHat = gNew
+            } else {
+                val alignment = prev[0] * gNew[0] + prev[1] * gNew[1] + prev[2] * gNew[2]
+                if (alignment < 0.70f) {
+                    // Sudden flip (e.g., Left <-> Right primary bud swap) -> snap immediately
+                    gHat = gNew
+                    pHat = null
+                    pitchAxisLocked = false
+                } else {
+                    val alpha = if (omegaNorm < 0.6f) 0.10f else 0.02f
+                    val nx = prev[0] + alpha * (gNew[0] - prev[0])
+                    val ny = prev[1] + alpha * (gNew[1] - prev[1])
+                    val nz = prev[2] + alpha * (gNew[2] - prev[2])
+                    val nLen = sqrt(nx * nx + ny * ny + nz * nz)
+                    if (nLen > 1e-4f) {
+                        prev[0] = nx / nLen
+                        prev[1] = ny / nLen
+                        prev[2] = nz / nLen
+                    }
+                }
+            }
+        }
+
+        val g = gHat ?: return HeadMotionRates(
+            pitchRate = rz,
+            yawRate = (rx * 0.78f) + (ry * 0.62f),
+            timestampMs = nowMs,
+            sampleId = nextSampleId
+        )
+
+        // Yaw ("No"): angular velocity component parallel to the vertical gravity axis
+        val yawRate = rx * g[0] + ry * g[1] + rz * g[2]
+
+        // Perpendicular component in the horizontal plane (where Pitch "Yes" lives)
+        val px = rx - yawRate * g[0]
+        val py = ry - yawRate * g[1]
+        val pz = rz - yawRate * g[2]
+        val perpMag = sqrt(px * px + py * py + pz * pz)
+
+        // Ensure reference horizontal axis pHat stays strictly orthogonal to g
+        val refP = orthogonalizeRefAxis(pHat, g)
+        pHat = refP
+
+        val isPerpDominant = perpMag >= 0.30f && perpMag > abs(yawRate)
+        if (isPerpDominant) {
+            val freshMotion = !pitchAxisLocked ||
+                lastPerpActiveMs == Long.MIN_VALUE ||
+                nowMs < lastPerpActiveMs ||
+                (nowMs - lastPerpActiveMs) > 650L
+            if (freshMotion) {
+                if (perpMag >= 0.35f) {
+                    refP[0] = px / perpMag
+                    refP[1] = py / perpMag
+                    refP[2] = pz / perpMag
+                    pitchAxisLocked = true
+                    lastPerpActiveMs = nowMs
+                }
+            } else {
+                lastPerpActiveMs = nowMs
+            }
+        }
+
+        val pitchRate = px * refP[0] + py * refP[1] + pz * refP[2]
+        return HeadMotionRates(
+            pitchRate = pitchRate,
+            yawRate = yawRate,
+            timestampMs = nowMs,
+            sampleId = nextSampleId
+        )
+    }
+
+    private fun extractGravityUnit(report: AppleMotionReport): FloatArray? {
+        if (report.filteredAcceleration.size >= 3) {
+            val gx = report.filteredAcceleration[0]
+            val gy = report.filteredAcceleration[1]
+            val gz = report.filteredAcceleration[2]
+            val norm = sqrt(gx * gx + gy * gy + gz * gz)
+            if (norm in 0.45f..1.85f) {
+                return floatArrayOf(gx / norm, gy / norm, gz / norm)
+            }
+        }
+        if (report.quaternion.size >= 4) {
+            val qx = report.quaternion[0]
+            val qy = report.quaternion[1]
+            val qz = report.quaternion[2]
+            val qw = report.quaternion[3]
+            val isIdentity = qx == 0f && qy == 0f && qz == 0f && qw == 1f
+            if (!isIdentity) {
+                val gx = 2f * (qx * qz - qw * qy)
+                val gy = 2f * (qy * qz + qw * qx)
+                val gz = 1f - 2f * (qx * qx + qy * qy)
+                val norm = sqrt(gx * gx + gy * gy + gz * gz)
+                if (norm > 0.5f) {
+                    return floatArrayOf(gx / norm, gy / norm, gz / norm)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun orthogonalizeRefAxis(current: FloatArray?, g: FloatArray): FloatArray {
+        val candidate = current ?: if (abs(g[2]) < 0.9f) floatArrayOf(0f, 0f, 1f) else floatArrayOf(1f, 0f, 0f)
+        val dot = candidate[0] * g[0] + candidate[1] * g[1] + candidate[2] * g[2]
+        var ox = candidate[0] - dot * g[0]
+        var oy = candidate[1] - dot * g[1]
+        var oz = candidate[2] - dot * g[2]
+        var len = sqrt(ox * ox + oy * oy + oz * oz)
+        if (len < 0.1f) {
+            // Fallback axis guaranteed not parallel to g
+            val ax = if (abs(g[0]) < 0.9f) 1f else 0f
+            val ay = if (abs(g[0]) < 0.9f) 0f else 1f
+            val az = 0f
+            val d2 = ax * g[0] + ay * g[1] + az * g[2]
+            ox = ax - d2 * g[0]
+            oy = ay - d2 * g[1]
+            oz = az - d2 * g[2]
+            len = sqrt(ox * ox + oy * oy + oz * oz).coerceAtLeast(1e-4f)
+        }
+        return floatArrayOf(ox / len, oy / len, oz / len)
+    }
+}
 
 object HeadTracking {
     private const val TAG = "AppleMotionReport"
@@ -42,6 +204,10 @@ object HeadTracking {
 
     private val _headQuaternion = MutableStateFlow(floatArrayOf(0f, 0f, 0f, 1f))
     val headQuaternion = _headQuaternion.asStateFlow()
+
+    private val rateEstimator = HeadRateEstimator()
+    private val _headRates = MutableStateFlow(HeadMotionRates())
+    val headRates = _headRates.asStateFlow()
 
     fun recenter() {
         _motionReport.value?.quaternion?.let { rawQ ->
@@ -132,8 +298,6 @@ object HeadTracking {
         val serviceHeader = payload.copyOfRange(0, SERVICE_HEADER_SIZE)
         Log.d(TAG, "serviceHeader=${serviceHeader.toHexString()} ${parsed.toDebugString()}")
         if (dropped) return false
-        _motionReport.value = parsed
-
         val rawQ = parsed.quaternion
         val isIdentity = rawQ.size == 4 && rawQ[0] == 0f && rawQ[1] == 0f && rawQ[2] == 0f && rawQ[3] == 1f
 
@@ -156,8 +320,10 @@ object HeadTracking {
             val hz = (-sx * 0.62f + sy * 0.78f)
 
             _headQuaternion.value = floatArrayOf(hx, hy, hz, sw)
+            _headRates.value = rateEstimator.update(parsed)
         }
 
+        _motionReport.value = parsed
         PostureTracker.evaluatePosture(parsed)
 
         return true
@@ -165,6 +331,8 @@ object HeadTracking {
 
     fun reset() {
         _motionReport.value = null
+        rateEstimator.reset()
+        _headRates.value = HeadMotionRates()
     }
 }
 

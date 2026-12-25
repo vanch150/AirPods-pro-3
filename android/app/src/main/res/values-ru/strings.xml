@@ -298,7 +298,7 @@
     <string name="describe_your_issue">Опишите проблему</string>
 
     <string name="optimized_charging">Оптимизированная зарядка</string>
-    <string name="optimized_charging_description">Прошивка AirPods сама подстраивает лимит около 80% по графику зарядки (жёсткого лимита ровно 80% в протоколе Apple нет).</string>
+    <string name="optimized_charging_description" formatted="false">Прошивка AirPods сама подстраивает лимит около 80% по графику зарядки (жёсткого лимита ровно 80% в протоколе Apple нет).</string>
     <string name="enable_app_in_xposed_or_update_device">Обновите систему до Android 16/17 или активируйте модуль в Xposed.</string>
     <string name="play_foss_premium_banner">Открытая сборка PixelPods без ограничений (%1$d).</string>
 
@@ -763,4 +763,6 @@
     <string name="find_in_ear_dialog_left">Левый наушник сейчас определяется в ухе. Сигнал поиска может быть громким — снимите его или подтвердите, если датчик сработал ложно.</string>
     <string name="find_in_ear_dialog_right">Правый наушник сейчас определяется в ухе. Сигнал поиска может быть громким — снимите его или подтвердите, если датчик сработал ложно.</string>
     <string name="find_in_ear_confirm_play">Всё равно подать</string>
+    <string name="save_action">Сохранить</string>
+    <string name="rename_saved_toast">Название обновлено</string>
 </resources>
