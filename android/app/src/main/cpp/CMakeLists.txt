@@ -15,6 +15,7 @@ target_compile_options(hiddenapi PRIVATE
 target_link_options(hiddenapi PRIVATE
         -Wl,--strip-all
         -Wl,--gc-sections
+        -Wl,-z,max-page-size=16384
 )
 
 target_link_libraries(hiddenapi
@@ -49,6 +50,10 @@ target_compile_definitions(fluoride_hooks PRIVATE
         XZ_USE_CRC64
         XZ_USE_SHA256
         XZ_DEC_CONCATENATED
+)
+
+target_link_options(fluoride_hooks PRIVATE
+        -Wl,-z,max-page-size=16384
 )
 
 target_link_libraries(fluoride_hooks

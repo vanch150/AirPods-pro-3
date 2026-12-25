@@ -28,12 +28,12 @@ data class AppSettingsEntity(
     val designSystem: DesignSystem = DesignSystem.Material,
 
     @ColumnInfo(defaultValue = "Default")
-    val colorStyle: ColorStyle = ColorStyle.Default,
+    val colorStyle: ColorStyle = ColorStyle.Wallpaper,
 
     @ColumnInfo(defaultValue = "TonalSpot")
     val paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
 
-    val overrideMaterialColor: Color = Color(0xFF007AFF),
+    val overrideMaterialColor: Color = Color(0xFF4C8DF6),
 
     @ColumnInfo(defaultValue = "X'BFFF'")
     val fontSettings: FontSettings = FontSettings(),
@@ -42,7 +42,7 @@ data class AppSettingsEntity(
     val iconStyle: IconStyle = IconStyle.Material,
 
     @ColumnInfo(defaultValue = "1")
-    val blurTopBarInMaterial: Boolean = true,
+    val blurTopBarInMaterial: Boolean = false,
 
     @ColumnInfo(defaultValue = "0")
     @FloatRange(-1.0, 1.0) val contrastLevel: Double = 0.0,

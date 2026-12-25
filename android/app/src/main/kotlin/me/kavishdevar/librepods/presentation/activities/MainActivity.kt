@@ -45,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import com.google.android.play.core.review.ReviewManagerFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
@@ -57,11 +56,6 @@ import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.services.LibrePodsService
 import me.kavishdevar.librepods.utils.XposedState
-import kotlin.time.Duration.Companion.hours
-
-private lateinit var serviceConnection: ServiceConnection
-private lateinit var connectionStatusReceiver: BroadcastReceiver
-//lateinit var testReviewReceiver: BroadcastReceiver
 
 class MainActivity: ComponentActivity() {
     companion object {
@@ -73,10 +67,30 @@ class MainActivity: ComponentActivity() {
     }
 
     val appDataRepository by lazy { (application as LibrePodsApplication).appDataRepository }
+    private val pendingRoute = MutableStateFlow<String?>(null)
+
+    private fun extractRoute(intent: Intent?): String? {
+        if (intent == null) return null
+        if (intent.action == android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES) {
+            return me.kavishdevar.librepods.data.app.LibrePodsIntents.Routes.QS_SETTINGS
+        }
+        return intent.getStringExtra(me.kavishdevar.librepods.data.app.LibrePodsIntents.Extras.OPEN_ROUTE)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractRoute(intent)?.let { route ->
+            pendingRoute.value = route
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        extractRoute(intent)?.let { route ->
+            pendingRoute.value = route
+        }
 
         setContent {
             val settings by appDataRepository.settings.collectAsState()
@@ -93,22 +107,21 @@ class MainActivity: ComponentActivity() {
             val window = (view.context as Activity).window
 
             LaunchedEffect(darkTheme) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
             }
 
-            LaunchedEffect(settings.swipeAnywhereForBack) {
-                if (settings.useHighestRefreshRate) {
-                    val display = getSystemService(DisplayManager::class.java)
-                        .getDisplay(Display.DEFAULT_DISPLAY)
-
-                    val highest = display.supportedModes
-                        .maxByOrNull { it.refreshRate }
-
-                    highest?.let {
-                        window.attributes = window.attributes.apply {
-                            preferredRefreshRate = it.refreshRate
-                        }
-                    }
+            LaunchedEffect(settings.useHighestRefreshRate) {
+                val display = getSystemService(DisplayManager::class.java)
+                    ?.getDisplay(Display.DEFAULT_DISPLAY)
+                val targetRate = if (settings.useHighestRefreshRate) {
+                    display?.supportedModes?.maxByOrNull { it.refreshRate }?.refreshRate ?: 0f
+                } else {
+                    0f
+                }
+                window.attributes = window.attributes.apply {
+                    preferredRefreshRate = targetRate
                 }
             }
 
@@ -138,63 +151,31 @@ class MainActivity: ComponentActivity() {
 //                windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 //                windowInsetsController.hide(WindowInsetsCompat.Type.statusBars())
 
-                    Main()
+                    val routeToOpen by pendingRoute.collectAsState()
+                    Main(
+                        pendingRoute = routeToOpen,
+                        onRouteConsumed = { pendingRoute.value = null }
+                    )
                 }
             }
         }
     }
-
-    override fun onDestroy() {
-        if (::serviceConnection.isInitialized) try {
-            unbindService(serviceConnection)
-            Log.d("MainActivity", "Unbound service")
-        } catch (e: Exception) {
-            Log.e("MainActivity", "Error while unbinding service: $e")
-        }
-        if (::connectionStatusReceiver.isInitialized) try {
-            unregisterReceiver(connectionStatusReceiver)
-            Log.d("MainActivity", "Unregistered receiver")
-        } catch (e: Exception) {
-            Log.e("MainActivity", "Error while unregistering receiver: $e")
-        }
-        super.onDestroy()
-    }
 }
 
 @Composable
-fun Main() {
+fun Main(
+    pendingRoute: String? = null,
+    onRouteConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
     val librepodsService = remember { mutableStateOf<LibrePodsService?>(null) }
 
     val appDataRepository: AppDataRepository = (LocalContext.current.applicationContext as LibrePodsApplication).appDataRepository
     val appState by appDataRepository.state.collectAsState()
 
-    LaunchedEffect(Unit) {
-        if (BuildConfig.PLAY_BUILD) {
-            val now = System.currentTimeMillis()
-            val firstConn = appState.firstSuccessfulConnectionTime?: 0L
-
-            val alreadyPrompted = appState.reviewPrompted
-
-            val oneDay = 24.hours.inWholeMilliseconds
-
-            if (
-                firstConn != 0L &&
-                !alreadyPrompted &&
-                (now - firstConn) > oneDay
-            ) {
-                triggerReviewFlow(context as? Activity ?: return@LaunchedEffect)
-
-                appDataRepository.updateState {
-                    it.copy(reviewPrompted = true)
-                }
-            }
-        }
-    }
-
     val onboardingComplete = appState.hasCompletedOnboarding
 
-    val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
+    val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug")
     val lastVersionShown = appState.lastVersionShown
 
     val releaseNotesShown = lastVersionShown == currentVersion
@@ -218,7 +199,11 @@ fun Main() {
                 }
             }
 
-            context.startForegroundService(Intent(context, LibrePodsService::class.java))
+            try {
+                context.startForegroundService(Intent(context, LibrePodsService::class.java))
+            } catch (e: Exception) {
+                Log.w("Main", "Unable to start foreground service: $e")
+            }
 
             context.bindService(
                 Intent(context, LibrePodsService::class.java),
@@ -229,32 +214,11 @@ fun Main() {
             onDispose {
                 try {
                     context.unbindService(connection)
-                } catch(e: Exception) {
+                } catch (e: Exception) {
                     Log.w("Main", "Error while unbinding service: $e")
                 }
             }
         }
-    }
-
-    fun bindService() {
-        context.startForegroundService(Intent(context, LibrePodsService::class.java))
-        serviceConnection = object: ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                val binder = service as LibrePodsService.LocalBinder
-                val service = binder.getService()
-                librepodsService.value = service
-            }
-
-            override fun onServiceDisconnected(name: ComponentName?) {
-                librepodsService.value = null
-            }
-        }
-
-        context.bindService(
-            Intent(context, LibrePodsService::class.java),
-            serviceConnection,
-            Context.BIND_AUTO_CREATE
-        )
     }
 
     NavigationRoot(
@@ -269,19 +233,9 @@ fun Main() {
             appDataRepository.updateState {
                 it.copy(hasCompletedOnboarding = true)
             }
-            bindService()
         },
-        devicesState = devicesState
+        devicesState = devicesState,
+        pendingRoute = pendingRoute,
+        onRouteConsumed = onRouteConsumed
     )
-}
-
-private fun triggerReviewFlow(activity: Activity) {
-    val manager = ReviewManagerFactory.create(activity)
-    val request = manager.requestReviewFlow()
-    request.addOnCompleteListener { task ->
-        if (task.isSuccessful) {
-            val reviewInfo = task.result
-            manager.launchReviewFlow(activity, reviewInfo)
-        }
-    }
 }

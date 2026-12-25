@@ -208,14 +208,14 @@ fun AppColorSettingsScreen(
 
             StyledList {
                 styledListItem(
-                    contentText = stringResource(R.string.default_option),
-                    selected = colorStyle == ColorStyle.Default,
-                    onClick = { onColorStyleChanged(ColorStyle.Default) }
-                )
-                styledListItem(
                     contentText = stringResource(R.string.wallpaper),
                     selected = colorStyle == ColorStyle.Wallpaper,
                     onClick = { onColorStyleChanged(ColorStyle.Wallpaper) }
+                )
+                styledListItem(
+                    contentText = stringResource(R.string.default_option),
+                    selected = colorStyle == ColorStyle.Default,
+                    onClick = { onColorStyleChanged(ColorStyle.Default) }
                 )
                 styledListItem(
                     contentText = stringResource(R.string.custom),
@@ -224,71 +224,46 @@ fun AppColorSettingsScreen(
                 )
             }
 
+            StyledToggle(
+                label = stringResource(R.string.black_background),
+                description = stringResource(R.string.black_background_description),
+                checked = amoledMode,
+                onCheckedChange = onAmoledModeChanged
+            )
+
             AnimatedVisibility(visible = colorStyle == ColorStyle.Custom) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    StyledToggle(
-                        label = stringResource(R.string.black_background),
-                        checked = amoledMode,
-                        onCheckedChange = onAmoledModeChanged
-                    )
-
                     val showPaletteStyles = remember { mutableStateOf(false) }
+
+                    val paletteLabels = mapOf(
+                        PaletteStyle.TonalSpot to stringResource(R.string.palette_tonal_spot),
+                        PaletteStyle.Neutral to stringResource(R.string.palette_neutral),
+                        PaletteStyle.Vibrant to stringResource(R.string.palette_vibrant),
+                        PaletteStyle.Expressive to stringResource(R.string.palette_expressive),
+                        PaletteStyle.Rainbow to stringResource(R.string.palette_rainbow),
+                        PaletteStyle.FruitSalad to stringResource(R.string.palette_fruit_salad),
+                        PaletteStyle.Monochrome to stringResource(R.string.palette_monochrome),
+                        PaletteStyle.Fidelity to stringResource(R.string.palette_fidelity),
+                        PaletteStyle.Content to stringResource(R.string.palette_content),
+                    )
 
                     StyledList(key = showPaletteStyles.value) {
                         styledListItem(
                             contentText = stringResource(R.string.palette_style),
-                            supportingText = paletteStyle.name,
+                            supportingText = paletteLabels[paletteStyle] ?: paletteStyle.name,
                             onClick = { showPaletteStyles.value = !showPaletteStyles.value }
                         )
 
                         if (showPaletteStyles.value) {
-                            styledListItem(
-                                contentText = PaletteStyle.TonalSpot.name,
-                                selected = paletteStyle == PaletteStyle.TonalSpot,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.TonalSpot) }
-                            )
-                            styledListItem(
-                                contentText = PaletteStyle.Neutral.name,
-                                selected = paletteStyle == PaletteStyle.Neutral,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.Neutral) }
-                            )
-                            styledListItem(
-                                contentText = PaletteStyle.Vibrant.name,
-                                selected = paletteStyle == PaletteStyle.Vibrant,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.Vibrant) }
-                            )
-                            styledListItem(
-                                contentText = PaletteStyle.Expressive.name,
-                                selected = paletteStyle == PaletteStyle.Expressive,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.Expressive) }
-                            )
-                            styledListItem(
-                                contentText = PaletteStyle.Rainbow.name,
-                                selected = paletteStyle == PaletteStyle.Rainbow,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.Rainbow) }
-                            )
-                            styledListItem(
-                                contentText = PaletteStyle.FruitSalad.name,
-                                selected = paletteStyle == PaletteStyle.FruitSalad,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.FruitSalad) }
-                            )
-                            styledListItem(
-                                contentText = PaletteStyle.Monochrome.name,
-                                selected = paletteStyle == PaletteStyle.Monochrome,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.Monochrome) }
-                            )
-                            styledListItem(
-                                contentText = PaletteStyle.Fidelity.name,
-                                selected = paletteStyle == PaletteStyle.Fidelity,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.Fidelity) }
-                            )
-                            styledListItem(
-                                contentText = PaletteStyle.Content.name,
-                                selected = paletteStyle == PaletteStyle.Content,
-                                onClick = { onPaletteStyleChanged(PaletteStyle.Content) }
-                            )
+                            paletteLabels.forEach { (style, label) ->
+                                styledListItem(
+                                    contentText = label,
+                                    selected = paletteStyle == style,
+                                    onClick = { onPaletteStyleChanged(style) }
+                                )
+                            }
                         }
                     }
 

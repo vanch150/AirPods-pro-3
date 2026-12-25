@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 
 @Composable
@@ -31,24 +32,28 @@ fun AppInfoCard(
 ) {
     StyledList(title = stringResource(R.string.about)) {
         styledListItem(
+            contentText = stringResource(R.string.about_project_title),
+            supportingText = stringResource(R.string.about_project_credits),
+            orientation = StyledListItemOrientation.Vertical,
+            enabled = false
+        )
+
+        styledListItem(
             contentText = stringResource(R.string.version),
-            supportingText = BuildConfig.VERSION_NAME,
-//            onClick = navigateToReleaseNotesScreen
+            supportingText = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            onClick = navigateToReleaseNotesScreen
         )
 
         styledListItem(
-            contentText = stringResource(R.string.version_code),
-            supportingText = BuildConfig.VERSION_CODE.toString(),
-        )
-
-        styledListItem(
-            contentText = stringResource(R.string.flavor),
-            supportingText = BuildConfig.FLAVOR,
+            contentText = stringResource(R.string.package_id_label),
+            supportingText = BuildConfig.APPLICATION_ID,
+            enabled = false
         )
 
         styledListItem(
             contentText = stringResource(R.string.build_type),
-            supportingText = BuildConfig.BUILD_TYPE,
+            supportingText = "FOSS · ${BuildConfig.BUILD_TYPE}",
+            enabled = false
         )
     }
 }

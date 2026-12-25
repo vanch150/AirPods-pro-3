@@ -17,10 +17,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Binder
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.IBinder
 import android.os.ParcelUuid
 import android.os.ext.SdkExtensions
@@ -43,6 +46,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.LibrePodsApplication
@@ -72,14 +76,21 @@ import me.kavishdevar.librepods.core.devices.hasSameState
 import me.kavishdevar.librepods.core.utils.redactMac
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
+import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
+import me.kavishdevar.librepods.pixel.ListeningPreset
+import me.kavishdevar.librepods.pixel.PixelPrefsRepository
+import me.kavishdevar.librepods.pixel.SavedAirPodsLocation
 import me.kavishdevar.librepods.presentation.activities.MainActivity
+import me.kavishdevar.librepods.presentation.activities.QuickSettingsDialogActivity
 import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
+import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
 import me.kavishdevar.librepods.utils.MediaController
 import me.kavishdevar.librepods.utils.calculateLevel
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.collections.getOrNull
 import kotlin.time.Duration
 import kotlin.time.toJavaInstant
@@ -122,20 +133,34 @@ class LibrePodsService: Service() {
         (application as LibrePodsApplication).heartRateRepository
     }
 
+    private val pixelPrefsRepository by lazy {
+        PixelPrefsRepository.getInstance(this)
+    }
+
+    private val lowBatteryNotifiedMacs = ConcurrentHashMap.newKeySet<MacAddress>()
+    @Volatile
+    private var automationSavedMode: Int? = null
+    @Volatile
+    private var automationActivePackage: String? = null
 
     private val bleManager by lazy {
+        val appSettings = appDataRepository.settings.value
         BLEManager(
             context = this,
             scope = serviceCoroutineScope,
 
-            scanMode = ScanSettings.SCAN_MODE_BALANCED,
-            reportDelay = 500L,
+            scanMode = appSettings.bleScanMode,
+            reportDelay = appSettings.bleReportDelay,
 
             getDevices = { devices.value },
 
             irkMap = irkMap,
             encKeyMap = encKeyMap
         )
+    }
+
+    fun setRadarBoost(enabled: Boolean) {
+        bleManager.setRadarBoost(enabled)
     }
 
     @Suppress("unused")
@@ -267,12 +292,21 @@ class LibrePodsService: Service() {
         super.onCreate()
 
         observeAppSettings()
+        observePixelConfig()
+        observeForegroundAppAutomations()
 
         registerBluetoothReceivers()
 
         loadDevices()
 
         bleManager.start()
+
+        AirPodsRuntimeHub.attachService(
+            service = this,
+            devicesFlow = devices,
+            sightingsFlow = bleManager.sightings,
+            genericSightingsFlow = bleManager.genericSightings
+        )
 
         MediaController.initialize(
             audioManager = getSystemService(AudioManager::class.java),
@@ -296,50 +330,75 @@ class LibrePodsService: Service() {
         }
 
         startForegroundNotification()
+        AirPodsRuntimeHub.requestAllTilesUpdate(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent != null) {
+            val macExtra = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let {
+                runCatching { MacAddress(it) }.getOrNull()
+            }
             when (intent.action) {
-                LibrePodsIntents.ACTION_CONNECT -> {
-                    val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { MacAddress(it) }
-                    val device = devices.value[macAddress]
-                    device?.connect()
+                LibrePodsIntents.ACTION_CONNECT,
+                LibrePodsIntents.ACTION_TAKEOVER -> {
+                    val device = macExtra?.let { devices.value[it] } ?: AirPodsRuntimeHub.primaryAppleDevice()
+                    if (device != null) {
+                        serviceCoroutineScope.launch {
+                            device.connect()
+                            device.enableAudio()
+                            device.connectA2dp()
+                            AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
+                        }
+                    }
                 }
                 LibrePodsIntents.ACTION_SET_ANC_MODE -> {
                     val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
-                    val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { MacAddress(it) }
-
                     val ancMode = intent.getIntExtra(LibrePodsIntents.Extras.ANC_MODE, -1)
                     val device =
                         widgetConfigRepository.widgetConfigs.value.find { it.appWidgetId == appWidgetId }
-                            ?.let { config ->
-                                devices.value[config.macAddress]
-                            } ?: devices.value[macAddress]
-                        ?: devices.value.values.firstOrNull { it.connectionState.value == ConnectionState.CONNECTED }
+                            ?.let { config -> devices.value[config.macAddress] }
+                            ?: macExtra?.let { devices.value[it] }
+                            ?: devices.value.values.firstOrNull { it.connectionState.value == ConnectionState.CONNECTED }
 
-                    if (device != null && ancMode != -1) {
-                        Log.i(
-                            TAG,
-                            "Setting ANC mode to $ancMode for device ${device.macAddress.toRedactedString()}"
-                        )
-                        when (device) {
-                            is AppleDevice -> device.setControlCommand(
-                                ControlCommandIdentifier.LISTENING_MODE,
-                                ancMode
-                            )
+                    if (device is AppleDevice && ancMode != -1) {
+                        Log.i(TAG, "Setting ANC mode to $ancMode for device ${device.macAddress.toRedactedString()}")
+                        serviceCoroutineScope.launch {
+                            device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, ancMode)
+                            AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
+                            updateWidgets()
                         }
                     } else {
                         Log.w(TAG, "No connected Apple device found or invalid ANC mode: $ancMode")
                     }
                 }
+                LibrePodsIntents.ACTION_CYCLE_ANC_MODE -> {
+                    AirPodsRuntimeHub.cycleListeningMode(this, macExtra, fromService = true)
+                }
+                LibrePodsIntents.ACTION_TOGGLE_CONVERSATION_AWARENESS -> {
+                    AirPodsRuntimeHub.toggleConversationAwareness(this, macExtra, fromService = true)
+                }
+                LibrePodsIntents.ACTION_TOGGLE_HEARING_PROTECTION -> {
+                    AirPodsRuntimeHub.toggleHearingProtection(this, macExtra, fromService = true)
+                }
+                LibrePodsIntents.ACTION_APPLY_PRESET -> {
+                    val presetId = intent.getStringExtra(LibrePodsIntents.Extras.PRESET_ID)
+                    val preset = ListeningPreset.entries.find { it.id == presetId }
+                    if (preset != null) {
+                        AirPodsRuntimeHub.applyPreset(this, preset, macExtra, fromService = true)
+                    }
+                }
+                LibrePodsIntents.ACTION_UPDATE_WIDGETS -> {
+                    updateWidgets()
+                    AirPodsRuntimeHub.requestAllTilesUpdate(this)
+                }
             }
         }
 
-        return super.onStartCommand(intent, flags, startId)
+        return START_STICKY
     }
 
     override fun onDestroy() {
+        AirPodsRuntimeHub.detachService(this)
         unregisterBluetoothReceivers()
         bleManager.stop()
         serviceCoroutineScope.cancel("Service stopped")
@@ -411,14 +470,186 @@ class LibrePodsService: Service() {
 
     private fun onDeviceDisconnected(mac: MacAddress) {
         Log.i(TAG, "Device disconnected: $mac")
-        val device = devices.value[mac]?: return
+        automationActivePackage = null
+        automationSavedMode = null
+        val device = devices.value[mac] ?: return
+        if (device is AppleDevice) {
+            captureLastKnownLocationIfEnabled(device)
+        }
         device.disconnect()
         updateDeviceNotification(device = device)
+        updateWidgets()
+        AirPodsRuntimeHub.requestAllTilesUpdate(this)
+    }
+
+    private fun observePixelConfig() {
+        serviceCoroutineScope.launch {
+            pixelPrefsRepository.config.collect { cfg ->
+                if (!cfg.appAutomationsEnabled) {
+                    automationActivePackage = null
+                    automationSavedMode = null
+                }
+                devices.value.values.forEach { device ->
+                    updateDeviceNotification(device)
+                }
+                AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
+            }
+        }
+    }
+
+    private fun observeForegroundAppAutomations() {
+        serviceCoroutineScope.launch {
+            LibrePodsAccessibilityService.currentForegroundPackage
+                .debounce(400L)
+                .collect { pkg ->
+                    val cfg = pixelPrefsRepository.config.value
+                    if (!cfg.appAutomationsEnabled) return@collect
+                    val device = AirPodsRuntimeHub.primaryAppleDevice() ?: return@collect
+                    if (device.connectionState.value != ConnectionState.CONNECTED) return@collect
+
+                    val matchingRule = pkg?.let { p ->
+                        cfg.appRules.firstOrNull { it.enabled && it.packageName == p }
+                    }
+
+                    if (matchingRule != null) {
+                        if (automationActivePackage == null) {
+                            automationSavedMode = AirPodsRuntimeHub.currentListeningMode(device)
+                        }
+                        automationActivePackage = matchingRule.packageName
+                        Log.i(TAG, "Automation matched $pkg -> mode ${matchingRule.listeningMode}")
+                        device.setControlCommand(
+                            ControlCommandIdentifier.LISTENING_MODE,
+                            matchingRule.listeningMode
+                        )
+                        matchingRule.adaptiveStrength?.let {
+                            device.setControlCommand(ControlCommandIdentifier.AUTO_ANC_STRENGTH, it)
+                        }
+                    } else if (automationActivePackage != null && pkg != packageName) {
+                        val restoreMode = automationSavedMode
+                        automationActivePackage = null
+                        automationSavedMode = null
+                        if (cfg.restoreModeOnAppExit && restoreMode != null) {
+                            Log.i(TAG, "Automation exiting app -> restoring mode $restoreMode")
+                            device.setControlCommand(
+                                ControlCommandIdentifier.LISTENING_MODE,
+                                restoreMode
+                            )
+                        }
+                    }
+                }
+        }
+    }
+
+    private fun captureLastKnownLocationIfEnabled(device: AppleDevice) {
+        val cfg = pixelPrefsRepository.config.value
+        if (!cfg.saveLocationOnDisconnect) return
+        val hasFine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine && !hasCoarse) return
+
+        val batterySummary = AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
+        val deviceName = device.metadata.value.name.ifBlank { "AirPods" }
+        val macStr = device.macAddress.value
+
+        fun persistLoc(loc: Location) {
+            pixelPrefsRepository.saveLocation(
+                SavedAirPodsLocation(
+                    macAddress = macStr,
+                    deviceName = deviceName,
+                    latitude = loc.latitude,
+                    longitude = loc.longitude,
+                    accuracyMeters = loc.accuracy,
+                    timestampMs = System.currentTimeMillis(),
+                    batterySummary = batterySummary
+                )
+            )
+            AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
+        }
+
+        try {
+            val lm = getSystemService(LocationManager::class.java) ?: return
+            val providers = listOfNotNull(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocationManager.FUSED_PROVIDER else null,
+                if (hasFine) LocationManager.GPS_PROVIDER else null,
+                LocationManager.NETWORK_PROVIDER
+            )
+            val bestLast = providers.mapNotNull { provider ->
+                try {
+                    if (lm.isProviderEnabled(provider)) lm.getLastKnownLocation(provider) else null
+                } catch (_: Exception) { null }
+            }.maxByOrNull { it.time }
+
+            if (bestLast != null) {
+                persistLoc(bestLast)
+            }
+
+            val isStale = bestLast == null || (System.currentTimeMillis() - bestLast.time) > 180_000L
+            if (isStale) {
+                val activeProvider = providers.firstOrNull {
+                    try { lm.isProviderEnabled(it) } catch (_: Exception) { false }
+                } ?: return
+                val signal = CancellationSignal()
+                lm.getCurrentLocation(activeProvider, signal, mainExecutor) { freshLoc ->
+                    if (freshLoc != null) persistLoc(freshLoc)
+                }
+                serviceCoroutineScope.launch {
+                    try {
+                        kotlinx.coroutines.delay(4500L)
+                    } finally {
+                        signal.cancel()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to capture disconnect location: ${e.message}")
+        }
+    }
+
+    private fun checkLowBatteryAlert(device: AppleDevice) {
+        val cfg = pixelPrefsRepository.config.value
+        if (!cfg.lowBatteryAlertEnabled) return
+        val buds = device.state.value.battery.filter {
+            (it.component == BatteryComponent.LEFT || it.component == BatteryComponent.RIGHT) &&
+                it.level in 1..100
+        }
+        if (buds.isEmpty()) return
+
+        val dischargingBuds = buds.filter {
+            it.status == BatteryStatus.NOT_CHARGING
+        }
+        val lowestDischarging = dischargingBuds.minOfOrNull { it.level }
+
+        if (lowestDischarging == null || lowestDischarging > cfg.lowBatteryThreshold + 10) {
+            lowBatteryNotifiedMacs.remove(device.macAddress)
+            return
+        }
+
+        if (lowestDischarging <= cfg.lowBatteryThreshold && lowBatteryNotifiedMacs.add(device.macAddress)) {
+            val nm = getSystemService(NotificationManager::class.java)
+            val channel = NotificationChannel(
+                "low_battery_alert",
+                getString(R.string.low_battery_alert_channel),
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
+            nm.createNotificationChannel(channel)
+
+            val notification = NotificationCompat.Builder(this, "low_battery_alert")
+                .setSmallIcon(R.drawable.ic_airpods)
+                .setContentTitle(getString(R.string.low_battery_alert_title, device.metadata.value.name))
+                .setContentText(getString(R.string.low_battery_alert_body, lowestDischarging))
+                .setAutoCancel(true)
+                .build()
+            nm.notify(device.macAddress.toNotificationId() + 500, notification)
+        }
     }
 
     private fun loadDevices() {
-        val bluetoothAdapter = getSystemService(BluetoothManager::class.java).adapter
-        val bondedDevices = bluetoothAdapter.bondedDevices
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            Log.w(TAG, "BLUETOOTH_CONNECT not granted yet; skipping loadDevices()")
+            return
+        }
+        val bluetoothAdapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return
+        val bondedDevices = bluetoothAdapter.bondedDevices ?: return
 
         bondedDevices.forEach { bluetoothDevice ->
             val device = createDevice(bluetoothDevice)
@@ -590,6 +821,12 @@ class LibrePodsService: Service() {
                     }
                 }
 
+                if (previousConnectionState != state) {
+                    updateDeviceNotification(device)
+                    updateWidgets()
+                    AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
+                }
+
                 previousConnectionState = state
             }
         }
@@ -720,6 +957,8 @@ class LibrePodsService: Service() {
                         if (proximityCardWindow.isVisible) proximityCardWindow.updateBatteries(state.battery)
 
                         updateDeviceNotification(device = device)
+                        checkLowBatteryAlert(device)
+                        AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
 
                         // TODO:Shizuku
                         /* Log.d(TAG, "updating bluetooth metadata")
@@ -791,6 +1030,8 @@ class LibrePodsService: Service() {
 
                         Log.d(TAG, "updating notification")
                         updateDeviceNotification(device = device)
+                        updateWidgets()
+                        AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
                     }
 
                     state.controlStates != previousState.controlStates -> {
@@ -806,6 +1047,8 @@ class LibrePodsService: Service() {
 
                         Log.d(TAG, "updating notification")
                         updateDeviceNotification(device = device)
+                        updateWidgets()
+                        AirPodsRuntimeHub.requestAllTilesUpdate(this@LibrePodsService)
                     }
 
                     state.conversationAwarenessState != previousState.conversationAwarenessState -> {
@@ -1021,7 +1264,8 @@ class LibrePodsService: Service() {
                             device.setControlCommand(
                                 ControlCommandIdentifier.AUTO_ANC_STRENGTH, it
                             )
-                        }
+                        },
+                        spec = AirPodsSpecs.getSpec(metadata.model)
                     )
                 }
             }
@@ -1040,16 +1284,22 @@ class LibrePodsService: Service() {
         device: Device<*, *, *>
     ) {
         val notificationManager = getSystemService(NotificationManager::class.java)
+        val notificationId = device.macAddress.toNotificationId()
 
-        val notificationIntent = Intent(this, MainActivity::class.java)
+        if (!pixelPrefsRepository.config.value.shadeNotificationEnabled) {
+            notificationManager.cancel(notificationId)
+            return
+        }
+
+        val sheetIntent = Intent(this, QuickSettingsDialogActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
         val pendingIntent = PendingIntent.getActivity(
             this,
-            0,
-            notificationIntent,
+            notificationId,
+            sheetIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        val notificationId = device.macAddress.toNotificationId()
 
         if (device.connectionState.value == ConnectionState.CONNECTED || device.connectionState.value == ConnectionState.AVAILABLE) {
             when (device) {
@@ -1059,94 +1309,91 @@ class LibrePodsService: Service() {
                         "Updating notification for Apple device ${device.macAddress.toRedactedString()}"
                     )
 
+                    val isConnected = device.connectionState.value == ConnectionState.CONNECTED
+                    val batteryText = AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
+                    val modeText = if (isConnected) {
+                        AirPodsRuntimeHub.modeShortLabel(this, AirPodsRuntimeHub.currentListeningMode(device))
+                    } else {
+                        getString(R.string.qs_status_nearby)
+                    }
+
+                    val contentTitle = "${device.metadata.value.name} · $modeText"
+                    val contentText = batteryText.ifBlank {
+                        if (isConnected) getString(R.string.island_connected_text) else getString(R.string.qs_tile_takeover_nearby)
+                    }
+
                     val updatedNotificationBuilder =
                         NotificationCompat.Builder(this, "device_${device.macAddress}")
-                            .setSmallIcon(R.drawable.ic_airpods)
-                            .setContentTitle(device.metadata.value.name)
-                            .setContentText(device.state.value.battery.joinToString(" ") { "${it.component.name[0]}: ${it.level}%" })
+                            .setSmallIcon(if (isConnected) AirPodsRuntimeHub.modeIconRes(AirPodsRuntimeHub.currentListeningMode(device)) else R.drawable.ic_airpods)
+                            .setContentTitle(contentTitle)
+                            .setContentText(contentText)
                             .setContentIntent(pendingIntent)
                             .setCategory(Notification.CATEGORY_STATUS)
                             .setPriority(NotificationCompat.PRIORITY_LOW)
+                            .setSilent(true)
                             .setOngoing(true)
-                    if (device.connectionState.value == ConnectionState.CONNECTED) {
-                        if (device.state.value.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0) == 0x01.toByte()) {
-                            updatedNotificationBuilder.addAction(
-                                R.drawable.ic_noise_cancellation,
-                                getString(R.string.off),
-                                PendingIntent.getService(
+
+                    if (isConnected) {
+                        updatedNotificationBuilder
+                            .addAction(
+                                R.drawable.ic_qs_anc,
+                                getString(R.string.qs_mode_anc_short),
+                                PendingIntent.getForegroundService(
                                     this,
-                                    notificationId + 1,
+                                    notificationId * 10 + 1,
                                     Intent(this, LibrePodsService::class.java).apply {
                                         action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 1)
+                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
+                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 2)
                                     },
                                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                                 ),
                             )
-                        }
-                        updatedNotificationBuilder
                             .addAction(
-                                R.drawable.ic_transparency, // icon never shows up?? (tested on AOSP ROMs)
-                                getString(R.string.transparency),
-                                PendingIntent.getService(
+                                R.drawable.ic_qs_transparency,
+                                getString(R.string.qs_mode_transparency_short),
+                                PendingIntent.getForegroundService(
                                     this,
-                                    notificationId + 3,
+                                    notificationId * 10 + 2,
                                     Intent(this, LibrePodsService::class.java).apply {
                                         action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
+                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
                                         putExtra(LibrePodsIntents.Extras.ANC_MODE, 3)
                                     },
                                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                                 ),
                             )
                             .addAction(
-                                R.drawable.ic_adaptive,
-                                getString(R.string.adaptive),
-                                PendingIntent.getService(
+                                R.drawable.ic_qs_adaptive,
+                                getString(R.string.qs_mode_adaptive_short),
+                                PendingIntent.getForegroundService(
                                     this,
-                                    notificationId + 4,
+                                    notificationId * 10 + 3,
                                     Intent(this, LibrePodsService::class.java).apply {
                                         action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
+                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
                                         putExtra(LibrePodsIntents.Extras.ANC_MODE, 4)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                ),
-                            )
-                            .addAction(
-                                R.drawable.ic_noise_cancellation,
-                                getString(R.string.noise_cancellation),
-                                PendingIntent.getService(
-                                    this,
-                                    notificationId + 2,
-                                    Intent(this, LibrePodsService::class.java).apply {
-                                        action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 2)
                                     },
                                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                                 ),
                             )
                     } else {
                         updatedNotificationBuilder.addAction(
-                            R.drawable.ic_power,
-                            getString(R.string.connect),
-                            PendingIntent.getService(
+                            R.drawable.ic_qs_takeover,
+                            getString(R.string.qs_takeover_button),
+                            PendingIntent.getForegroundService(
                                 this,
-                                notificationId + 5,
+                                notificationId * 10 + 4,
                                 Intent(this, LibrePodsService::class.java).apply {
-                                    action = LibrePodsIntents.ACTION_CONNECT
-                                    putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.toString())
+                                    action = LibrePodsIntents.ACTION_TAKEOVER
+                                    putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
                                 },
                                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                             )
                         )
                     }
 
-                    val updatedNotification = updatedNotificationBuilder.build()
-
-                    notificationManager.notify(notificationId, updatedNotification)
+                    notificationManager.notify(notificationId, updatedNotificationBuilder.build())
                 }
             }
 
@@ -1192,99 +1439,21 @@ class LibrePodsService: Service() {
 
         try {
             startForeground(1, notification)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Missing permission for connectedDevice foreground service; stopping service", e)
+            stopSelf()
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Unable to enter foreground state", e)
         }
     }
 
     fun updateWidgets() {
-        // TODO: Room
-        val widgetMobileBatteryEnabled = getSharedPreferences(
-            "settings",
-            MODE_PRIVATE
-        ).getBoolean("show_phone_battery_in_widget", false)
-
         val appWidgetManager = AppWidgetManager.getInstance(this)
-        val componentName = ComponentName(this, BatteryWidget::class.java)
-        val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
+        val batteryWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(this, BatteryWidget::class.java))
+        BatteryWidget.updateAll(this, appWidgetManager, batteryWidgetIds)
 
-        val remoteViews = RemoteViews(packageName, R.layout.battery_widget).also { it ->
-            val openActivityIntent = PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            it.setOnClickPendingIntent(R.id.battery_widget, openActivityIntent)
-
-            // TODO: device-specific widgets
-            val device =
-                devices.value.values.firstOrNull { it is AppleDevice && it.state.value.battery.any { it.level > 0 } } as? AppleDevice
-
-            Log.d(TAG, "picked device: ${device?.macAddress?.toRedactedString()} for widget update")
-
-            val leftBattery =
-                device?.state?.value?.battery?.find { it.component == BatteryComponent.LEFT }
-            val rightBattery =
-                device?.state?.value?.battery?.find { it.component == BatteryComponent.RIGHT }
-            val caseBattery =
-                device?.state?.value?.battery?.find { it.component == BatteryComponent.CASE }
-
-            it.setTextViewText(R.id.left_battery_widget, leftBattery?.let {
-                "${it.level}%"
-            } ?: "")
-            it.setProgressBar(
-                R.id.left_battery_progress, 100, leftBattery?.level ?: 0, false
-            )
-            it.setViewVisibility(
-                R.id.left_charging_icon,
-                if (leftBattery?.status == BatteryStatus.CHARGING || leftBattery?.status == BatteryStatus.OPTIMIZED_CHARGING) View.VISIBLE else View.GONE
-            )
-
-            it.setTextViewText(R.id.right_battery_widget, rightBattery?.let {
-                "${it.level}%"
-            } ?: "")
-            it.setProgressBar(
-                R.id.right_battery_progress, 100, rightBattery?.level ?: 0, false
-            )
-            it.setViewVisibility(
-                R.id.right_charging_icon,
-                if (rightBattery?.status == BatteryStatus.CHARGING || rightBattery?.status == BatteryStatus.OPTIMIZED_CHARGING) View.VISIBLE else View.GONE
-            )
-
-            it.setTextViewText(R.id.case_battery_widget, caseBattery?.let {
-                "${it.level}%"
-            } ?: "")
-            it.setProgressBar(
-                R.id.case_battery_progress, 100, caseBattery?.level ?: 0, false
-            )
-            it.setViewVisibility(
-                R.id.case_charging_icon,
-                if (caseBattery?.status == BatteryStatus.CHARGING || caseBattery?.status == BatteryStatus.OPTIMIZED_CHARGING) View.VISIBLE else View.GONE
-            )
-
-            it.setViewVisibility(
-                R.id.phone_battery_widget_container,
-                if (widgetMobileBatteryEnabled) View.VISIBLE else View.GONE
-            )
-            if (widgetMobileBatteryEnabled) {
-                val batteryManager = getSystemService(BatteryManager::class.java)
-                val batteryLevel =
-                    batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                val charging =
-                    batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING
-                it.setTextViewText(
-                    R.id.phone_battery_widget, "$batteryLevel%"
-                )
-                it.setViewVisibility(
-                    R.id.phone_charging_icon, if (charging) View.VISIBLE else View.GONE
-                )
-                it.setProgressBar(
-                    R.id.phone_battery_progress, 100, batteryLevel, false
-                )
-            }
-        }
-        appWidgetManager.updateAppWidget(widgetIds, remoteViews)
+        val modeWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(this, NoiseControlWidget::class.java))
+        NoiseControlWidget.updateAll(this, appWidgetManager, modeWidgetIds)
     }
 
     private fun processComponentStateChange(
@@ -1306,6 +1475,11 @@ class LibrePodsService: Service() {
                 type = IslandType.CONNECTED
             )
             Log.i(TAG, "User put in at least one component, showing island.")
+
+            val autoEarMode = pixelPrefsRepository.config.value.autoModeOnEarInsert
+            if (autoEarMode != null && device is AppleDevice) {
+                device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, autoEarMode)
+            }
         }
 
         if (new == EarPresence.NONE && appDataRepository.settings.value.islandSettings.keepCompactVisible) {

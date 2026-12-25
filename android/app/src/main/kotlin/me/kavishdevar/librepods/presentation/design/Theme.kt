@@ -58,42 +58,73 @@ import me.kavishdevar.librepods.presentation.icons.MaterialIcons
 val ColorScheme.sectionHeader: Color
     get() = onBackground.copy(alpha = 0.6f)
 
-private val DefaultDarkColorScheme = darkColorScheme(
-    background = Color(0xFF000000),
-    onBackground = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFF000000),
-    onSurface = Color(0xFFFFFFFF),
-    surfaceDim = Color(0x40888888),
-    primary = Color(0xFF0091FF),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF003258),
-    onPrimaryContainer = Color(0xFFB3D9FF),
-    secondaryContainer = Color(0xFF366AA8),
-    onSecondaryContainer = Color(0xFFF2F0E8),
-    tertiary = Color(0xFFEA7B00),
-    scrim = Color(0x8C000000),
-    surfaceContainerLow = Color(0xFF2C2C2E),
-    surfaceContainerHigh = Color(0xFF1C1C1E),
-    surfaceContainerHighest = Color(0xFF545454)
+private val PixelDarkColorScheme = darkColorScheme(
+    background = Color(0xFF111318),
+    onBackground = Color(0xFFE2E2E9),
+    surface = Color(0xFF111318),
+    onSurface = Color(0xFFE2E2E9),
+    surfaceVariant = Color(0xFF44474F),
+    onSurfaceVariant = Color(0xFFC4C6D0),
+    surfaceDim = Color(0xFF111318),
+    surfaceBright = Color(0xFF37393E),
+    surfaceContainerLowest = Color(0xFF0C0E13),
+    surfaceContainerLow = Color(0xFF191C20),
+    surfaceContainer = Color(0xFF1D2024),
+    surfaceContainerHigh = Color(0xFF282A2F),
+    surfaceContainerHighest = Color(0xFF33353A),
+    primary = Color(0xFFA8C7FA),
+    onPrimary = Color(0xFF062E6F),
+    primaryContainer = Color(0xFF0842A0),
+    onPrimaryContainer = Color(0xFFD3E3FD),
+    secondary = Color(0xFFBEC6DC),
+    onSecondary = Color(0xFF283141),
+    secondaryContainer = Color(0xFF3E4759),
+    onSecondaryContainer = Color(0xFFDAE2F9),
+    tertiary = Color(0xFFDDBCE0),
+    onTertiary = Color(0xFF3F2844),
+    tertiaryContainer = Color(0xFF573E5C),
+    onTertiaryContainer = Color(0xFFFAD8FD),
+    scrim = Color(0x99000000),
 )
 
-private val DefaultLightColorScheme = lightColorScheme(
-    background = Color(0xFFF2F2F7),
-    onBackground = Color(0xFF000000),
-    surfaceContainer = Color(0xFFF2F2F7),
-    onSurface = Color(0xFF000000),
-    surfaceDim = Color(0x40D9D9D9),
-    primary = Color(0xFF0088FF),
+private val PixelLightColorScheme = lightColorScheme(
+    background = Color(0xFFF9F9FF),
+    onBackground = Color(0xFF191C20),
+    surface = Color(0xFFF9F9FF),
+    onSurface = Color(0xFF191C20),
+    surfaceVariant = Color(0xFFE0E2EC),
+    onSurfaceVariant = Color(0xFF44474F),
+    surfaceDim = Color(0xFFD9D9E0),
+    surfaceBright = Color(0xFFF9F9FF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF3F3FA),
+    surfaceContainer = Color(0xFFEDEDF4),
+    surfaceContainerHigh = Color(0xFFE7E8EE),
+    surfaceContainerHighest = Color(0xFFE2E2E9),
+    primary = Color(0xFF0B57D0),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFB3D9FF),
-    onPrimaryContainer = Color(0xFF003258),
-    secondaryContainer = Color(0xFF6BC0FF),
-    onSecondaryContainer = Color(0xFF183B56),
-    tertiary = Color(0xFFEA7B00),
-    scrim = Color(0xD9F2F2F7),
-    surfaceContainerLow = Color(0xFFE7E7E7),
-    surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFF8D8D8D)
+    primaryContainer = Color(0xFFD3E3FD),
+    onPrimaryContainer = Color(0xFF041E49),
+    secondary = Color(0xFF565E71),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDAE2F9),
+    onSecondaryContainer = Color(0xFF131C2B),
+    tertiary = Color(0xFF705575),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFAD8FD),
+    onTertiaryContainer = Color(0xFF28132E),
+    scrim = Color(0x80000000),
+)
+
+private fun ColorScheme.withAmoledBlack(): ColorScheme = copy(
+    background = Color(0xFF000000),
+    surface = Color(0xFF000000),
+    surfaceDim = Color(0xFF000000),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF0D0E11),
+    surfaceContainer = Color(0xFF111216),
+    surfaceContainerHigh = Color(0xFF191B20),
+    surfaceContainerHighest = Color(0xFF24262C),
 )
 
 @Composable
@@ -104,7 +135,7 @@ fun LibrePodsTheme(
     fontSettings: FontSettings = FontSettings(),
     content: @Composable () -> Unit
 ) {
-    val typography = when(fontSettings.fontFamilyOption) {
+    val typography = when (fontSettings.fontFamilyOption) {
         FontFamilyOption.SystemDefault -> Typography()
         FontFamilyOption.RobotoFlex -> RobotoFlexTypography
         FontFamilyOption.RobotoFlexExpressive -> RobotoFlexExpressiveTypography
@@ -126,7 +157,7 @@ fun LibrePodsTheme(
         LocalHazePerformanceMode provides HazePerformanceMode.Fixed(design.hazePerformanceMode),
     ) {
         val context = LocalContext.current
-        val colorScheme = when (design.colorStyle) {
+        val baseScheme = when (design.colorStyle) {
             ColorStyle.Custom -> {
                 rememberDynamicColorScheme(
                     seedColor = design.overrideMaterialColor,
@@ -136,8 +167,14 @@ fun LibrePodsTheme(
                     style = design.paletteStyle,
                 )
             }
-            ColorStyle.Default -> if (darkTheme) DefaultDarkColorScheme else DefaultLightColorScheme
+            ColorStyle.Default -> if (darkTheme) PixelDarkColorScheme else PixelLightColorScheme
             ColorStyle.Wallpaper -> if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+
+        val colorScheme = if (darkTheme && design.amoledMode && design.colorStyle != ColorStyle.Custom) {
+            baseScheme.withAmoledBlack()
+        } else {
+            baseScheme
         }
 
         MaterialExpressiveTheme(
@@ -145,9 +182,13 @@ fun LibrePodsTheme(
             motionScheme = MotionScheme.expressive(),
             typography = typography
         ) {
-            val containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface.copy(0.3f) else MaterialTheme.colorScheme.surfaceContainer.copy(0.3f)
+            val containerColor = if (design.colorStyle == ColorStyle.Custom) {
+                MaterialTheme.colorScheme.surface.copy(0.3f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer.copy(0.3f)
+            }
 
-            val hazeBlurStyle = when(design.hazeBlurStyle) {
+            val hazeBlurStyle = when (design.hazeBlurStyle) {
                 LibrePodsHazeBlurStyle.UltraThin -> HazeMaterials.ultraThin(containerColor).then {
                     progressive(if (design.progressiveBlurEnabled) HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) else null)
                 }

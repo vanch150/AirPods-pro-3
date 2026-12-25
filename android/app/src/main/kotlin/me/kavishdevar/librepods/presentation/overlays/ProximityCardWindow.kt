@@ -57,7 +57,7 @@ class ProximityCardWindow(
 
     private var currentAppSettings by mutableStateOf(appSettings)
 
-    private var name by mutableStateOf("AirPods Pro2")
+    private var name by mutableStateOf("AirPods Pro 3")
     private var batteries by mutableStateOf(emptySet<Battery>())
     private var spec by mutableStateOf(AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3))
     private var onConnect: () -> Unit = {}
@@ -235,9 +235,11 @@ class ProximityCardWindow(
                     design = Design(
                         system = currentAppSettings.designSystem,
                         colorStyle = currentAppSettings.colorStyle,
+                        paletteStyle = currentAppSettings.paletteStyle,
                         overrideMaterialColor = currentAppSettings.overrideMaterialColor,
                         contrastLevel = currentAppSettings.contrastLevel,
-                        iconStyle = currentAppSettings.iconStyle
+                        iconStyle = currentAppSettings.iconStyle,
+                        amoledMode = currentAppSettings.amoledMode
                     ),
                     accessibilitySettings = currentAppSettings.accessibilitySettings,
                     fontSettings = currentAppSettings.fontSettings,
@@ -246,7 +248,7 @@ class ProximityCardWindow(
                     ProximityCardContent(
                         name = name,
                         batteries = batteries,
-                        settings = appSettings.proximityCardSettings,
+                        settings = currentAppSettings.proximityCardSettings,
 
                         primaryImageRes = spec.primaryImageRes,
                         caseImageRes = spec.caseImageRes,

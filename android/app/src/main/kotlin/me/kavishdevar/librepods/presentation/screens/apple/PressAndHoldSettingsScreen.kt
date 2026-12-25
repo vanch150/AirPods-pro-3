@@ -55,15 +55,14 @@ import kotlin.experimental.and
 fun LongPress(
     viewModel: AppleViewModel,
     name: String,
-    navigateBack: (() -> Unit)?,
-    navigateToPurchase: () -> Unit
+    navigateBack: (() -> Unit)?
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     val state = uiState.state
     val settings = uiState.settings
 
-    val modesByte = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.get(0) ?: 0
+    val modesByte = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.getOrNull(0) ?: 0
 
     Log.d("PressAndHoldSettingsScreen", "Current modes state: ${modesByte.toString(2)}")
     Log.d("PressAndHoldSettingsScreen", "Off mode: ${(modesByte and 0x01) != 0.toByte()}")
@@ -111,39 +110,20 @@ fun LongPress(
                             side,
                             StemAction.DIGITAL_ASSISTANT
                         )
-                    },
-                    enabled = uiState.isPremium
+                    }
                 )
-            }
-
-            if (!uiState.isPremium) {
-                Spacer(modifier = Modifier.height(24.dp))
-                StyledButton(
-                    onClick = navigateToPurchase,
-                    backdrop = rememberLayerBackdrop(),
-                    modifier = Modifier.fillMaxWidth(),
-                    maxScale = 0.05f,
-                    surfaceColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Text(
-                        stringResource(R.string.unlock_advanced_features),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-                Spacer(modifier = Modifier.height(16.dp))
             }
 
             if (longPressAction == StemAction.CYCLE_listening_mode_MODES) {
                 Spacer(modifier = Modifier.height(32.dp))
 
-                val currentByte = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.get(0)?.toInt() ?: 0
+                val currentByte = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.getOrNull(0)?.toInt() ?: 0
 
                 StyledList(
                     title = stringResource(R.string.listening_mode),
                     description = stringResource(R.string.press_and_hold_listening_mode_description)
                 ) {
-                    if (state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.get(0) == 1.toByte()) {
+                    if (state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0) == 1.toByte()) {
                         styledListItem(
                             contentText = stringResource(R.string.off),
                             supportingText = stringResource(R.string.listening_mode_off_description),

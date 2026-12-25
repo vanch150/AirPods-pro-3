@@ -59,10 +59,25 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
@@ -71,6 +86,7 @@ import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.presentation.activities.QuickSettingsDialogActivity
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.primitives.StyledIconButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
@@ -90,12 +106,14 @@ fun DeviceListScreen(
     devices: Map<MacAddress, Device<*, *, *>>,
     navigateToAppSettings: () -> Unit,
     navigateToDevice: (MacAddress) -> Unit,
-    navigateToHeartRateScreen: (MacAddress) -> Unit
+    navigateToHeartRateScreen: (MacAddress) -> Unit,
+    navigateToFindAirPods: () -> Unit = {},
+    navigateToAutomations: () -> Unit = {},
+    navigateToQuickSettings: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val design = LocalDesign.current
     val scrollState = rememberScrollState()
-
-    val isPremium by BillingManager.provider.isPremium.collectAsState()
 
     val density = LocalDensity.current
 
@@ -155,6 +173,70 @@ fun DeviceListScreen(
             verticalArrangement = Arrangement.spacedBy(32.dp)
         ) {
             Spacer(modifier = Modifier.height(topPadding))
+
+            if (devices.isEmpty()) {
+                val pro3Spec = remember { AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3) }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    shape = RoundedCornerShape(28.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Image(
+                            bitmap = ImageBitmap.imageResource(pro3Spec.primaryImageRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(96.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.empty_devices_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = stringResource(R.string.empty_devices_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(stringResource(R.string.open_bluetooth_settings))
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(context, QuickSettingsDialogActivity::class.java)
+                                    )
+                                }
+                            ) {
+                                Text(stringResource(R.string.qs_preview_short))
+                            }
+                        }
+                    }
+                }
+            }
 
             devices.forEach { (macAddress, device) ->
                 val connectionState by device.connectionState.collectAsState()
@@ -516,8 +598,8 @@ fun DeviceListScreen(
                                                 content = {
                                                     NoiseControlSettings(
                                                         modifier = Modifier.padding(vertical = 8.dp).height(64.dp),
-                                                        showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.get(0) == 1.toByte(),
-                                                        noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.get(0)?.toInt() ?: 2,
+                                                        showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0) == 1.toByte(),
+                                                        noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 2,
                                                         onNoiseControlModeChanged = { newMode ->
                                                             CoroutineScope(Dispatchers.IO).launch {
                                                                 (device as AppleDevice).setControlCommand(
@@ -526,7 +608,7 @@ fun DeviceListScreen(
                                                                 )
                                                             }
                                                         },
-                                                        adaptiveStrength = deviceState.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.get(0)?.toInt() ?: 50,
+                                                        adaptiveStrength = deviceState.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toInt() ?: 50,
                                                         onAdaptiveStrengthChanged = {
                                                             CoroutineScope(Dispatchers.IO).launch {
                                                                 (device as AppleDevice).setControlCommand(
@@ -543,7 +625,7 @@ fun DeviceListScreen(
                                         if (conversationAwarenessCapability) {
                                             styledToggle(
                                                 label = stringResource(R.string.conversation_awareness),
-                                                checked = deviceState.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.get(
+                                                checked = deviceState.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.getOrNull(
                                                     0
                                                 ) == 1.toByte(),
                                                 onCheckedChange = { newMode: Boolean ->
@@ -555,15 +637,15 @@ fun DeviceListScreen(
                                                             newMode
                                                         )
                                                     }
-                                                },
-                                                enabled = isPremium
+                                                }
                                             )
                                         }
 
                                         if (hrmCapability) {
+                                            val bpmUnit = stringResource(R.string.bpm_unit)
                                             styledListItem(
                                                 contentText = stringResource(R.string.heart_rate),
-                                                supportingText = deviceState.currentHeartRate?.let { "${it.bpm} bpm" },
+                                                supportingText = deviceState.currentHeartRate?.let { "${it.bpm} $bpmUnit" },
                                                 onClick = {
                                                     navigateToHeartRateScreen(
                                                         macAddress
@@ -577,6 +659,51 @@ fun DeviceListScreen(
                         }
                     }
                 }
+            }
+
+            StyledList(title = stringResource(R.string.pixel_tools_section)) {
+                styledListItem(
+                    contentText = stringResource(R.string.qs_settings_title),
+                    supportingText = stringResource(R.string.qs_settings_home_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_qs_anc),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    },
+                    onClick = navigateToQuickSettings
+                )
+                styledListItem(
+                    contentText = stringResource(R.string.find_airpods),
+                    supportingText = stringResource(R.string.find_airpods_home_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_qs_find_radar),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    },
+                    onClick = navigateToFindAirPods
+                )
+                styledListItem(
+                    contentText = stringResource(R.string.automations_title),
+                    supportingText = stringResource(R.string.automations_home_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_qs_adaptive),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    },
+                    onClick = navigateToAutomations
+                )
             }
 
             Spacer(modifier = Modifier.padding(top = bottomPadding))

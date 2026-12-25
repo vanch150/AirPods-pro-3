@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.repository
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import me.kavishdevar.librepods.database.heartrate.HeartRateDao
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.database.heartrate.HeartRateSampleEntity
@@ -16,6 +18,13 @@ class HeartRateRepository(
         start: Instant,
         end: Instant,
     ): List<HeartRateSample> = dao.get(start, end).map { it.toSample() }
+
+    fun observe(
+        start: Instant,
+        end: Instant,
+    ): Flow<List<HeartRateSample>> = dao.observe(start, end).map { list ->
+        list.map { it.toSample() }
+    }
 
     private fun HeartRateSample.toEntity() = HeartRateSampleEntity(
         timestamp = timestamp,

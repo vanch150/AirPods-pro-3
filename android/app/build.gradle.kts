@@ -77,10 +77,13 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "me.kavishdevar.librepods"
+        applicationId = "me.kavishdevar.librepods.pixel"
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
     buildTypes {
         release {
@@ -116,11 +119,10 @@ android {
             dimension = "env"
             buildConfigField("Boolean", "PLAY_BUILD", "false")
         }
-        create("play") {
-            dimension = "env"
-            buildConfigField("Boolean", "PLAY_BUILD", "true")
-            versionNameSuffix = "-play"
-            minSdk = 36
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
         }
     }
     compileOptions {
@@ -146,7 +148,11 @@ android {
         checkGeneratedSources = false
     }
 
-    ndkVersion = "30.0.14904198"
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
+    ndkVersion = "30.0.16248370"
 
     flavorDimensions += "env"
 }
@@ -175,7 +181,6 @@ dependencies {
     implementation(libs.haze.glass.material3)
     implementation(libs.androidx.dynamicanimation)
     implementation(libs.androidx.compose.material.icons.core)
-    implementation(libs.billing)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.aboutlibraries.compose)
@@ -185,8 +190,6 @@ dependencies {
 //    implementation(libs.hilt.compiler)
     compileOnly(libs.libxposed.api)
     implementation(libs.libxposed.service)
-    implementation(libs.play.review)
-    implementation(libs.play.review.ktx)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
@@ -198,6 +201,7 @@ dependencies {
 //    compileOnly(files("../../../framework-classes.jar"))
     implementation(libs.androidx.healthconnect.client)
     implementation(libs.materialKolor.material3)
+    testImplementation("junit:junit:4.13.2")
 }
 
 aboutLibraries {
@@ -211,12 +215,11 @@ aboutLibraries {
 val releaseDir = rootProject.file("../release")
 
 tasks.register<Copy>("collectReleaseArtifacts") {
-    description = "Collects release APKs and AABs into a single directory."
+    description = "Collects release APKs into a single directory."
 
     dependsOn(
         "assembleFossDebug",
-        "assembleFossRelease",
-        "bundlePlayRelease"
+        "assembleFossRelease"
     )
 
     into(releaseDir)
@@ -225,7 +228,7 @@ tasks.register<Copy>("collectReleaseArtifacts") {
         include("*.apk")
         rename(
             ".*\\.apk",
-            "LibrePods-FOSS-v${appVersionName}-${appVersionCode}-release.apk"
+            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-release.apk"
         )
     }
 
@@ -233,11 +236,7 @@ tasks.register<Copy>("collectReleaseArtifacts") {
         include("*.apk")
         rename(
             ".*\\.apk",
-            "LibrePods-FOSS-v${appVersionName}-${appVersionCode}-debug.apk"
+            "LibrePods-Pixel-v${appVersionName}-${appVersionCode}-debug.apk"
         )
-    }
-
-    from(layout.buildDirectory.dir("outputs/bundle/playRelease")) {
-        include("*.aab")
     }
 }

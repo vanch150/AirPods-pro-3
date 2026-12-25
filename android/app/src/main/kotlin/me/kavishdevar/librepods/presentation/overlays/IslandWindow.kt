@@ -44,6 +44,9 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AirPodsSpec
+import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
@@ -78,7 +81,8 @@ class IslandWindow(
 
     private var currentAppSettings by mutableStateOf(appSettings)
 
-    private var name by mutableStateOf("[Test] AirPods Pro")
+    private var name by mutableStateOf("AirPods Pro 3")
+    private var spec by mutableStateOf(AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3))
     private var type by mutableStateOf(IslandType.CONNECTED)
     private var batteryLevel by mutableIntStateOf(70)
     private var reversed by mutableStateOf(false)
@@ -112,28 +116,33 @@ class IslandWindow(
             return
         }
 
+        val wasVisible = isVisible
+        composeView?.let { view ->
+            if (view.parent != null) {
+                try {
+                    windowManager.removeView(view)
+                } catch (e: Exception) {
+                    Log.w("IslandWindow", "Error removing view during context update: $e")
+                }
+            }
+        }
+        lifecycleOwner?.stop()
+        composeView = null
+        lifecycleOwner = null
+
         this.context = context
         this.usingAccessibilityService = context is LibrePodsAccessibilityService
         this.windowManager = context.getSystemService(WindowManager::class.java)
 
-        updateWindowParams(islandState)
-
-        composeView?.let { view ->
-            if (view.parent != null) {
-                windowManager.removeView(view)
-            }
-        }
-
-        setupComposeView()
-
-        if (composeView?.parent == null) {
+        if (wasVisible && islandState != IslandState.CLOSE) {
+            setupComposeView()
             val params = createLayoutParams(islandState)
             try {
                 lifecycleOwner?.start()
                 windowManager.addView(composeView, params)
                 composeView?.visibility = View.VISIBLE
             } catch (e: Exception) {
-                Log.e("IslandWindow", "Error adding overlay view: $e")
+                Log.e("IslandWindow", "Error re-adding overlay view: $e")
             }
         }
     }
@@ -186,6 +195,8 @@ class IslandWindow(
         adaptiveStrength: Int = this.adaptiveStrength,
         onAdaptiveStrengthChanged: (Int) -> Unit = this.onAdaptiveStrengthChanged,
 
+        spec: AirPodsSpec = this.spec,
+
         forcedState: IslandState? = null,
         keepOpen: Boolean = false
     ) {
@@ -193,7 +204,7 @@ class IslandWindow(
             Handler(Looper.getMainLooper()).post {
                 show(name, batteryLevel, type, reversed, otherDeviceName, onReverseAction,
                     openApp, showOffListeningMode, noiseControlModeValue, onNoiseControlModeChanged,
-                    adaptiveStrength, onAdaptiveStrengthChanged, forcedState, keepOpen)
+                    adaptiveStrength, onAdaptiveStrengthChanged, spec, forcedState, keepOpen)
             }
             return
         }
@@ -203,6 +214,7 @@ class IslandWindow(
         this.batteryLevel = batteryLevel
 
         this.name = name
+        this.spec = spec
         this.type = type
         this.reversed = reversed
         this.otherDeviceName = otherDeviceName
@@ -295,9 +307,12 @@ class IslandWindow(
                 LibrePodsTheme(
                     design = Design(
                         system = currentAppSettings.designSystem,
+                        iconStyle = currentAppSettings.iconStyle,
                         colorStyle = currentAppSettings.colorStyle,
+                        paletteStyle = currentAppSettings.paletteStyle,
                         overrideMaterialColor = currentAppSettings.overrideMaterialColor,
-                        contrastLevel = currentAppSettings.contrastLevel
+                        contrastLevel = currentAppSettings.contrastLevel,
+                        amoledMode = currentAppSettings.amoledMode
                     ),
                     accessibilitySettings = currentAppSettings.accessibilitySettings,
                     fontSettings = currentAppSettings.fontSettings,
@@ -326,8 +341,9 @@ class IslandWindow(
                         showOffListeningMode = showOffListeningMode,
                         noiseControlModeValue = noiseControlModeValue,
                         onNoiseControlModeChanged = this@IslandWindow.onNoiseControlModeChanged,
-                        adaptiveStrength = this@IslandWindow.adaptiveStrength,
-                        onAdaptiveStrengthChanged = this@IslandWindow.onAdaptiveStrengthChanged
+                        adaptiveStrength = adaptiveStrength,
+                        onAdaptiveStrengthChanged = this@IslandWindow.onAdaptiveStrengthChanged,
+                        spec = spec
                     )
                 }
             }

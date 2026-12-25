@@ -1,4 +1,5 @@
 #include <android/log.h>
+#include <cinttypes>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -123,7 +124,7 @@ static uintptr_t getModuleBase(const char *name) {
     while (fgets(line, sizeof(line), fp)) {
         if (strstr(line, name)) {
             base = strtoull(line, nullptr, 16);
-            LOGI("getModuleBase: found base at 0x%x", base);
+            LOGI("getModuleBase: found base at 0x%" PRIxPTR, base);
             break;
         }
     }

@@ -1,0 +1,694 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="app_description">Полный контроль над AirPods на Pixel без экосистемы Apple.</string>
+    <string name="app_widget_description">Точный заряд каждого наушника AirPods и кейса прямо на рабочем столе.</string>
+
+    <string name="accessibility">Спецвозможности</string>
+    <string name="tone_volume">Громкость системных звуков</string>
+    <string name="tone_volume_description">Настройка громкости звуковых сигналов, которые воспроизводят AirPods.</string>
+    <string name="tone_volume_above_recommended_description">Настройка громкости системных сигналов AirPods. Сейчас уровень выше рекомендуемого значения по умолчанию.</string>
+
+    <string name="audio">Звук</string>
+    <string name="adaptive_audio">Адаптивный звук</string>
+    <string name="customize_adaptive_audio">Настройка адаптивного звука</string>
+    <string name="adaptive_audio_description">Адаптивный звук подстраивается под обстановку вокруг, приглушая шум или пропуская важные звуки. Вы можете сделать его тише или прозрачнее.</string>
+    <string name="buds">Наушники</string>
+    <string name="case_alt">Кейс</string>
+    <string name="test">Тест</string>
+    <string name="name">Название</string>
+
+    <string name="listening_mode">Режим прослушивания</string>
+    <string name="off">Выкл</string>
+    <string name="transparency">Прозрачность</string>
+    <string name="adaptive">Адаптивный</string>
+    <string name="noise_cancellation">Шумоподавление</string>
+
+    <string name="press_and_hold_airpods">Нажатие и удержание</string>
+    <string name="press_and_hold_listening_mode_description">Удерживайте ножку наушника, чтобы переключаться между выбранными режимами прослушивания.</string>
+    <string name="head_gestures">Жесты головой</string>
+    <string name="left">Левый</string>
+    <string name="right">Правый</string>
+
+    <string name="conversation_awareness">Распознавание разговора</string>
+    <string name="conversation_awareness_description">Автоматически снижает громкость медиа и приглушает фоновый шум, когда вы начинаете говорить с собеседником.</string>
+    <string name="personalized_volume">Персональная громкость</string>
+    <string name="personalized_volume_description">Автоматически подстраивает громкость медиа под уровень окружающего шума.</string>
+    <string name="noise_cancellation_single_airpod">Шумоподавление в одном наушнике</string>
+    <string name="noise_cancellation_single_airpod_description">Разрешить включение шумоподавления, когда в ухе находится только один AirPod.</string>
+    <string name="volume_control">Управление громкостью</string>
+    <string name="volume_control_description">Регулируйте громкость свайпами вверх и вниз по сенсорной панели на ножке AirPods Pro.</string>
+
+    <string name="airpods_not_connected">AirPods не подключены</string>
+    <string name="airpods_not_connected_description">Подключите AirPods, чтобы открыть их настройки.</string>
+    <string name="back">Назад</string>
+    <string name="customizations">Персонализация</string>
+    <string name="relative_conversation_awareness_volume">Относительная громкость</string>
+    <string name="relative_conversation_awareness_volume_description">Снижает громкость в процентах от текущего уровня, а не от максимума.</string>
+    <string name="conversation_awareness_pause_music">Пауза при разговоре</string>
+    <string name="conversation_awareness_pause_music_description">Ставить воспроизведение на паузу, когда вы начинаете говорить.</string>
+
+    <string name="appwidget_text">Пример</string>
+    <string name="add_widget">Добавить виджет</string>
+    <string name="listening_mode_widget_description">Переключение режимов шумоподавления прямо с рабочего стола.</string>
+
+    <string name="island_connected_text">Подключено</string>
+    <string name="island_connected_remote_text">Подключено к ПК</string>
+    <string name="island_taking_over_text">Перехват аудио</string>
+    <string name="island_moved_to_remote_text">Переключено на ПК</string>
+    <string name="island_moved_to_other_device_text">Переключено на %1$s</string>
+    <string name="island_moved_to_other_device_reversed_text">Вернуть из уведомления</string>
+
+    <string name="head_tracking">Отслеживание головы</string>
+    <string name="head_gestures_details">Кивните, чтобы принять вызов, или покачайте головой, чтобы отклонить.</string>
+    <string name="general_settings_header">Основные</string>
+    <string name="qs_click_behavior_title">Действие плитки в шторке</string>
+    <string name="qs_click_behavior_dialog_desc">Открывать панель управления при нажатии.</string>
+    <string name="qs_click_behavior_cycle_desc">Переключать режимы по кругу при нажатии.</string>
+    <string name="developer_options_header">Для разработчиков</string>
+    <string name="more_settings_title">Открыть настройки AirPods</string>
+    <string name="more_settings_subtitle">Управление функциями и параметрами наушников</string>
+
+    <string name="ear_detection">Автообнаружение уха</string>
+    <string name="auto_play">Автовоспроизведение</string>
+    <string name="auto_pause">Автопауза</string>
+    <string name="troubleshooting">Диагностика</string>
+    <string name="troubleshooting_description">Сбор журналов для диагностики проблем с подключением AirPods</string>
+    <string name="collect_logs">Собрать логи</string>
+    <string name="saved_logs">Сохранённые логи</string>
+    <string name="no_logs_found">Сохранённых логов нет</string>
+
+    <string name="takeover_header">Правила автоподключения</string>
+    <string name="takeover_airpods_state">Подключаться к AirPods, когда их статус:</string>
+    <string name="takeover_disconnected">Не подключены</string>
+    <string name="takeover_disconnected_desc">Наушники не подключены ни к одному устройству</string>
+    <string name="takeover_idle">В ожидании</string>
+    <string name="takeover_idle_desc">Подключены к другому устройству, но звук не воспроизводится</string>
+    <string name="takeover_music">Воспроизводится медиа</string>
+    <string name="takeover_music_desc">На другом устройстве играет музыка или видео</string>
+    <string name="takeover_call">Идёт звонок</string>
+    <string name="takeover_call_desc">На другом устройстве активен голосовой вызов</string>
+    <string name="takeover_phone_state">Подключаться к AirPods, когда телефон:</string>
+    <string name="takeover_ringing_call">Принимает звонок</string>
+    <string name="takeover_ringing_call_desc">На телефон поступает входящий вызов</string>
+    <string name="takeover_media_start">Запускает медиа</string>
+    <string name="takeover_media_start_desc">На телефоне начинается воспроизведение аудио или видео</string>
+    <string name="undo">Отменить</string>
+
+    <string name="customize_transparency_mode_description">Тонкая настройка режима прозрачности AirPods Pro, чтобы лучше слышать происходящее вокруг.</string>
+    <string name="loud_sound_reduction_description">Снижение громких звуков уменьшает воздействие резких внешних шумов в режимах «Прозрачность» и «Адаптивный». Не работает при выключенном шумоподавлении.</string>
+    <string name="loud_sound_reduction">Снижение громких звуков</string>
+
+    <string name="call_controls">Управление вызовами</string>
+    <string name="automatically_connect">Подключаться автоматически</string>
+    <string name="automatically_connect_description">Если включено, AirPods будут сами подключаться к этому телефону. Если выключено — только когда он был последним подключённым устройством.</string>
+    <string name="sleep_detection">Пауза при засыпании</string>
+    <string name="off_listening_mode">Режим «Выключено»</string>
+    <string name="off_listening_mode_description">Добавляет в список режимов пункт «Выкл» (без работы микрофонов). В этом режиме защита от громких звуков неактивна.</string>
+
+    <string name="microphone">Микрофон</string>
+    <string name="microphone_mode">Выбор микрофона</string>
+    <string name="microphone_automatic">Автоматически</string>
+    <string name="microphone_always_right">Всегда правый</string>
+    <string name="microphone_always_left">Всегда левый</string>
+
+    <string name="answer_call">Ответить на звонок</string>
+    <string name="mute_unmute">Вкл./выкл. микрофон</string>
+    <string name="hang_up">Завершить вызов</string>
+    <string name="press_once">Одно нажатие</string>
+    <string name="press_twice">Двойное нажатие</string>
+
+    <string name="hearing_aid">Слуховой аппарат</string>
+    <string name="adjustments">Тонкая настройка</string>
+    <string name="swipe_to_control_amplification">Свайп для усиления</string>
+    <string name="swipe_amplification_description">В режиме прозрачности (когда медиа не играет) свайпы по ножке AirPods Pro будут менять усиление окружающих звуков.</string>
+    <string name="transparency_mode">Режим прозрачности</string>
+    <string name="customize_transparency_mode">Настройка прозрачности</string>
+
+    <string name="press_speed">Скорость нажатий</string>
+    <string name="press_speed_description">Настройте интервал для двойного и тройного нажатия на ножку AirPods.</string>
+    <string name="press_and_hold_duration">Длительность удержания</string>
+    <string name="press_and_hold_duration_description">Настройте, как долго нужно удерживать ножку AirPods для срабатывания.</string>
+    <string name="volume_swipe_speed">Скорость свайпов громкости</string>
+    <string name="volume_swipe_speed_description">Чтобы избежать случайных касаний, выберите минимальную паузу между свайпами.</string>
+
+    <string name="equalizer">Эквалайзер</string>
+    <string name="apply_eq_to">Применять эквалайзер к</string>
+    <string name="phone">Телефон</string>
+    <string name="media">Медиа</string>
+    <string name="band_label">Полоса %d</string>
+
+    <string name="default_option">По умолчанию</string>
+    <string name="slower">Медленнее</string>
+    <string name="slowest">Максимально медленно</string>
+    <string name="shorter">Короче</string>
+    <string name="shortest">Минимальная</string>
+    <string name="longer">Дольше</string>
+    <string name="longest">Максимально долго</string>
+    <string name="darker">Мягче</string>
+    <string name="brighter">Звонче</string>
+    <string name="less">Меньше</string>
+    <string name="more">Больше</string>
+
+    <string name="amplification">Усиление</string>
+    <string name="balance">Баланс</string>
+    <string name="tone">Тембр</string>
+    <string name="ambient_noise_reduction">Подавление фонового шума</string>
+    <string name="conversation_boost">Усиление речи</string>
+    <string name="conversation_boost_description">Фокусирует микрофоны AirPods Pro на собеседнике прямо перед вами, делая речь разборчивее.</string>
+    <string name="hearing_aid_description">AirPods используют результаты проверки слуха, чтобы повысить чёткость голосов и звуков вокруг.\n\nФункция предназначена для пользователей с лёгким и умеренным снижением слуха.</string>
+    <string name="media_assist">Усиление медиа</string>
+    <string name="media_assist_description">Использует аудиограмму для повышения разборчивости музыки, видео и звонков.</string>
+    <string name="adjust_media">Настроить музыку и видео</string>
+    <string name="adjust_calls">Настроить вызовы</string>
+
+    <string name="widget">Виджет</string>
+    <string name="show_phone_battery_in_widget">Заряд телефона в виджете</string>
+    <string name="show_phone_battery_in_widget_description">Отображать уровень заряда смартфона рядом с зарядом AirPods.</string>
+
+    <string name="popup_animations">Всплывающие окна</string>
+    <string name="show_bottom_sheet_popup">Нижняя всплывающая карточка</string>
+    <string name="show_bottom_sheet_popup_description">Показывать карточку подключения в нижней части экрана при открытии кейса.</string>
+    <string name="show_island_popup">Динамический остров</string>
+    <string name="show_island_popup_description">Показывать компактное окно вверху экрана при подключении и перехвате звука.</string>
+    <string name="conversation_awareness_volume">Громкость при разговоре</string>
+
+    <string name="quick_settings_tile">Плитка в шторке</string>
+    <string name="open_dialog_for_controlling">Открывать панель управления</string>
+    <string name="open_dialog_for_controlling_description">Если включено — нажатие на плитку «Режимы AirPods» открывает компактную панель управления. Если выключено — сразу переключает режим по кругу.</string>
+    <string name="disconnect_when_not_wearing">Отключать звук, когда не в ушах</string>
+    <string name="disconnect_when_not_wearing_description">Управление из приложения сохранится, но аудиопоток вернётся на динамик телефона.</string>
+
+    <string name="advanced_options">Расширенные настройки</string>
+    <string name="set_identity_resolving_key">Задать ключ IRK</string>
+    <string name="set_identity_resolving_key_description">Ручной ввод ключа IRK для распознавания случайных BLE-адресов AirPods</string>
+    <string name="set_encryption_key">Задать ключ шифрования</string>
+    <string name="set_encryption_key_description">Ручной ввод ENC_KEY для расшифровки BLE-пакетов кейса и наушников</string>
+    <string name="use_alternate_head_tracking_packets">Альтернативные пакеты гироскопа</string>
+    <string name="use_alternate_head_tracking_packets_description">Включите, если жесты головой не срабатывают на вашей прошивке.</string>
+    <string name="act_as_an_apple_device">Режим устройства Apple</string>
+    <string name="act_as_an_apple_device_description">Открывает мультипоинт и расширенные функции спецвозможностей (настройка прозрачности, слуховой аппарат, снижение громких звуков).</string>
+    <string name="act_as_an_apple_device_warning">Экспериментальная функция. Одновременно можно подключить до двух устройств.</string>
+    <string name="reset_hook_offset">Сбросить смещение хука</string>
+    <string name="reset_hook_offset_description">Текущее смещение будет очищено и потребуется повторная настройка. Продолжить?</string>
+    <string name="reset">Сбросить</string>
+    <string name="hook_offset_reset_success">Смещение сброшено. Переход к настройке…</string>
+    <string name="hook_offset_reset_failure">Не удалось сбросить смещение</string>
+    <string name="irk_set_success">Ключ IRK успешно сохранён</string>
+    <string name="encryption_key_set_success">Ключ шифрования успешно сохранён</string>
+    <string name="irk_hex_value">IRK в формате Hex</string>
+    <string name="enc_key_hex_value">ENC_KEY в формате Hex</string>
+    <string name="enter_irk_hex">Введите 16-байтный IRK в виде Hex-строки (32 символа):</string>
+    <string name="enter_enc_key_hex">Введите 16-байтный ENC_KEY в виде Hex-строки (32 символа):</string>
+    <string name="must_be_32_hex_chars">Требуется ровно 32 шестнадцатеричных символа</string>
+    <string name="error_converting_hex">Ошибка преобразования Hex:</string>
+    <string name="found_offset_restart_bluetooth">Перезапустите Bluetooth для применения изменений</string>
+
+    <string name="digital_assistant">Голосовой ассистент</string>
+    <string name="on">Вкл</string>
+    <string name="camera_remote">Пульт камеры</string>
+    <string name="camera_control">Управление камерой</string>
+    <string name="camera_control_description">Делайте фото и запускайте запись видео одним нажатием или удержанием ножки AirPods. При выборе одного нажатия жесты медиа будут недоступны, а при удержании — переключение режимов и ассистент.</string>
+    <string name="camera_control_app_description">Задать свой пакет приложения камеры</string>
+    <string name="set_custom_camera_package">Указать пакет камеры</string>
+    <string name="enter_custom_camera_package">Введите идентификатор пакета приложения камеры:</string>
+    <string name="custom_camera_package">Пакет приложения камеры</string>
+    <string name="custom_camera_package_set_success">Пакет камеры сохранён</string>
+    <string name="app_listener_service_label">Отслеживание приложений</string>
+    <string name="app_listener_service_description">Служба LibrePods Pixel для автоматизации режимов по приложениям, пульта камеры и интерактивного «Острова».</string>
+
+    <string name="open_source_licenses">Лицензии открытого ПО</string>
+    <string name="hearing_test">Обновить проверку слуха</string>
+    <string name="update_hearing_test">Обновить данные аудиограммы</string>
+    <string name="att_manager_is_null_try_reconnecting">ATT-менеджер недоступен. Попробуйте переподключить наушники.</string>
+    <string name="permissions_required">Для работы приложения требуются указанные ниже разрешения.</string>
+    <string name="shake_your_head_or_nod">Кивните или покачайте головой!</string>
+    <string name="root_access_required">Требуются права Root</string>
+    <string name="this_app_needs_root_access_to_hook_onto_the_bluetooth_library">Приложению нужен доступ к Bluetooth-библиотеке через Xposed.</string>
+    <string name="root_access_denied">Доступ Root отклонён.</string>
+    <string name="troubleshooting_steps">Шаги диагностики</string>
+    <string name="hearing_test_value_instruction">Введите значения снижения слуха в дБ ПС (dB HL)</string>
+
+    <string name="about">О приложении</string>
+    <string name="model_name">Модель</string>
+    <string name="model_number">Номер модели</string>
+    <string name="serial_number">Серийный номер</string>
+    <string name="version">Версия</string>
+
+    <string name="hearing_health">Защита слуха</string>
+    <string name="hearing_protection">Защита слуха</string>
+    <string name="workspace_use">Ограничение громкости</string>
+    <string name="ppe">Защита EN 352 (82 дБА)</string>
+    <string name="workspace_use_description">Ограничивает максимальную громкость медиа безопасным порогом 82 дБА по стандарту EN 352, защищая слух при долгом прослушивании.</string>
+    <string name="environmental_noise">Окружающий шум</string>
+    <string name="reconnect_to_last_device">Переподключиться к последнему устройству</string>
+    <string name="disconnect">Отключить</string>
+
+    <string name="listening_mode_off_description">Отключает шумоподавление и прозрачность</string>
+    <string name="listening_mode_transparency_description">Пропускает окружающие звуки без искажений</string>
+    <string name="listening_mode_adaptive_description">Плавно подстраивает подавление под шум вокруг</string>
+    <string name="listening_mode_noise_cancellation_description">Максимально блокирует внешний шум</string>
+
+    <string name="unlock_advanced_features">Расширенные функции</string>
+    <string name="buy_price">%s</string>
+    <string name="restore_purchases">Восстановить</string>
+    <string name="ear_detection_description">Автоматически ставит воспроизведение на паузу, когда вы вынимаете наушники, и продолжает, когда надеваете их снова.</string>
+    <string name="battery">Заряд</string>
+    <string name="battery_description">Точный заряд каждого наушника и кейса в приложении, плитке и уведомлении.</string>
+    <string name="listening_mode_description">Переключение режимов из приложения, шторки и виджета.</string>
+    <string name="advanced_device_settings">Расширенные параметры</string>
+    <string name="advanced_device_settings_description">Персональная громкость, адаптивный звук, пауза при засыпании и спецвозможности.</string>
+    <string name="automatic_connection">Автоподключение</string>
+    <string name="automatic_connection_description">Тонкая настройка автоматического подключения AirPods.</string>
+    <string name="customizations_description">Дополнительные настройки интерфейса, виджетов и шторки.</string>
+    <string name="support_the_development">О проекте</string>
+    <string name="support_development_description">LibrePods — проект с открытым исходным кодом.</string>
+    <string name="feature_availability_disclaimer">Доступность отдельных функций зависит от модели AirPods и версии прошивки.</string>
+
+    <string name="contact">Связь</string>
+    <string name="email">Почта</string>
+    <string name="discord">Discord</string>
+    <string name="github_issues">GitHub</string>
+    <string name="version_code">Код сборки</string>
+    <string name="build_type">Тип сборки</string>
+    <string name="no">Нет</string>
+    <string name="yes">Да</string>
+    <string name="settings">Настройки</string>
+    <string name="requires_xposed">требует Xposed</string>
+    <string name="bypass_compatibility_check">Пропустить проверку совместимости</string>
+    <string name="bypass_compatiblity_check_confirmation">Вы уверены, что устройство поддерживает работу нативно или через Xposed?</string>
+    <string name="not_supported">Проверка совместимости</string>
+    <string name="check_the_repository_for_more_info">Некоторые версии Android ограничивают работу Bluetooth-стека без Root/Xposed.\n\nНативная работа без Root поддерживается на:\n• Google Pixel с Android 16 (мартовское обновление и новее)\n• Google Pixel на Android 17 (Pixel 11 и новее)\n• Устройствах OnePlus / Oppo с Android 16+</string>
+    <string name="name_your_own_price">Свободная сборка</string>
+    <string name="compatibility_play_dialog_confirmation">Устройство может требовать Android 16/17 или модуль Xposed. Подтвердите продолжение.</string>
+    <string name="type_ok_to_continue">Введите «%s» для продолжения</string>
+    <string name="proceed">Продолжить</string>
+    <string name="read_compatibility_requirements">Требования совместимости прочитаны.</string>
+
+    <string name="device_info">Об устройстве</string>
+    <string name="build_id">Номер сборки</string>
+    <string name="manufacturer">Производитель</string>
+    <string name="free_features">Базовые функции</string>
+    <string name="advanced_features">Расширенные функции</string>
+    <string name="digital_assistant_on_long_press">Ассистент по удержанию</string>
+    <string name="digital_assistant_on_long_press_description">Вызывать голосового ассистента длительным нажатием на ножку AirPods Pro.</string>
+    <string name="customizations_unavailable">Подключите AirPods хотя бы один раз для доступа к параметрам.</string>
+    <string name="xposed_available">Xposed доступен</string>
+    <string name="app_enabled_in_xposed">Модуль активен в Xposed</string>
+    <string name="subject">Тема</string>
+    <string name="describe_your_issue">Опишите проблему</string>
+
+    <string name="optimized_charging">Оптимизированная зарядка</string>
+    <string name="optimized_charging_description">AirPods изучают ваш режим дня и ограничивают заряд до оптимального уровня, чтобы продлить срок службы аккумулятора.\nМожет не поддерживаться на старых прошивках.</string>
+    <string name="enable_app_in_xposed_or_update_device">Обновите систему до Android 16/17 или активируйте модуль в Xposed.</string>
+    <string name="play_foss_premium_banner">Открытая сборка LibrePods Pixel без ограничений (%1$d).</string>
+
+    <string name="custom">Свой</string>
+    <string name="recommended">Рекомендуется</string>
+    <string name="appearance">Оформление</string>
+    <string name="material3e">Material 3 Expressive</string>
+    <string name="update_m3e_description">Оформление Material 3 Expressive с динамической палитрой Monet и шрифтом Roboto Flex Expressive.</string>
+    <string name="update_equalizer_description">Доступно на прошивках AirPods с поддержкой пользовательского эквалайзера.</string>
+    <string name="what_s_new">Что нового</string>
+    <string name="reconnecting">Переподключение…</string>
+    <string name="tap_to_reconnect">Нажмите для переподключения</string>
+    <string name="permissions">Разрешения</string>
+    <string name="privacy_policy">Приватность</string>
+    <string name="i_agree">Продолжить</string>
+
+    <string name="recorder">Диктофон</string>
+    <string name="recordings">Записи</string>
+    <string name="recorder_description">Запись голоса через микрофон AirPods в высоком качестве.</string>
+    <string name="heart_rate">Пульс</string>
+
+    <string name="system">Как в системе</string>
+    <string name="light">Светлая</string>
+    <string name="dark">Тёмная</string>
+    <string name="design_system">Стиль интерфейса</string>
+    <string name="apple_design">Apple (iOS)</string>
+    <string name="apple">Apple (iOS)</string>
+    <string name="connecting">Подключение…</string>
+    <string name="devices">Устройства</string>
+    <string name="configure_widget">Настроить виджет</string>
+    <string name="welcome_to_appname">Добро пожаловать в</string>
+
+    <string name="contact_email_supporting_text">Связаться с автором оригинала по почте.</string>
+    <string name="contact_discord_supporting_text">Сообщество пользователей LibrePods.</string>
+    <string name="contact_github_supporting_text">Исходный код и трекер задач на GitHub.</string>
+    <string name="error_opening_discord_invite">Не удалось открыть ссылку Discord</string>
+    <string name="error_opening_github_link">Не удалось открыть ссылку GitHub</string>
+
+    <string name="scanMode">Режим сканирования</string>
+    <string name="ble_settings">Настройки BLE-сканирования</string>
+    <string name="do_not_change">Меняйте эти параметры, только если точно понимаете их влияние на автономность.</string>
+    <string name="low_power">Экономичный</string>
+    <string name="ble_scan_mode_low_power_description">Минимальный расход батареи</string>
+    <string name="balanced">Сбалансированный</string>
+    <string name="ble_scan_mode_balanced_description">Оптимальный баланс скорости отклика и расхода заряда</string>
+    <string name="low_latency">Минимальная задержка</string>
+    <string name="ble_scan_mode_low_latency_description">Мгновенный отклик, повышенный расход батареи</string>
+    <string name="enable_debug_mode">Режим отладки</string>
+    <string name="ble_report_delay_description">Значение больше 0 включает пакетную обработку BLE-пакетов для экономии заряда.</string>
+    <string name="ble_report_delay">Задержка отчётов (мс)</string>
+
+    <string name="interval">Интервал</string>
+    <string name="heart_rate_interval_description">Частота замеров пульса датчиком AirPods</string>
+    <string name="no_heart_rate_data">За выбранный период данных о пульсе пока нет</string>
+    <string name="one_second">1 секунда</string>
+    <string name="one_minute">1 минута</string>
+    <string name="permission_healthconnect">Запись пульса в Health Connect</string>
+    <string name="permission_description_healthconnect">Позволяет сохранять замеры пульса с AirPods Pro 3 в системное хранилище Health Connect.</string>
+    <string name="required_permissions">Обязательные разрешения</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="permission_description_bluetooth">Необходимо для связи с AirPods, показа заряда и переключения режимов.</string>
+    <string name="optional_permissions">Дополнительные разрешения</string>
+    <string name="notifications">Уведомления</string>
+    <string name="permission_description_notification">Панель заряда и режимов в шторке, оповещения о низком заряде и высоком пульсе.</string>
+    <string name="permission_description_phone">Приём и отклонение звонков жестами головы.</string>
+    <string name="permission_overlay">Поверх других окон</string>
+    <string name="permission_description_overlay">Всплывающая карточка при открытии кейса и Динамический остров.</string>
+
+    <string name="swipe_anywhere_to_go_back">Жест «Назад» из любой точки экрана</string>
+    <string name="use_highest_refresh_rate">Максимальная частота экрана (120 Гц)</string>
+    <string name="debug_mode_description">Показывает диагностические пакеты и дополнительные инструменты.</string>
+    <string name="interaction">Жесты и экран</string>
+
+    <string name="heart_rate_monitoring">Мониторинг пульса</string>
+    <string name="hrm_alert_description">Отправляет уведомление, если пульс превышает заданный порог. Расходует больше заряда.</string>
+    <string name="heart_rate_alert">Оповещение о высоком пульсе</string>
+    <string name="heart_rate_alert_threshold">Порог срабатывания</string>
+    <string name="call_rejected">Вызов отклонён</string>
+    <string name="call_accepted">Вызов принят</string>
+    <string name="waiting_ellipsis">Ожидание сигнала…</string>
+    <string name="service_running">Фоновая служба активна</string>
+    <string name="foreground_notification_description">Системное уведомление службы. Можно скрыть в настройках канала по нажатию.</string>
+    <string name="foreground_service_status">Статус фоновой службы</string>
+    <string name="high_heart_rate_notification_text">Пульс превысил заданный порог (сейчас: %d уд/мин).</string>
+    <string name="high_heart_rate">Высокий пульс</string>
+    <string name="hrm_alert_warning">Оповещение не учитывает физическую нагрузку и носит исключительно информационный характер (не является медицинским диагнозом).</string>
+    <string name="heart_rate_alerts_disabled_warning">Оповещения приостановлены до повторного подключения или запуска мониторинга пульса.</string>
+
+    <string name="differentiate_without_color">Различать без цвета</string>
+    <string name="fon">Шрифт</string>
+    <string name="font">Шрифт</string>
+    <string name="inter">Inter</string>
+    <string name="roboto_flex_expressive">Roboto Flex Expressive (Pixel)</string>
+    <string name="roboto_flex">Roboto Flex</string>
+    <string name="text_scale">Масштаб текста</string>
+    <string name="font_scale">Масштаб шрифта</string>
+
+    <string name="island_settings">Динамический остров</string>
+    <string name="accessibility_service_description">Авто-режимы по приложениям, пульт камеры и интерактивный Динамический остров.</string>
+    <string name="size_and_position">Размер и положение</string>
+    <string name="press_and_hold">Удержание</string>
+    <string name="customize">Внешний вид</string>
+    <string name="open_something">Открыть %s</string>
+    <string name="tap_to_expand">Нажатие — раскрыть</string>
+    <string name="tap_to_open_something">Нажатие — открыть %s</string>
+    <string name="expand">Раскрыть</string>
+    <string name="keep_compact_island_visible">Оставлять компактный остров на экране</string>
+    <string name="island_accessibility_service_needed">Для взаимодействия с островом в строке состояния требуется служба спецвозможностей.</string>
+    <string name="accessibility_service">Служба спецвозможностей</string>
+    <string name="available">Активна</string>
+    <string name="not_available">Выключена</string>
+
+    <string name="battery_style">Индикатор заряда</string>
+    <string name="don_t_show">Не показывать</string>
+    <string name="ring">Кольцо</string>
+    <string name="text">Цифры</string>
+    <string name="both">Кольцо и цифры</string>
+    <string name="hide_island">Скрыть остров</string>
+    <string name="show_island">Показать остров</string>
+    <string name="border_width">Толщина рамки</string>
+    <string name="border_radius">Скругление углов</string>
+    <string name="horizontal_offset">Сдвиг по горизонтали</string>
+    <string name="vertical_offset">Сдвиг по вертикали</string>
+    <string name="height">Высота</string>
+    <string name="width">Ширина</string>
+    <string name="listening_mode_controls">Кнопки режимов прослушивания</string>
+    <string name="long_press_to_open_something">Удержание — открыть %s</string>
+    <string name="font_size">Размер шрифта</string>
+    <string name="default_style">Вид по умолчанию</string>
+    <string name="expanded">Развёрнутый</string>
+    <string name="compact">Компактный</string>
+    <string name="opacity">Непрозрачность</string>
+    <string name="monochrome">Монохромный</string>
+    <string name="icon">Значок</string>
+    <string name="image">Фото</string>
+    <string name="cancel">Отмена</string>
+
+    <string name="reset_app_settings">Сбросить настройки приложения</string>
+    <string name="reset_app_settings_description">Все параметры приложения (оформление, шторка, автоматизации, остров и сохранённые геометки) будут сброшены к значениям по умолчанию.</string>
+    <string name="reset_island_settings">Сбросить настройки «Острова»</string>
+    <string name="mute_unmute_notice">Отключение микрофона с ножки AirPods во время звонка может не работать из-за ограничений Bluetooth-стека Android.</string>
+    <string name="compatibility_check_bypassed">Проверка совместимости отключена. Продолжаем работу.</string>
+    <string name="not_compatible_update">Ваше тестовое устройство не входит в список нативных профилей Android 17.</string>
+    <string name="not_compatible_description">Нативная работа без Root поддерживается на:\n• Google Pixel с Android 16 (мартовское обновление+) и Android 17 (Pixel 11)\n• OnePlus и Oppo с Android 16+\n• Других устройствах с Android 17+\n\nНа тестовом телефоне можно пропустить эту проверку кнопкой ниже.</string>
+
+    <string name="eq_low">Низы</string>
+    <string name="eq_mid">Середина</string>
+    <string name="eq_high">Верхи</string>
+
+    <string name="app_color">Цветовая палитра</string>
+    <string name="wallpaper">Цвета обоев (Monet)</string>
+    <string name="icons">Набор значков</string>
+    <string name="material_symbols">Material Symbols (Pixel)</string>
+    <string name="blur_style">Стиль размытия</string>
+    <string name="blur_style_ultra_thin">Ультратонкое</string>
+    <string name="blur_style_thin">Лёгкое</string>
+    <string name="blur_style_regular">Стандартное</string>
+    <string name="blur_style_thick">Плотное</string>
+    <string name="blur_style_ultra_thick">Максимальное</string>
+    <string name="use_progressive_blur_for_top_bar">Плавное размытие верхней панели</string>
+    <string name="color">Цвета и тема</string>
+    <string name="blur_and_glass_effects">Размытие и эффект стекла</string>
+    <string name="blur_content_behind_top_bar">Размывать контент под заголовком</string>
+    <string name="black_background">Чисто-чёрный фон (AMOLED)</string>
+    <string name="black_background_description">Заменяет тональный тёмный фон Pixel на чисто-чёрный #000000 в тёмной теме.</string>
+    <string name="palette_style">Характер палитры</string>
+    <string name="battery_not_available">Нет данных о заряде</string>
+    <string name="not_connected">Не подключены</string>
+    <string name="hue">Оттенок</string>
+    <string name="saturation">Насыщенность</string>
+    <string name="lightness">Яркость</string>
+    <string name="contrast">Контрастность</string>
+    <string name="connect">Подключить</string>
+
+    <string name="show_prox_card">Показать карточку</string>
+    <string name="hide_prox_card">Скрыть карточку</string>
+    <string name="use_video_loop">Плавная 3D-анимация кейса</string>
+    <string name="proximity_card">Всплывающая карточка</string>
+    <string name="proximity_card_description">Появляется, когда вы открываете крышку кейса рядом со смартфоном.</string>
+    <string name="show_connect_button">Показывать кнопку подключения</string>
+    <string name="overlay_settings">Всплывающие окна</string>
+    <string name="island_popup">Динамический остров</string>
+    <string name="island_popup_description">Появляется, когда вы надеваете AirPods. Можно сворачивать в компактную капсулу или скрывать автоматически.</string>
+    <string name="more_settings">Дополнительные параметры</string>
+    <string name="overlay_more_settings_description">Настройка размеров, положения, оформления и поведения всплывающих окон.</string>
+
+    <string name="always_connect_when_disconnected">Подключать, если наушники свободны</string>
+    <string name="always_connect_when_disconnected_description">Автоматически подключать AirPods к этому телефону, если они ни к чему не подключены.</string>
+    <string name="prox_connect_on_phone">Правила для звонков</string>
+    <string name="prox_connect_on_phone_description">Выберите, в каких случаях автоматически перехватывать AirPods при входящем звонке.</string>
+    <string name="prox_connect_on_media">Правила для медиа</string>
+    <string name="prox_connect_on_media_description">Выберите, когда автоматически перехватывать AirPods при запуске музыки или видео.</string>
+    <string name="prox_disconnected_label">Не подключены ни к одному устройству</string>
+    <string name="prox_idle_label">Подключены к другому устройству, но простаивают</string>
+    <string name="prox_music_label">На другом устройстве играет медиа</string>
+    <string name="prox_connect_settings">Настройка автоперехвата</string>
+    <string name="require_both_buds_in_case">Показывать, только когда оба наушника в кейсе</string>
+    <string name="show_close_button">Показывать кнопку закрытия</string>
+    <string name="angular_velocity">Угловая скорость (гироскоп)</string>
+    <string name="test_head_gestures">Проверить жесты головой</string>
+
+    <!-- LibrePods Pixel additions -->
+    <string name="about_project_title">LibrePods Pixel</string>
+    <string name="about_project_credits">Форк с интерфейсом Material 3 Expressive, динамическими плитками шторки, локальным поиском и русской локализацией для Pixel и AirPods Pro 3. На базе LibrePods (Kavish Devar, GPLv3).</string>
+    <string name="package_id_label">Идентификатор пакета</string>
+    <string name="upstream_section_title">Исходный код и лицензии</string>
+    <string name="upstream_repo_title">Оригинальный репозиторий LibrePods</string>
+    <string name="upstream_repo_desc">Открыть github.com/librepods-org/librepods</string>
+
+    <string name="grant_all">Выдать все</string>
+    <string name="posture_alert">Контроль осанки</string>
+    <string name="gesture_yes_detected">Распознан кивок («Да»)</string>
+    <string name="gesture_no_detected">Распознан жест «Нет»</string>
+    <string name="bpm_unit">уд/мин</string>
+    <string name="hr_history_title">История пульса</string>
+    <string name="hr_range_15m">15 мин</string>
+    <string name="hr_range_1h">1 час</string>
+    <string name="hr_range_24h">24 часа</string>
+    <string name="hr_range_7d">7 дней</string>
+    <string name="hr_stat_min">Мин.</string>
+    <string name="hr_stat_avg">Средн.</string>
+    <string name="hr_stat_max">Макс.</string>
+
+    <string name="glass_effects">Эффекты стекла и прозрачности</string>
+    <string name="reduce_transparency">Уменьшить прозрачность</string>
+    <string name="increase_contrast">Повысить контрастность</string>
+    <string name="show_borders">Показывать контуры</string>
+
+    <string name="enable_hearing_aid_title">Включить слуховой аппарат</string>
+    <string name="enable_hearing_aid_message">Включение режима слухового аппарата отключит адаптацию наушников и тонкую настройку прозрачности.</string>
+    <string name="enable_action">Включить</string>
+    <string name="delete_action">Удалить</string>
+    <string name="start_recording">Начать запись</string>
+    <string name="stop_recording">Остановить запись</string>
+
+    <string name="palette_tonal_spot">Тональная (Pixel)</string>
+    <string name="palette_neutral">Нейтральная</string>
+    <string name="palette_vibrant">Насыщенная</string>
+    <string name="palette_expressive">Выразительная</string>
+    <string name="palette_rainbow">Радужная</string>
+    <string name="palette_fruit_salad">Контрастная</string>
+    <string name="palette_monochrome">Монохромная</string>
+    <string name="palette_fidelity">Точная</string>
+    <string name="palette_content">По контенту</string>
+
+    <string name="privacy_overview_title">Полностью локально и приватно</string>
+    <string name="privacy_overview_body">LibrePods Pixel — полностью открытая сборка без телеметрии, аналитики, рекламы, трекеров и модулей оплаты Google Play.</string>
+    <string name="privacy_local_data_title">Все данные остаются на смартфоне</string>
+    <string name="privacy_local_data_body">Настройки AirPods, история пульса, правила автоматизаций и опциональные координаты последнего отключения хранятся исключительно на вашем Pixel.</string>
+    <string name="privacy_open_source_title">Открытый исходный код (GPLv3)</string>
+    <string name="privacy_open_source_body">Создано на базе открытого проекта LibrePods от Kavish Devar и сообщества разработчиков.</string>
+
+    <string name="battery_prefix_left">Л</string>
+    <string name="battery_prefix_right">П</string>
+    <string name="battery_prefix_case">К</string>
+
+    <!-- Quick Settings & Shade -->
+    <string name="qs_tile_panel_label">Режимы AirPods</string>
+    <string name="qs_tile_cycle_label">Режимы · цикл</string>
+    <string name="qs_tile_cycle_subtitle">Нажмите для смены</string>
+    <string name="qs_tile_takeover_label">Перехват AirPods</string>
+    <string name="qs_tile_takeover_subtitle">Вернуть звук на Pixel</string>
+    <string name="qs_tile_takeover_nearby">Рядом · перехватить</string>
+    <string name="qs_tile_battery_label">Заряд AirPods</string>
+    <string name="qs_tile_conversation_label">Разговор</string>
+    <string name="qs_tile_hearing_protection_label">Защита 82 дБ</string>
+    <string name="qs_tile_protection_on">82 дБА · Вкл</string>
+    <string name="qs_tile_find_label">Поиск AirPods</string>
+    <string name="qs_tile_find_rssi">Рядом · %d дБм</string>
+    <string name="qs_tile_find_saved_pin">Точка на карте</string>
+    <string name="qs_tile_find_radar">BLE-радар</string>
+
+    <string name="qs_mode_off_short">Выкл</string>
+    <string name="qs_mode_anc_short">Шумодав</string>
+    <string name="qs_mode_transparency_short">Прозрачность</string>
+    <string name="qs_mode_adaptive_short">Адаптивный</string>
+
+    <string name="qs_status_nearby">Рядом</string>
+    <string name="qs_status_disconnected">Отключены</string>
+    <string name="qs_status_no_data">Нет данных</string>
+
+    <string name="qs_sheet_disconnected_hint">AirPods сейчас не подключены к этому смартфону. Нажмите ниже, чтобы перехватить их с ПК или другого устройства.</string>
+    <string name="qs_takeover_button">Перехватить</string>
+    <string name="adaptive_less_noise">Тише (больше подавления)</string>
+    <string name="adaptive_more_noise">Слышнее окружение</string>
+
+    <string name="qs_settings_title">Шторка и плитки Pixel</string>
+    <string name="qs_settings_home_subtitle">7 динамических плиток 1×1 / 2×1, панель управления и уведомление</string>
+    <string name="qs_preview_sheet_button">Открыть быструю панель управления</string>
+    <string name="qs_preview_short">Панель</string>
+    <string name="qs_behavior_section">Поведение шторки и уведомлений</string>
+    <string name="qs_show_battery_subtitle">Заряд в подзаголовке плитки</string>
+    <string name="qs_show_battery_subtitle_desc">Показывать Л / П / К на широких плитках 2×1 в реальном времени.</string>
+    <string name="qs_shade_notification_toggle">Панель в шторке уведомлений</string>
+    <string name="qs_shade_notification_desc">Постоянное тихое уведомление с зарядом и кнопками режимов.</string>
+    <string name="low_battery_alert_channel">Низкий заряд AirPods</string>
+    <string name="low_battery_alert_toggle">Уведомлять о разряде</string>
+    <string name="low_battery_alert_toggle_desc">Присылать оповещение, когда заряд любого наушника опустится ниже порога.</string>
+    <string name="low_battery_threshold_label">Порог уведомления о разряде</string>
+    <string name="low_battery_alert_title">Низкий заряд %1$s</string>
+    <string name="low_battery_alert_body">Уровень заряда наушника опустился до %1$d%%.</string>
+
+    <string name="qs_catalog_title">Динамические плитки шторки</string>
+    <string name="qs_catalog_subtitle">Каждая плитка подстраивается под размеры 1×1 (динамическая иконка состояния) и 2×1 (подпись и актуальный статус) на Pixel. Добавьте нужные в одно нажатие:</string>
+    <string name="qs_add_tile_button">Добавить</string>
+    <string name="qs_tile_added_toast">Плитка «%1$s» добавлена в шторку</string>
+    <string name="qs_tile_already_added_toast">Плитка «%1$s» уже есть в шторке</string>
+    <string name="qs_catalog_panel_desc">1×1: иконка активного режима · 2×1: режим и заряд Л/П/К. Нажатие открывает быструю панель.</string>
+    <string name="qs_catalog_cycle_desc">Мгновенная смена режима по кругу в одно нажатие без открытия панели.</string>
+    <string name="qs_catalog_takeover_desc">Перехват AirPods с Windows-ПК на Pixel в одно нажатие; при подключении показывает заряд.</string>
+    <string name="qs_catalog_battery_desc">1×1: круговая шкала с цифрами заряда · 2×1: Л / П и кейс (работает и по BLE).</string>
+    <string name="qs_catalog_conversation_desc">Быстрый переключатель распознавания разговора.</string>
+    <string name="qs_catalog_protection_desc">Быстрое включение и отключение лимита громкости EN 352 (82 дБА).</string>
+    <string name="qs_catalog_find_desc">Запуск BLE-радара и последней геоточки прямо из шторки.</string>
+
+    <!-- Local Find AirPods -->
+    <string name="find_airpods">Поиск AirPods</string>
+    <string name="find_airpods_home_subtitle">BLE-радар «теплее/холоднее», звук и точка отключения</string>
+    <string name="find_unknown_airpods">AirPods</string>
+    <string name="find_radar_scanning">Поиск BLE-маячка…</string>
+    <string name="find_radar_hint">Откройте крышку кейса или пройдитесь по комнате, чтобы Pixel поймал BLE-сигнал.</string>
+    <string name="find_proximity_here">Очень близко (до 1 м)</string>
+    <string name="find_proximity_near">Рядом (1–3 м)</string>
+    <string name="find_proximity_warm">Теплее (3–7 м)</string>
+    <string name="find_proximity_far">Далеко (&gt; 7 м)</string>
+    <string name="find_source_buds">Сигнал от наушников: %1$s</string>
+    <string name="find_source_case">Сигнал от зарядного кейса: %1$s</string>
+    <string name="find_source_nearby_case">Найден маячок зарядного кейса Apple</string>
+    <string name="find_source_nearby_apple">Найден BLE-маячок устройства Apple</string>
+    <string name="find_sound_title">Звуковой сигнал</string>
+    <string name="find_sound_connected_desc">Воспроизводит нарастающий звуковой маячок через подключённые AirPods, чтобы найти их в комнате или сумке.</string>
+    <string name="find_sound_disconnected_desc">Подключите наушники, чтобы подать звуковой сигнал на динамики AirPods.</string>
+    <string name="find_play_sound">Подать сигнал</string>
+    <string name="find_stop_sound">Остановить</string>
+    <string name="find_settings_section">Параметры поиска</string>
+    <string name="find_radar_haptics">Виброотклик приближения</string>
+    <string name="find_radar_haptics_desc">Частота мягких виброимпульсов ускоряется по мере приближения к AirPods.</string>
+    <string name="find_save_location_toggle">Запоминать место отключения</string>
+    <string name="find_save_location_desc">По желанию сохраняет локальные GPS-координаты телефона в момент разрыва Bluetooth.</string>
+    <string name="find_last_location_title">Последняя точка на карте</string>
+    <string name="find_save_now">Сохранить сейчас</string>
+    <string name="find_no_saved_location">Сохранённых точек пока нет. Включите переключатель выше, чтобы запоминать место последнего отключения.</string>
+    <string name="find_open_in_maps">Открыть на карте</string>
+    <string name="find_location_saved_toast">Геоточка сохранена</string>
+    <string name="find_location_unavailable_toast">Не удалось получить координаты</string>
+    <string name="find_no_maps_app">На устройстве не найдено приложение карт</string>
+    <string name="find_coords_format">%1$s, %2$s (±%3$d м)</string>
+    <string name="find_bg_location_title">Разрешите геолокацию в фоне</string>
+    <string name="find_bg_location_desc">Чтобы координаты отключения сохранялись при выключенном экране, выберите «Разрешить в любом режиме» в настройках разрешений.</string>
+    <string name="open_app_settings">Открыть настройки</string>
+
+    <!-- Smart Presets & Automations -->
+    <string name="automations_title">Профили и автоматизации</string>
+    <string name="automations_short">Профили</string>
+    <string name="automations_home_subtitle">Быстрые сценарии и авто-шумоподавление для приложений</string>
+    <string name="presets_title">Быстрые профили</string>
+    <string name="presets_description">Применяйте режим прослушивания, силу адаптивности и распознавание разговора в одно касание.</string>
+    <string name="preset_transit_title">Транспорт / Самолёт</string>
+    <string name="preset_transit_desc">Полное шумоподавление · распознавание разговора выкл.</string>
+    <string name="preset_street_title">Город / Улица</string>
+    <string name="preset_street_desc">Адаптивный (тише фон) · распознавание разговора вкл.</string>
+    <string name="preset_home_title">Дом / Офис</string>
+    <string name="preset_home_desc">Прозрачность · распознавание разговора выкл.</string>
+    <string name="preset_focus_title">Полный фокус</string>
+    <string name="preset_focus_desc">Максимальная изоляция · распознавание разговора выкл.</string>
+    <string name="preset_talk_title">Общение</string>
+    <string name="preset_talk_desc">Прозрачность · распознавание разговора вкл.</string>
+
+    <string name="auto_ear_insert_title">При надевании наушников</string>
+    <string name="auto_ear_insert_desc">Автоматически включать выбранный режим, когда вы вставляете AirPods в уши.</string>
+    <string name="auto_ear_insert_none">Не менять текущий режим</string>
+    <string name="automations_a11y_title">Включите службу спецвозможностей</string>
+    <string name="automations_a11y_desc">Чтобы автоматически менять режим при открытии YouTube, музыки или карт, активируйте LibrePods Pixel в системных спецвозможностях.</string>
+    <string name="open_accessibility_settings">Открыть спецвозможности</string>
+    <string name="app_rules_title">Авто-режимы по приложениям</string>
+    <string name="app_rules_description">Автоматически включает нужный режим прослушивания при запуске выбранного приложения.</string>
+    <string name="app_rules_enable">Включить правила по приложениям</string>
+    <string name="app_rules_restore_on_exit">Возвращать прежний режим при выходе</string>
+    <string name="app_rules_restore_on_exit_desc">При переключении на другое приложение возвращать режим, который был активен до этого.</string>
+    <string name="app_rules_add_app">Добавить приложение</string>
+    <string name="app_rules_pick_app">Выберите приложение</string>
+    <string name="search_apps_hint">Поиск приложений…</string>
+
+    <!-- Home Hub & Shortcuts -->
+    <string name="pixel_tools_section">Инструменты Pixel</string>
+    <string name="empty_devices_title">Подключите AirPods</string>
+    <string name="empty_devices_desc">Выполните сопряжение AirPods Pro 3 в настройках Bluetooth — они появятся здесь автоматически с точным зарядом, шумоподавлением, пульсом и управлением из шторки.</string>
+    <string name="open_bluetooth_settings">Открыть Bluetooth</string>
+    <string name="shortcut_quick_panel">Быстрая панель</string>
+    <string name="widget_service_unavailable">Служба недоступна. Откройте LibrePods Pixel и попробуйте снова.</string>
+    <string name="widget_no_devices_found">Сопряжённые AirPods не найдены. Подключите наушники в настройках Bluetooth и попробуйте снова.</string>
+    <string name="done_action">Готово</string>
+</resources>

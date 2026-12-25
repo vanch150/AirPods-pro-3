@@ -17,7 +17,6 @@ import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.data.updates.updates
 import me.kavishdevar.librepods.presentation.screens.DeviceListScreen
 import me.kavishdevar.librepods.presentation.screens.OpenSourceLicensesScreen
-import me.kavishdevar.librepods.presentation.screens.PurchaseScreen
 import me.kavishdevar.librepods.presentation.screens.ReleaseNotesScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AccessibilitySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AppleSettingsRoute
@@ -39,6 +38,9 @@ import me.kavishdevar.librepods.presentation.screens.apple.TransparencySettingsS
 import me.kavishdevar.librepods.presentation.screens.apple.UpdateHearingTestRoute
 import me.kavishdevar.librepods.presentation.screens.apple.VersionScreen
 import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
+import me.kavishdevar.librepods.presentation.screens.pixel.AutomationsScreen
+import me.kavishdevar.librepods.presentation.screens.pixel.FindAirPodsScreen
+import me.kavishdevar.librepods.presentation.screens.pixel.QuickSettingsConfigScreen
 import me.kavishdevar.librepods.presentation.screens.settings.AppAccessibilitySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.AppSettingsScreen
 import me.kavishdevar.librepods.presentation.screens.settings.BLESettingsScreenRoute
@@ -54,7 +56,6 @@ import me.kavishdevar.librepods.presentation.screens.settings.proxcard.Proximity
 import me.kavishdevar.librepods.presentation.screens.settings.proxcard.ProximityCardSizeAndPositionRoute
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
-import me.kavishdevar.librepods.presentation.viewmodel.PurchaseViewModel
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
 import me.kavishdevar.librepods.repository.RecordingRepository
@@ -90,7 +91,6 @@ fun RenderScreenContent(
     onboardingComplete: () -> Unit
 ) {
     val navigate: (Screen) -> Unit = { target -> if (target !in backStack) backStack.add(target) } // prevents multiple clicks while transitioning
-    fun navigateToPurchase() = navigate(Screen.Purchase)
 
     val navigateBack: (() -> Unit)? = if (backStack.size > 1) {
         {
@@ -124,7 +124,10 @@ fun RenderScreenContent(
                         is AppleDevice -> navigate(Screen.HeartRate(macAddress))
                         else -> {}
                     }
-                }
+                },
+                navigateToFindAirPods = { navigate(Screen.FindAirPods) },
+                navigateToAutomations = { navigate(Screen.Automations) },
+                navigateToQuickSettings = { navigate(Screen.QuickSettingsConfig) }
             )
         }
 
@@ -147,7 +150,6 @@ fun RenderScreenContent(
                 navigateToHearingAid = { navigate(Screen.HearingAid(screen.macAddress)) },
                 navigateToLeftLongPress = { navigate(Screen.LongPress(screen.macAddress, left)) },
                 navigateToRightLongPress = { navigate(Screen.LongPress(screen.macAddress, right)) },
-                navigateToPurchase = ::navigateToPurchase,
                 navigateToEqualizer = { navigate(Screen.Equalizer(screen.macAddress)) },
                 navigateToHeadTracking = { navigate(Screen.HeadTracking(screen.macAddress)) },
                 navigateToAccessibility = { navigate(Screen.Accessibility(screen.macAddress)) },
@@ -184,7 +186,9 @@ fun RenderScreenContent(
             AppSettingsScreen(
                 viewModel = appSettingsViewModel,
                 navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase,
+                navigateToQuickSettings = { navigate(Screen.QuickSettingsConfig) },
+                navigateToFindAirPods = { navigate(Screen.FindAirPods) },
+                navigateToAutomations = { navigate(Screen.Automations) },
                 navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
                 navigateToReleaseNotesScreen = { navigate(Screen.ReleaseNotes) },
                 navigateToBleSettingsScreen = { navigate(Screen.BLESettings) },
@@ -205,8 +209,7 @@ fun RenderScreenContent(
             )
             HeadTrackingScreen(
                 viewModel = appleViewModel,
-                navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase
+                navigateBack = navigateBack
             )
         }
 
@@ -221,7 +224,6 @@ fun RenderScreenContent(
             AccessibilitySettingsScreen(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase,
                 navigateToTransparencyCustomization = {
                     navigate(Screen.TransparencyCustomization(screen.macAddress))
                 }
@@ -307,17 +309,20 @@ fun RenderScreenContent(
             )
             HearingProtectionScreen(
                 viewModel = appleViewModel,
-                navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase
+                navigateBack = navigateBack
             )
         }
 
-        is Screen.Purchase -> {
-            val viewModel: PurchaseViewModel = viewModel()
-            PurchaseScreen(
-                viewModel = viewModel,
-                navigateBack = navigateBack
-            )
+        Screen.FindAirPods -> {
+            FindAirPodsScreen(navigateBack = navigateBack)
+        }
+
+        Screen.Automations -> {
+            AutomationsScreen(navigateBack = navigateBack)
+        }
+
+        Screen.QuickSettingsConfig -> {
+            QuickSettingsConfigScreen(navigateBack = navigateBack)
         }
 
         is Screen.Equalizer -> {
@@ -343,8 +348,7 @@ fun RenderScreenContent(
             LongPress(
                 viewModel = appleViewModel,
                 name = screen.bud,
-                navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase
+                navigateBack = navigateBack
             )
         }
 

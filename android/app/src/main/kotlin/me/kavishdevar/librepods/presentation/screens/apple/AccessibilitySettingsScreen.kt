@@ -63,7 +63,6 @@ import kotlin.time.Duration.Companion.milliseconds
 fun AccessibilitySettingsScreen(
     viewModel: AppleViewModel,
     navigateBack: (() -> Unit)?,
-    navigateToPurchase: () -> Unit,
     navigateToTransparencyCustomization: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -93,27 +92,6 @@ fun AccessibilitySettingsScreen(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
-            if (!uiState.isPremium) {
-                StyledButton(
-                    onClick = navigateToPurchase,
-                    backdrop = rememberLayerBackdrop(),
-                    modifier = Modifier.fillMaxWidth(),
-                    maxScale = 0.05f,
-                    surfaceColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Text(
-                        stringResource(R.string.unlock_advanced_features),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-//            val phoneMediaEQ = remember { mutableStateOf(FloatArray(8) { 0.5f }) }
-//            val phoneEQEnabled = remember { mutableStateOf(false) }
-//            val mediaEQEnabled = remember { mutableStateOf(false) }
-
             val pressSpeedOptions = mapOf(
                 0.toByte() to stringResource(R.string.default_option),
                 1.toByte() to stringResource(R.string.slower),
@@ -124,7 +102,7 @@ fun AccessibilitySettingsScreen(
                 state.controlStates[ControlCommandIdentifier.DOUBLE_CLICK_INTERVAL]?.getOrNull(
                     0
                 )
-            var selectedPressSpeed by remember {
+            var selectedPressSpeed by remember(selectedPressSpeedValue) {
                 mutableStateOf(
                     pressSpeedOptions[selectedPressSpeedValue] ?: pressSpeedOptions[0]
                 )
@@ -132,15 +110,15 @@ fun AccessibilitySettingsScreen(
 
             val pressAndHoldDurationOptions = mapOf(
                 0.toByte() to stringResource(R.string.default_option),
-                1.toByte() to stringResource(R.string.slower),
-                2.toByte() to stringResource(R.string.slowest)
+                1.toByte() to stringResource(R.string.shorter),
+                2.toByte() to stringResource(R.string.shortest)
             )
 
             val selectedPressAndHoldDurationValue =
                 state.controlStates[ControlCommandIdentifier.CLICK_HOLD_INTERVAL]?.getOrNull(
                     0
                 )
-            var selectedPressAndHoldDuration by remember {
+            var selectedPressAndHoldDuration by remember(selectedPressAndHoldDurationValue) {
                 mutableStateOf(
                     pressAndHoldDurationOptions[selectedPressAndHoldDurationValue]
                         ?: pressAndHoldDurationOptions[0]
@@ -156,7 +134,7 @@ fun AccessibilitySettingsScreen(
                 state.controlStates[ControlCommandIdentifier.VOLUME_SWIPE_INTERVAL]?.getOrNull(
                     0
                 )
-            var selectedVolumeSwipeSpeed by remember {
+            var selectedVolumeSwipeSpeed by remember(selectedVolumeSwipeSpeedValue) {
                 mutableStateOf(
                     volumeSwipeSpeedOptions[selectedVolumeSwipeSpeedValue]
                         ?: volumeSwipeSpeedOptions[1]
@@ -239,8 +217,7 @@ fun AccessibilitySettingsScreen(
                     viewModel.setControlCommand(
                         ControlCommandIdentifier.ONE_BUD_ANC_MODE, it
                     )
-                },
-                enabled = uiState.isPremium
+                }
             )
 
             if (AirPodsSpecs.getSpec(metadata.model).baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) && uiState.vendorIdHook) {
@@ -253,16 +230,14 @@ fun AccessibilitySettingsScreen(
                             ATTHandle.LOUD_SOUND_REDUCTION,
                             if (it) byteArrayOf(0x01) else byteArrayOf(0x00)
                         )
-                    },
-                    enabled = uiState.isPremium
+                    }
                 )
             }
 
             if (!hearingAidEnabled && uiState.vendorIdHook) {
                 StyledListItem(
                     contentText = stringResource(R.string.customize_transparency_mode),
-                    onClick = navigateToTransparencyCustomization,
-                    enabled = uiState.isPremium
+                    onClick = navigateToTransparencyCustomization
                 )
             }
 
@@ -292,8 +267,7 @@ fun AccessibilitySettingsScreen(
                 snapPoints = listOf(80f),
                 startImageVector = LocalIcons.current.SpeakerMin,
                 endImageVector = LocalIcons.current.SpeakerMax,
-                independent = true,
-                enabled = uiState.isPremium
+                independent = true
             )
 
             if (AirPodsSpecs.getSpec(metadata.model).baseCapabilities.contains(BaseCapability.SWIPE_FOR_VOLUME)) {
@@ -309,8 +283,7 @@ fun AccessibilitySettingsScreen(
                         viewModel.setControlCommand(
                             ControlCommandIdentifier.VOLUME_SWIPE_MODE, it
                         )
-                    },
-                    enabled = uiState.isPremium
+                    }
                 )
 
                 StyledList(

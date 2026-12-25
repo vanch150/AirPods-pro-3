@@ -111,8 +111,7 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun HeadTrackingScreen(
     viewModel: AppleViewModel,
-    navigateBack: (() -> Unit)?,
-    navigateToPurchase: () -> Unit
+    navigateBack: (() -> Unit)?
 ) {
     val design = LocalDesign.current
 
@@ -190,29 +189,10 @@ fun HeadTrackingScreen(
                     .layerBackdrop(backdrop)
                     .padding(top = 8.dp)
             ) {
-
-                if (!uiState.isPremium) {
-                    StyledButton(
-                        onClick = navigateToPurchase,
-                        backdrop = rememberLayerBackdrop(),
-                        modifier = Modifier.fillMaxWidth(),
-                        maxScale = 0.05f,
-                        surfaceColor = MaterialTheme.colorScheme.primary
-                    ) {
-                        Text(
-                            stringResource(R.string.unlock_advanced_features),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-
                 StyledToggle(
-                    label = "Posture alert",
+                    label = stringResource(R.string.posture_alert),
                     checked = settings.postureAlertEnabled,
                     onCheckedChange = { viewModel.setPostureAlertEnabled(it) },
-                    enabled = uiState.isPremium || settings.postureAlertEnabled,
                     header = true
                 )
 
@@ -221,7 +201,6 @@ fun HeadTrackingScreen(
                     label = stringResource(R.string.head_gestures),
                     checked = settings.headGesturesEnabled,
                     onCheckedChange = { viewModel.setHeadGesturesEnabled(it) },
-                    enabled = uiState.isPremium || settings.headGesturesEnabled,
                     description = stringResource(R.string.head_gestures_details),
                     header = true
                 )
@@ -242,11 +221,13 @@ fun HeadTrackingScreen(
                 }
             }
             val gestureTextValue = stringResource(R.string.shake_your_head_or_nod)
+            val gestureYesText = stringResource(R.string.gesture_yes_detected)
+            val gestureNoText = stringResource(R.string.gesture_no_detected)
             StyledButton(
                 onClick = {
                     gestureText = gestureTextValue
                     coroutineScope.launch {
-                        viewModel.detectHeadGestures { gestureText = if (it) "\"Yes\" gesture detected." else "\"No\" gesture detected." }
+                        viewModel.detectHeadGestures { gestureText = if (it) gestureYesText else gestureNoText }
                     }
                 },
                 backdrop = backdrop,
@@ -339,8 +320,7 @@ fun HeadTrackingScreen(
                     valueRange = 10f..200f,
                     snapPoints = listOf(40f),
                     independent = true,
-                    description = "how often airpods report sensor information",
-                    enabled = uiState.isPremium
+                    description = "how often airpods report sensor information"
                 )
             }
 

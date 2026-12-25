@@ -81,7 +81,9 @@ fun OnboardingScreen(
 
     LibrePodsTheme(
         design = Design(
-            system = DesignSystem.Material
+            system = DesignSystem.Material,
+            colorStyle = me.kavishdevar.librepods.data.app.ColorStyle.Wallpaper,
+            amoledMode = false
         )
     ) {
         Column(
@@ -191,6 +193,9 @@ fun OnboardingScreen(
                                 NotSupportedPage(
                                     bypassCompatibilityCheck = {
                                         bypassDeviceCheck(sharedPreferences)
+                                        animationScope.launch {
+                                            state.animateScrollToItem(3)
+                                        }
                                     }
                                 )
                             }

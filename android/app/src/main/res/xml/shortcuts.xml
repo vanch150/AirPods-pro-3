@@ -1,13 +1,45 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-<!--    <shortcut-->
-<!--        android:shortcutId="test"-->
-<!--        android:enabled="true"-->
-<!--        android:icon="@drawable/ic_smartphone"-->
-<!--        android:shortcutShortLabel="@string/test">-->
+    <shortcut
+        android:shortcutId="quick_control"
+        android:enabled="true"
+        android:icon="@drawable/ic_qs_anc"
+        android:shortcutShortLabel="@string/shortcut_quick_panel"
+        android:shortcutLongLabel="@string/shortcut_quick_panel">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="me.kavishdevar.librepods.pixel"
+            android:targetClass="me.kavishdevar.librepods.presentation.activities.QuickSettingsDialogActivity" />
+    </shortcut>
 
-<!--        <intent-->
-<!--            android:action="android.intent.action.VIEW"-->
-<!--            android:targetPackage="me.kavishdevar.librepods"-->
-<!--            android:targetClass="me.kavishdevar.librepods.presentation.activities.TestActivity" />-->
-<!--    </shortcut>-->
+    <shortcut
+        android:shortcutId="find_airpods"
+        android:enabled="true"
+        android:icon="@drawable/ic_qs_find_radar"
+        android:shortcutShortLabel="@string/qs_tile_find_label"
+        android:shortcutLongLabel="@string/find_airpods">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="me.kavishdevar.librepods.pixel"
+            android:targetClass="me.kavishdevar.librepods.presentation.activities.MainActivity">
+            <extra
+                android:name="me.kavishdevar.librepods.pixel.extra.OPEN_ROUTE"
+                android:value="find_airpods" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="automations"
+        android:enabled="true"
+        android:icon="@drawable/ic_qs_adaptive"
+        android:shortcutShortLabel="@string/automations_short"
+        android:shortcutLongLabel="@string/automations_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="me.kavishdevar.librepods.pixel"
+            android:targetClass="me.kavishdevar.librepods.presentation.activities.MainActivity">
+            <extra
+                android:name="me.kavishdevar.librepods.pixel.extra.OPEN_ROUTE"
+                android:value="automations" />
+        </intent>
+    </shortcut>
 </shortcuts>

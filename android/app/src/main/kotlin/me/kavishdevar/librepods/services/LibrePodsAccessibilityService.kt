@@ -31,6 +31,7 @@ class LibrePodsAccessibilityService: AccessibilityService() {
         val instance = MutableStateFlow(null as LibrePodsAccessibilityService?)
 
         val isCameraOpen = MutableStateFlow(false)
+        val currentForegroundPackage = MutableStateFlow<String?>(null)
 
         val cameraPackages = mutableSetOf(
             "com.google.android.GoogleCamera",
@@ -39,6 +40,12 @@ class LibrePodsAccessibilityService: AccessibilityService() {
             "com.oppo.camera",
             "com.motorola.camera2",
             "org.codeaurora.snapcam"
+        )
+
+        private val ignoredSystemPackages = setOf(
+            "com.android.systemui",
+            "com.google.android.inputmethod.latin",
+            "com.android.permissioncontroller"
         )
     }
 
@@ -53,6 +60,10 @@ class LibrePodsAccessibilityService: AccessibilityService() {
                 val packageName = event.packageName?.toString() ?: return
                 val isCamera = cameraPackages.contains(packageName) || packageName.contains("camera", ignoreCase = true)
                 isCameraOpen.value = isCamera
+
+                if (packageName !in ignoredSystemPackages) {
+                    currentForegroundPackage.value = packageName
+                }
             }
         } catch (e: Exception) {
             Log.e("OptionalAccessibility", "Error handling accessibility event", e)
@@ -64,6 +75,7 @@ class LibrePodsAccessibilityService: AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         instance.value = null
         isCameraOpen.value = false
+        currentForegroundPackage.value = null
         return super.onUnbind(intent)
     }
 }

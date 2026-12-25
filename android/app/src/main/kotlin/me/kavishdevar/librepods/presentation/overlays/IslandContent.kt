@@ -60,6 +60,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AirPodsSpec
+import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.data.app.IslandSettings
 import me.kavishdevar.librepods.data.app.OverlayBackgroundColor
 import me.kavishdevar.librepods.data.app.OverlayBatteryStyle
@@ -91,6 +94,7 @@ fun IslandContent(
     onNoiseControlModeChanged: (Int) -> Unit,
     adaptiveStrength: Int = 0,
     onAdaptiveStrengthChanged: (Int) -> Unit,
+    spec: AirPodsSpec = AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3),
 ) {
     val density = LocalDensity.current
 
@@ -299,14 +303,15 @@ fun IslandContent(
                 ) {
                     if (it) {
                         Icon(
-                            imageVector = LocalIcons.current.AirPodsPro3,
+                            imageVector = LocalIcons.current.fromName(spec.genericIconName)
+                                ?: LocalIcons.current.AirPodsPro3,
                             contentDescription = null,
                             tint = textColor,
                             modifier = Modifier.fillMaxHeight(0.8f)
                         )
                     } else {
                         Image(
-                            bitmap = ImageBitmap.imageResource(coreR.drawable.img_airpods_pro_2_buds), // TODO: use correct icon for model
+                            bitmap = ImageBitmap.imageResource(spec.primaryImageRes),
                             contentDescription = null,
                             modifier = Modifier
                                 .heightIn(max = 64.dp)

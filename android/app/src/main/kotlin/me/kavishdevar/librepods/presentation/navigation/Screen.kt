@@ -77,7 +77,13 @@ sealed interface Screen: NavKey {
     ): DeviceScreen
 
     @Serializable
-    data object Purchase: Screen
+    data object FindAirPods: Screen
+
+    @Serializable
+    data object Automations: Screen
+
+    @Serializable
+    data object QuickSettingsConfig: Screen
 
     @Serializable
     data class Equalizer(

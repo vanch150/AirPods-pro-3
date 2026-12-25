@@ -25,10 +25,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
-import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.data.StemAction
@@ -55,7 +55,7 @@ data class AppleUiState(
     val appState: AppStateEntity = AppStateEntity(),
     val appSettings: AppSettingsEntity = AppSettingsEntity(),
 
-    val isPremium: Boolean = false,
+    val isPremium: Boolean = true,
     val vendorIdHook: Boolean = false,
     val recordings: List<Recording> = emptyList(),
 
@@ -70,8 +70,6 @@ class AppleViewModel(
     private val recordingRepository: RecordingRepository,
     private val heartRateRepository: HeartRateRepository
 ) : ViewModel(), DeviceViewModel {
-    val billingManager = BillingManager
-
     val events = device.events
 
     private var attObserveJob: Job? = null
@@ -79,14 +77,13 @@ class AppleViewModel(
     private val _heartRateRange = MutableStateFlow<ClosedRange<Long>?>(null)
 
     private val heartRateSamples: Flow<List<HeartRateSample>> = _heartRateRange
-        .transformLatest { range ->
+        .flatMapLatest { range ->
             if (range == null) {
-                emit(emptyList())
+                flowOf(emptyList())
             } else {
                 val startInstant = Instant.fromEpochMilliseconds(range.start)
                 val endInstant = Instant.fromEpochMilliseconds(range.endInclusive)
-                val samples = heartRateRepository.get(startInstant, endInstant)
-                emit(samples)
+                heartRateRepository.observe(startInstant, endInstant)
             }
         }
 
@@ -108,19 +105,18 @@ class AppleViewModel(
     val uiState = combine(
         deviceDetails,
         appData,
-        billingManager.provider.isPremium,
         _heartRateRange,
         heartRateSamples
-    ) { (state, settings, metadata), (appState, appSettings), isPremium, heartRateRange, heartRateSamples ->
+    ) { (state, settings, metadata), (appState, appSettings), heartRateRange, heartRateSamples ->
         AppleUiState(
             state = state,
             settings = settings,
             metadata = metadata,
-            isPremium = isPremium,
+            isPremium = true,
             vendorIdHook = XposedRemotePrefProvider.create().getBoolean(
                 "vendor_id_hook",
                 false
-            ), // TODO: make this a Flow (even if it means polling every few seconds?)
+            ),
             heartRateRange = heartRateRange,
             heartRateSamples = heartRateSamples,
             appState = appState,
@@ -133,7 +129,7 @@ class AppleViewModel(
             state = device.state.value,
             settings = device.settings.value,
             metadata = device.metadata.value,
-            isPremium = billingManager.provider.isPremium.value,
+            isPremium = true,
             vendorIdHook = XposedRemotePrefProvider.create()
                 .getBoolean("vendor_id_hook", false)
         )

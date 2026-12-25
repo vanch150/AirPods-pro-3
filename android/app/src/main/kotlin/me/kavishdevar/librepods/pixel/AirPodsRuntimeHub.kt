@@ -1,0 +1,508 @@
+package me.kavishdevar.librepods.pixel
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelUuid
+import android.service.quicksettings.TileService
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.bluetooth.ble.BleSighting
+import me.kavishdevar.librepods.core.bluetooth.ble.GenericAppleSighting
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.Battery
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.core.devices.Device
+import me.kavishdevar.librepods.data.app.LibrePodsIntents
+import me.kavishdevar.librepods.services.AirPodsQSService
+import me.kavishdevar.librepods.services.LibrePodsService
+import me.kavishdevar.librepods.services.qs.AirPodsBatteryTileService
+import me.kavishdevar.librepods.services.qs.AirPodsConversationTileService
+import me.kavishdevar.librepods.services.qs.AirPodsCycleModeTileService
+import me.kavishdevar.librepods.services.qs.AirPodsFindTileService
+import me.kavishdevar.librepods.services.qs.AirPodsHearingProtectionTileService
+import me.kavishdevar.librepods.services.qs.AirPodsTakeoverTileService
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.PI
+import kotlin.math.sin
+
+object AirPodsRuntimeHub {
+    private const val TAG = "AirPodsRuntimeHub"
+    private val AACP_UUID = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val _service = MutableStateFlow<LibrePodsService?>(null)
+    val service: StateFlow<LibrePodsService?> = _service.asStateFlow()
+
+    private val _devices = MutableStateFlow<Map<MacAddress, Device<*, *, *>>>(emptyMap())
+    val devices: StateFlow<Map<MacAddress, Device<*, *, *>>> = _devices.asStateFlow()
+
+    private val _bleSightings = MutableStateFlow<Map<MacAddress, BleSighting>>(emptyMap())
+    val bleSightings: StateFlow<Map<MacAddress, BleSighting>> = _bleSightings.asStateFlow()
+
+    private val _genericBleSightings = MutableStateFlow<Map<String, GenericAppleSighting>>(emptyMap())
+    val genericBleSightings: StateFlow<Map<String, GenericAppleSighting>> = _genericBleSightings.asStateFlow()
+
+    private val _isChimePlaying = MutableStateFlow(false)
+    val isChimePlaying: StateFlow<Boolean> = _isChimePlaying.asStateFlow()
+
+    private val tileRefreshPending = AtomicBoolean(false)
+    private val chimeGeneration = AtomicLong(0L)
+    @Volatile
+    private var desiredRadarBoost = false
+
+    private var chimeJob: Job? = null
+    private var devicesMirrorJob: Job? = null
+    private var sightingsMirrorJob: Job? = null
+    private var genericSightingsMirrorJob: Job? = null
+
+    fun attachService(
+        service: LibrePodsService,
+        devicesFlow: StateFlow<Map<MacAddress, Device<*, *, *>>>,
+        sightingsFlow: StateFlow<Map<MacAddress, BleSighting>>,
+        genericSightingsFlow: StateFlow<Map<String, GenericAppleSighting>>
+    ) {
+        _service.value = service
+        if (desiredRadarBoost) {
+            service.setRadarBoost(true)
+        }
+
+        devicesMirrorJob?.cancel()
+        sightingsMirrorJob?.cancel()
+        genericSightingsMirrorJob?.cancel()
+
+        devicesMirrorJob = scope.launch {
+            devicesFlow.collect { map ->
+                _devices.value = map
+                requestAllTilesUpdate(service)
+            }
+        }
+        sightingsMirrorJob = scope.launch {
+            sightingsFlow.collect { map ->
+                _bleSightings.value = map
+            }
+        }
+        genericSightingsMirrorJob = scope.launch {
+            genericSightingsFlow.collect { map ->
+                _genericBleSightings.value = map
+            }
+        }
+    }
+
+    fun detachService(service: LibrePodsService) {
+        if (_service.value === service) {
+            devicesMirrorJob?.cancel()
+            sightingsMirrorJob?.cancel()
+            genericSightingsMirrorJob?.cancel()
+            _service.value = null
+            _devices.value = emptyMap()
+            _bleSightings.value = emptyMap()
+            _genericBleSightings.value = emptyMap()
+        }
+    }
+
+    fun setRadarBoost(enabled: Boolean) {
+        desiredRadarBoost = enabled
+        _service.value?.setRadarBoost(enabled)
+    }
+
+    fun primaryAppleDevice(preferredMac: MacAddress? = null): AppleDevice? {
+        val all = _devices.value
+        if (preferredMac != null) {
+            (all[preferredMac] as? AppleDevice)?.let { return it }
+        }
+        val appleDevices = all.values.filterIsInstance<AppleDevice>()
+        return appleDevices.firstOrNull { it.connectionState.value == ConnectionState.CONNECTED }
+            ?: appleDevices.firstOrNull { it.connectionState.value == ConnectionState.AVAILABLE }
+            ?: appleDevices.firstOrNull { it.connectionState.value == ConnectionState.CONNECTING }
+            ?: appleDevices.firstOrNull()
+    }
+
+    @SuppressLint("MissingPermission")
+    fun findAnyBondedAppleDevice(context: Context): BluetoothDevice? {
+        return try {
+            val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return null
+            val bonded = adapter.bondedDevices ?: return null
+            bonded.firstOrNull { dev ->
+                dev.uuids?.contains(AACP_UUID) == true ||
+                    dev.name?.contains("AirPods", ignoreCase = true) == true
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun currentListeningMode(device: AppleDevice): Int {
+        return device.state.value.controlStates[ControlCommandIdentifier.LISTENING_MODE]
+            ?.getOrNull(0)?.toInt() ?: 3
+    }
+
+    fun isOffModeAllowed(device: AppleDevice): Boolean {
+        return device.state.value.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]
+            ?.getOrNull(0)?.toInt() == 1
+    }
+
+    fun isConversationAwarenessEnabled(device: AppleDevice): Boolean {
+        return device.state.value.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]
+            ?.getOrNull(0) == 0x01.toByte()
+    }
+
+    fun isHearingProtectionEnabled(device: AppleDevice): Boolean {
+        return device.state.value.controlStates[ControlCommandIdentifier.PPE_TOGGLE_CONFIG]
+            ?.getOrNull(0)?.toInt() == 1
+    }
+
+    fun setListeningMode(
+        context: Context,
+        modeValue: Int,
+        mac: MacAddress? = null,
+        fromService: Boolean = false
+    ) {
+        val device = primaryAppleDevice(mac)
+        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
+            scope.launch {
+                device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, modeValue)
+                requestAllTilesUpdate(context)
+            }
+        } else if (!fromService && _service.value == null) {
+            dispatchServiceAction(context, LibrePodsIntents.ACTION_SET_ANC_MODE) {
+                putExtra(LibrePodsIntents.Extras.ANC_MODE, modeValue)
+                mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
+            }
+        }
+    }
+
+    fun cycleListeningMode(
+        context: Context,
+        mac: MacAddress? = null,
+        fromService: Boolean = false
+    ) {
+        val device = primaryAppleDevice(mac)
+        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
+            val current = currentListeningMode(device)
+            val modes = buildList {
+                if (isOffModeAllowed(device)) add(1)
+                add(3) // Transparency
+                add(4) // Adaptive
+                add(2) // Noise Cancellation
+            }
+            val nextIdx = (modes.indexOf(current) + 1) % modes.size
+            val nextMode = modes[nextIdx]
+            scope.launch {
+                device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, nextMode)
+                requestAllTilesUpdate(context)
+            }
+        } else if (!fromService && _service.value == null) {
+            dispatchServiceAction(context, LibrePodsIntents.ACTION_CYCLE_ANC_MODE) {
+                mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
+            }
+        }
+    }
+
+    fun setAdaptiveStrength(context: Context, strength: Int, mac: MacAddress? = null) {
+        val device = primaryAppleDevice(mac) ?: return
+        if (device.connectionState.value == ConnectionState.CONNECTED) {
+            scope.launch {
+                device.setControlCommand(ControlCommandIdentifier.AUTO_ANC_STRENGTH, strength.coerceIn(0, 100))
+            }
+        }
+    }
+
+    fun toggleConversationAwareness(
+        context: Context,
+        mac: MacAddress? = null,
+        fromService: Boolean = false
+    ) {
+        val device = primaryAppleDevice(mac)
+        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
+            val next = !isConversationAwarenessEnabled(device)
+            scope.launch {
+                device.setControlCommand(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, next)
+                requestAllTilesUpdate(context)
+            }
+        } else if (!fromService && _service.value == null) {
+            dispatchServiceAction(context, LibrePodsIntents.ACTION_TOGGLE_CONVERSATION_AWARENESS) {
+                mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
+            }
+        }
+    }
+
+    fun toggleHearingProtection(
+        context: Context,
+        mac: MacAddress? = null,
+        fromService: Boolean = false
+    ) {
+        val device = primaryAppleDevice(mac)
+        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
+            val next = !isHearingProtectionEnabled(device)
+            scope.launch {
+                device.setControlCommand(ControlCommandIdentifier.PPE_TOGGLE_CONFIG, next)
+                requestAllTilesUpdate(context)
+            }
+        } else if (!fromService && _service.value == null) {
+            dispatchServiceAction(context, LibrePodsIntents.ACTION_TOGGLE_HEARING_PROTECTION) {
+                mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
+            }
+        }
+    }
+
+    fun applyPreset(
+        context: Context,
+        preset: ListeningPreset,
+        mac: MacAddress? = null,
+        fromService: Boolean = false
+    ) {
+        PixelPrefsRepository.getInstance(context).update { it.copy(activePresetId = preset.id) }
+        val device = primaryAppleDevice(mac)
+        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
+            scope.launch {
+                device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, preset.listeningMode)
+                preset.adaptiveStrength?.let {
+                    device.setControlCommand(ControlCommandIdentifier.AUTO_ANC_STRENGTH, it)
+                }
+                preset.conversationAwareness?.let {
+                    device.setControlCommand(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, it)
+                }
+                requestAllTilesUpdate(context)
+            }
+        } else if (!fromService && _service.value == null) {
+            dispatchServiceAction(context, LibrePodsIntents.ACTION_APPLY_PRESET) {
+                putExtra(LibrePodsIntents.Extras.PRESET_ID, preset.id)
+                mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
+            }
+        }
+    }
+
+    fun connectOrTakeover(
+        context: Context,
+        mac: MacAddress? = null,
+        fromService: Boolean = false
+    ) {
+        val device = primaryAppleDevice(mac)
+        if (device != null) {
+            scope.launch {
+                device.connect()
+                device.enableAudio()
+                device.connectA2dp()
+                requestAllTilesUpdate(context)
+            }
+        } else if (!fromService && _service.value == null) {
+            dispatchServiceAction(context, LibrePodsIntents.ACTION_TAKEOVER) {
+                mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
+            }
+        }
+    }
+
+    fun modeShortLabel(context: Context, modeValue: Int): String = when (modeValue) {
+        1 -> context.getString(R.string.qs_mode_off_short)
+        2 -> context.getString(R.string.qs_mode_anc_short)
+        3 -> context.getString(R.string.qs_mode_transparency_short)
+        4 -> context.getString(R.string.qs_mode_adaptive_short)
+        else -> context.getString(R.string.app_name)
+    }
+
+    fun modeIconRes(modeValue: Int): Int = when (modeValue) {
+        1 -> R.drawable.ic_qs_off
+        2 -> R.drawable.ic_qs_anc
+        3 -> R.drawable.ic_qs_transparency
+        4 -> R.drawable.ic_qs_adaptive
+        else -> R.drawable.ic_airpods
+    }
+
+    fun formatCompactBattery(context: Context, batteries: Set<Battery>): String {
+        if (batteries.isEmpty()) return ""
+        val lPrefix = context.getString(R.string.battery_prefix_left)
+        val rPrefix = context.getString(R.string.battery_prefix_right)
+        val cPrefix = context.getString(R.string.battery_prefix_case)
+
+        val parts = buildList {
+            batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.level in 1..100 }?.let {
+                val bolt = if (it.isChargingNow()) "⚡" else ""
+                add("$lPrefix ${it.level}%$bolt")
+            }
+            batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.level in 1..100 }?.let {
+                val bolt = if (it.isChargingNow()) "⚡" else ""
+                add("$rPrefix ${it.level}%$bolt")
+            }
+            batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.level in 1..100 }?.let {
+                val bolt = if (it.isChargingNow()) "⚡" else ""
+                add("$cPrefix ${it.level}%$bolt")
+            }
+        }
+        return parts.joinToString(" · ")
+    }
+
+    fun lowestBudBattery(batteries: Set<Battery>): Pair<Int?, Boolean> {
+        val left = batteries.find { it.component == BatteryComponent.LEFT }?.takeIf { it.level in 1..100 }
+        val right = batteries.find { it.component == BatteryComponent.RIGHT }?.takeIf { it.level in 1..100 }
+        val caseBat = batteries.find { it.component == BatteryComponent.CASE }?.takeIf { it.level in 1..100 }
+
+        val buds = listOfNotNull(left, right)
+        val picked = buds.minByOrNull { it.level } ?: caseBat
+        return picked?.level to (picked?.isChargingNow() == true)
+    }
+
+    private fun Battery.isChargingNow(): Boolean =
+        status == BatteryStatus.CHARGING || status == BatteryStatus.OPTIMIZED_CHARGING
+
+    fun requestAllTilesUpdate(context: Context) {
+        val appContext = context.applicationContext
+        if (!tileRefreshPending.compareAndSet(false, true)) return
+        mainHandler.postDelayed({
+            tileRefreshPending.set(false)
+            val tileClasses = listOf(
+                AirPodsQSService::class.java,
+                AirPodsCycleModeTileService::class.java,
+                AirPodsTakeoverTileService::class.java,
+                AirPodsBatteryTileService::class.java,
+                AirPodsConversationTileService::class.java,
+                AirPodsHearingProtectionTileService::class.java,
+                AirPodsFindTileService::class.java,
+            )
+            tileClasses.forEach { cls ->
+                try {
+                    TileService.requestListeningState(appContext, ComponentName(appContext, cls))
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed requesting listening state for ${cls.simpleName}: ${e.message}")
+                }
+            }
+        }, 200L)
+    }
+
+    fun toggleFinderChime() {
+        if (_isChimePlaying.value) {
+            stopFinderChime()
+        } else {
+            startFinderChime()
+        }
+    }
+
+    fun startFinderChime() {
+        val myGen = chimeGeneration.incrementAndGet()
+        chimeJob?.cancel()
+        _isChimePlaying.value = true
+
+        chimeJob = scope.launch {
+            val sampleRate = 44100
+            val beepSamples = (sampleRate * 0.22).toInt()
+            val pcm = ShortArray(beepSamples)
+            val minBuf = AudioTrack.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(beepSamples * 2)
+
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val format = AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(sampleRate)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+
+            val track = try {
+                AudioTrack.Builder()
+                    .setAudioAttributes(attrs)
+                    .setAudioFormat(format)
+                    .setBufferSizeInBytes(maxOf(minBuf, beepSamples * 2))
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed creating AudioTrack for chime", e)
+                if (chimeGeneration.get() == myGen) _isChimePlaying.value = false
+                return@launch
+            }
+
+            try {
+                track.play()
+                val frequencies = doubleArrayOf(2200.0, 2793.83, 3322.44)
+                var cycle = 0
+                while (isActive && cycle < 20) {
+                    val gain = (0.35 + (cycle.coerceAtMost(6) * 0.1)).coerceAtMost(0.95)
+                    for (freq in frequencies) {
+                        if (!isActive) break
+                        for (i in pcm.indices) {
+                            val t = i.toDouble() / sampleRate
+                            val env = when {
+                                i < 400 -> i / 400.0
+                                i > pcm.size - 600 -> (pcm.size - i) / 600.0
+                                else -> 1.0
+                            }
+                            val sample = sin(2.0 * PI * freq * t) * gain * env
+                            pcm[i] = (sample * Short.MAX_VALUE).toInt()
+                                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                                .toShort()
+                        }
+                        track.write(pcm, 0, pcm.size)
+                        delay(70)
+                    }
+                    delay(480)
+                    cycle++
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Finder chime interrupted: ${e.message}")
+            } finally {
+                try { track.stop() } catch (_: Exception) {}
+                try { track.release() } catch (_: Exception) {}
+                if (chimeGeneration.get() == myGen) {
+                    _isChimePlaying.value = false
+                }
+            }
+        }
+    }
+
+    fun stopFinderChime() {
+        chimeGeneration.incrementAndGet()
+        chimeJob?.cancel()
+        chimeJob = null
+        _isChimePlaying.value = false
+    }
+
+    private fun dispatchServiceAction(
+        context: Context,
+        action: String,
+        configure: Intent.() -> Unit = {}
+    ) {
+        val intent = Intent(context, LibrePodsService::class.java).apply {
+            this.action = action
+            configure()
+        }
+        try {
+            context.startForegroundService(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Fallback startService for $action: ${e.message}")
+            try {
+                context.startService(intent)
+            } catch (e2: Exception) {
+                Log.e(TAG, "Unable to start service for $action", e2)
+            }
+        }
+    }
+}
