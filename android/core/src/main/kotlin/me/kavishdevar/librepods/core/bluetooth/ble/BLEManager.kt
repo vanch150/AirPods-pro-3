@@ -120,6 +120,8 @@ class BLEManager(
     private val _genericSightings = MutableStateFlow<Map<String, GenericAppleSighting>>(emptyMap())
     val genericSightings: StateFlow<Map<String, GenericAppleSighting>> = _genericSightings.asStateFlow()
 
+    private val scanLock = Any()
+
     @Volatile
     private var radarBoostEnabled: Boolean = false
     @Volatile
@@ -163,6 +165,20 @@ class BLEManager(
                     }
                 }
 
+                if (internalSightings.isNotEmpty()) {
+                    internalSightings.entries.removeIf { (mac, s) ->
+                        val stale = nowElapsed - s.lastSeenElapsedMs > SIGHTING_STALE_MS
+                        if (stale) lastSightingEmitMs.remove(mac)
+                        stale
+                    }
+                }
+                if (internalGenericSightings.isNotEmpty()) {
+                    internalGenericSightings.entries.removeIf { (mac, s) ->
+                        val stale = nowElapsed - s.lastSeenElapsedMs > SIGHTING_STALE_MS
+                        if (stale) lastGenericEmitMs.remove(mac)
+                        stale
+                    }
+                }
                 if (_sightings.value.isNotEmpty()) {
                     _sightings.update { current ->
                         val filtered = current.filterValues { nowElapsed - it.lastSeenElapsedMs <= SIGHTING_STALE_MS }
@@ -189,33 +205,39 @@ class BLEManager(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            isScanning = false
-            Log.w(TAG, "BLE scan failed with code=$errorCode")
-            if (desiredStarted) {
-                scheduleScanRetry()
+            synchronized(scanLock) {
+                isScanning = false
+                Log.w(TAG, "BLE scan failed with code=$errorCode")
+                if (desiredStarted) {
+                    scheduleScanRetryLocked()
+                }
             }
         }
     }
 
-    private fun scheduleScanRetry() {
+    private fun scheduleScanRetryLocked() {
         retryScanJob?.cancel()
         retryScanJob = scope.launch {
             delay(5500.milliseconds)
-            if (desiredStarted && !isScanning) {
-                startInternal()
+            synchronized(scanLock) {
+                if (desiredStarted && !isScanning) {
+                    startInternalLocked()
+                }
             }
         }
     }
 
     fun start() {
-        desiredStarted = true
-        if (connectionTimeoutJob?.isActive != true) {
-            startTimeoutChecker()
+        synchronized(scanLock) {
+            desiredStarted = true
+            if (connectionTimeoutJob?.isActive != true) {
+                startTimeoutChecker()
+            }
+            startInternalLocked()
         }
-        startInternal()
     }
 
-    private fun startInternal() {
+    private fun startInternalLocked() {
         retryScanJob?.cancel()
         retryScanJob = null
         if (isScanning) return
@@ -293,13 +315,19 @@ class BLEManager(
             isScanning = false
             Log.e(TAG, "error starting BLE scan: ${e.message}")
             if (desiredStarted) {
-                scheduleScanRetry()
+                scheduleScanRetryLocked()
             }
             return
         }
     }
 
     fun stop(cancelTimeoutChecker: Boolean = true) {
+        synchronized(scanLock) {
+            stopLocked(cancelTimeoutChecker)
+        }
+    }
+
+    private fun stopLocked(cancelTimeoutChecker: Boolean) {
         if (cancelTimeoutChecker) {
             desiredStarted = false
             connectionTimeoutJob?.cancel()
@@ -318,19 +346,24 @@ class BLEManager(
     }
 
     fun setRadarBoost(enabled: Boolean) {
-        if (radarBoostEnabled == enabled) return
-        radarBoostEnabled = enabled
-        if (enabled) {
-            savedScanMode = scanMode
-            savedReportDelay = reportDelay
-            rejectedRandomMac.clear()
-        } else {
-            scanMode = savedScanMode
-            reportDelay = savedReportDelay
-        }
-        if (desiredStarted) {
-            stop(cancelTimeoutChecker = false)
-            startInternal()
+        synchronized(scanLock) {
+            if (radarBoostEnabled == enabled) return
+            radarBoostEnabled = enabled
+            if (enabled) {
+                savedScanMode = scanMode
+                savedReportDelay = reportDelay
+                rejectedRandomMac.clear()
+            } else {
+                scanMode = savedScanMode
+                reportDelay = savedReportDelay
+                internalGenericSightings.clear()
+                lastGenericEmitMs.clear()
+                _genericSightings.value = emptyMap()
+            }
+            if (desiredStarted) {
+                stopLocked(cancelTimeoutChecker = false)
+                startInternalLocked()
+            }
         }
     }
 
@@ -345,20 +378,24 @@ class BLEManager(
     }
 
     fun updateScanMode(scanMode: Int) {
-        this.scanMode = scanMode
-        this.savedScanMode = scanMode
-        if (!radarBoostEnabled && desiredStarted) {
-            stop(cancelTimeoutChecker = false)
-            startInternal()
+        synchronized(scanLock) {
+            this.scanMode = scanMode
+            this.savedScanMode = scanMode
+            if (!radarBoostEnabled && desiredStarted) {
+                stopLocked(cancelTimeoutChecker = false)
+                startInternalLocked()
+            }
         }
     }
 
     fun updateReportDelay(reportDelay: Long) {
-        this.reportDelay = reportDelay
-        this.savedReportDelay = reportDelay
-        if (!radarBoostEnabled && desiredStarted) {
-            stop(cancelTimeoutChecker = false)
-            startInternal()
+        synchronized(scanLock) {
+            this.reportDelay = reportDelay
+            this.savedReportDelay = reportDelay
+            if (!radarBoostEnabled && desiredStarted) {
+                stopLocked(cancelTimeoutChecker = false)
+                startInternalLocked()
+            }
         }
     }
 

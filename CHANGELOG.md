@@ -10,7 +10,7 @@
 Первый полноценный релиз форка **LibrePods Pixel** для **Google Pixel 11 (Android 17 / API 37)** и **AirPods Pro 3**, основанный на `librepods-org/librepods` (`2.0.0-alpha.4`).
 
 ### Добавлено (Added)
-- **Две оптимизированные релизные сборки (`abiProfile`):**
+- **Две оптимизированные релизные сборки (flavor dimension `arch`):**
   - `pixel11Armv9`: сборка под `ARMv9.2-A` с аппаратной защитой **PAC + BTI** (`-mbranch-protection=standard`) и **16 KB ELF** выравниванием (`LOAD align 0x4000`, `zipalign -P 16 4`).
   - `universalArm64`: универсальная 64-битная сборка для всех Android 13+ устройств (16 KB ELF).
 - **7 динамических плиток шторки Android (`Quick Settings`):**

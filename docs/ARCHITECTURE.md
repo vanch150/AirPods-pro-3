@@ -58,7 +58,7 @@ flowchart LR
 
 ## 3. Архитектура двух сборок: ARMv9.2-A (Pixel 11) и Universal ARM64
 
-Проект использует Android Gradle product flavors `abiProfile`:
+Проект использует Android Gradle product flavors `arch`:
 
 | Параметр | `pixel11Armv9` | `universalArm64` |
 |---|---|---|

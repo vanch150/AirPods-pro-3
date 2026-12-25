@@ -249,9 +249,6 @@ class AACPManager(private val device: AppleDevice) {
         return sendPacket(packet)
     }
 
-    private fun List<AACPPacket>.appendBounded(packet: AACPPacket): List<AACPPacket> =
-        if (size >= 200) drop(size - 199) + packet else this + packet
-
     fun sendPacket(packet: AACPPacket): Boolean {
         return synchronized(writeLock) {
             try {

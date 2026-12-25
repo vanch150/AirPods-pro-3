@@ -40,6 +40,13 @@ fun NavigationRoot(
         if (showOnboarding) Screen.Onboarding else Screen.DeviceList
     )
 
+    LaunchedEffect(showOnboarding) {
+        if (!showOnboarding && backStack.size == 1 && backStack.firstOrNull() == Screen.Onboarding) {
+            backStack.clear()
+            backStack.add(Screen.DeviceList)
+        }
+    }
+
     val connectedDevice = devices.values.firstOrNull {
         it.connectionState.collectAsState().value == ConnectionState.CONNECTED
     }

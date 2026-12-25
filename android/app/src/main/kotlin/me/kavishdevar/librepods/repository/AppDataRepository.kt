@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.NightTheme
@@ -27,6 +29,11 @@ class AppDataRepository(
         Context.MODE_PRIVATE
     )
     private val initialized = CompletableDeferred<Unit>()
+    private val settingsMutex = Mutex()
+    private val stateMutex = Mutex()
+
+    val hasBootstrapCache: Boolean =
+        bootstrapPrefs.contains("hasCompletedOnboarding") && bootstrapPrefs.contains("designSystem")
 
     suspend fun awaitInitialized() {
         initialized.await()
@@ -42,13 +49,20 @@ class AppDataRepository(
 
     init {
         scope.launch {
-            val dbSettings = settingsDao.get() ?: AppSettingsEntity()
-            val dbState = stateDao.get() ?: AppStateEntity()
-            _settings.value = dbSettings
-            _state.value = dbState
-            saveBootstrapSettings(dbSettings)
-            saveBootstrapState(dbState)
-            initialized.complete(Unit)
+            try {
+                settingsMutex.withLock {
+                    val dbSettings = settingsDao.get() ?: AppSettingsEntity()
+                    _settings.value = dbSettings
+                    saveBootstrapSettings(dbSettings)
+                }
+                stateMutex.withLock {
+                    val dbState = stateDao.get() ?: AppStateEntity()
+                    _state.value = dbState
+                    saveBootstrapState(dbState)
+                }
+            } finally {
+                initialized.complete(Unit)
+            }
         }
     }
 
@@ -101,26 +115,28 @@ class AppDataRepository(
     fun updateSettings(
         transform: (AppSettingsEntity) -> AppSettingsEntity
     ) {
-        val newSettings = transform(_settings.value)
-
-        _settings.value = newSettings
-        saveBootstrapSettings(newSettings)
-
         scope.launch {
-            settingsDao.upsert(newSettings)
+            initialized.await()
+            settingsMutex.withLock {
+                val newSettings = transform(_settings.value)
+                _settings.value = newSettings
+                saveBootstrapSettings(newSettings)
+                settingsDao.upsert(newSettings)
+            }
         }
     }
 
     fun updateState(
         transform: (AppStateEntity) -> AppStateEntity
     ) {
-        val newState = transform(_state.value)
-
-        _state.value = newState
-        saveBootstrapState(newState)
-
         scope.launch {
-            stateDao.upsert(newState)
+            initialized.await()
+            stateMutex.withLock {
+                val newState = transform(_state.value)
+                _state.value = newState
+                saveBootstrapState(newState)
+                stateDao.upsert(newState)
+            }
         }
     }
 

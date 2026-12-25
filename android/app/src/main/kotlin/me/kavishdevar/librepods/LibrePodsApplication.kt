@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import me.kavishdevar.librepods.database.LibrePodsDatabase
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
@@ -50,7 +51,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         }
     }
 
-    private val islandWindowDelegate = lazy(LazyThreadSafetyMode.NONE) {
+    private val islandWindowDelegate = lazy {
         IslandWindow(
             LibrePodsAccessibilityService.instance.value ?: applicationContext,
             appDataRepository.settings.value
@@ -58,7 +59,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
     }
     val islandWindow: IslandWindow by islandWindowDelegate
 
-    private val proximityCardWindowDelegate = lazy(LazyThreadSafetyMode.NONE) {
+    private val proximityCardWindowDelegate = lazy {
         ProximityCardWindow(
             LibrePodsAccessibilityService.instance.value ?: applicationContext,
             appDataRepository.settings.value
@@ -75,8 +76,14 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
         XposedServiceHelper.registerListener(this)
 
-        // Kick off non-blocking DB warm-up on IO without blocking Application.onCreate()
+        // One-time sync migration when bootstrap cache doesn't exist yet (upgrade/fresh install);
+        // every subsequent launch reads SharedPreferences synchronously in <1ms without blocking Room.
         val repo = appDataRepository
+        if (!repo.hasBootstrapCache) {
+            runBlocking(Dispatchers.IO) {
+                repo.awaitInitialized()
+            }
+        }
 
         scope.launch {
             LibrePodsAccessibilityService.instance.collect {

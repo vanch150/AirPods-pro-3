@@ -969,7 +969,6 @@ class LibrePodsService: Service() {
                     bleManager.updateScanMode(settings.bleScanMode)
                 }
 
-                islandWindow.updateSettings(settings)
                 oldAppSettings = settings
             }
         }
