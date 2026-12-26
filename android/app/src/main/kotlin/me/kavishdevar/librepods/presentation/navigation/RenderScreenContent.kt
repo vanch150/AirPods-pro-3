@@ -159,7 +159,7 @@ fun RenderScreenContent(
                 navigateToRecordingScreen = { navigate(Screen.Recording(screen.macAddress)) },
                 navigateToHeartRateScreen = { navigate(Screen.HeartRate(screen.macAddress)) },
                 navigateToDebugScreen = { navigate(Screen.Debug(screen.macAddress)) },
-                navigateToOverlaySettings = { navigate(Screen.OverlaySettings(screen.macAddress)) },
+                navigateToOverlaySettings = { navigate(Screen.AppSettings) },
                 navigateToProxConnectSettings = { navigate(Screen.ProxConnectSettings(screen.macAddress)) }
             )
         }

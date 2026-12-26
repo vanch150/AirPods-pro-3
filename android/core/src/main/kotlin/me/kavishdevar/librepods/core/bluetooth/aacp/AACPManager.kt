@@ -230,13 +230,18 @@ class AACPManager(private val device: AppleDevice) {
             } catch (e: Exception) {
                 Log.i(TAG, "AACP read loop ended: ${e.message}")
             } finally {
-                // Reset under the lock so a newer connection can never be wiped by this old one
+                // Reset under the lock so a newer connection can never be wiped by this old one,
+                // then notify the device outside the lock to avoid lock-ordering hazards.
+                var closedActiveSocket = false
                 synchronized(connectionLock) {
                     if (socket === createdSocket) {
                         socket = null
                         resetTransientState()
-                        device.onAacpSocketClosed()
+                        closedActiveSocket = true
                     }
+                }
+                if (closedActiveSocket) {
+                    device.onAacpSocketClosed()
                 }
                 try { createdSocket.close() } catch (_: Exception) {}
             }

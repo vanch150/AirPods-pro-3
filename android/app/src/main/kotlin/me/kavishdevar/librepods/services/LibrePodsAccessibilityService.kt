@@ -21,6 +21,7 @@ package me.kavishdevar.librepods.services
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
@@ -74,13 +75,27 @@ class LibrePodsAccessibilityService: AccessibilityService() {
         }
     }
 
-    // A keyboard popping up is not an app switch, whichever keyboard is installed
-    private fun isKeyboard(packageName: String): Boolean = try {
-        getSystemService(InputMethodManager::class.java)
-            ?.enabledInputMethodList
-            ?.any { it.packageName == packageName } == true
-    } catch (_: Exception) {
-        false
+    @Volatile
+    private var cachedKeyboardPackages: Set<String> = emptySet()
+    @Volatile
+    private var cachedKeyboardPackagesAtMs: Long = 0L
+
+    // A keyboard popping up is not an app switch, whichever keyboard is installed.
+    // Cached briefly to avoid synchronous Binder IPC on every window state change.
+    private fun isKeyboard(packageName: String): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (cachedKeyboardPackagesAtMs == 0L || now - cachedKeyboardPackagesAtMs > 60_000L) {
+            cachedKeyboardPackages = try {
+                getSystemService(InputMethodManager::class.java)
+                    ?.enabledInputMethodList
+                    ?.mapTo(HashSet()) { it.packageName }
+                    ?: emptySet()
+            } catch (_: Exception) {
+                emptySet()
+            }
+            cachedKeyboardPackagesAtMs = now
+        }
+        return packageName in cachedKeyboardPackages
     }
 
     override fun onInterrupt() {}

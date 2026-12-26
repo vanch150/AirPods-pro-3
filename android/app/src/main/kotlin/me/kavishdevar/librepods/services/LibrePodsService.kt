@@ -569,6 +569,7 @@ class LibrePodsService: Service() {
         Log.i(TAG, "Device disconnected: ${mac.toRedactedString()}")
         reconnectJobs.remove(mac)?.cancel()
         reconnectAttempts.remove(mac)
+        lastCapsuleShownAt.set(0L)
         automationActivePackage = null
         automationSavedMode = null
         val device = devices.value[mac] ?: return

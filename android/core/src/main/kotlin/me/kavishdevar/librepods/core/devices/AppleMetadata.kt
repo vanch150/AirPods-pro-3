@@ -25,9 +25,29 @@ data class AppleMetadata(
 
     val color: DeviceColor = DeviceColor.Unknown
 ): DeviceMetadata {
-    /** "8B39" -> 8, "10A123" -> 10, "" -> null */
+    /**
+     * Parses the major firmware branch from [version3]:
+     * - Marketing strings: "8B39" -> 8, "9B47" -> 9, "10A123" -> 10, "8.1.2" -> 8
+     * - Apple's packed 24-bit numeric codes (major << 20 | ...): "8454688" (0x810220 = 8B34) -> 8,
+     *   "9503472" (0x9102F0 = 9B47) -> 9, "10487728" (0xA007B0 = 10A123) -> 10
+     * - Empty/unparseable -> null
+     */
     val firmwareMajor: Int?
-        get() = version3.takeWhile { it.isDigit() }.toIntOrNull()
+        get() {
+            val raw = version3.trim()
+            if (raw.isEmpty()) return null
+            val digits = raw.takeWhile { it.isDigit() }
+            if (digits.isEmpty()) return null
+            if (digits.length < raw.length) {
+                return digits.toIntOrNull()?.takeIf { it in 1..99 }
+            }
+            val numeric = digits.toLongOrNull() ?: return null
+            return when {
+                numeric in 1L..99L -> numeric.toInt()
+                numeric >= 0x100000L -> (numeric shr 20).toInt().takeIf { it in 1..99 }
+                else -> digits.first().digitToIntOrNull()
+            }
+        }
 
     override val iconName: String
         get() = AirPodsSpecs.getSpec(model).genericIconName

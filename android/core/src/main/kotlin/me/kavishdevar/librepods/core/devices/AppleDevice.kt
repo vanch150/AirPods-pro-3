@@ -228,7 +228,9 @@ class AppleDevice(
 
     internal fun onAacpSocketClosed() {
         _state.update { it.copy(caseLidOpen = false, lastDisconnected = System.currentTimeMillis()) }
-        _connectionState.update { ConnectionState.DISCONNECTED }
+        _connectionState.update {
+            if (aacp.isConnected()) it else ConnectionState.DISCONNECTED
+        }
     }
 
     override fun connect(): Boolean {

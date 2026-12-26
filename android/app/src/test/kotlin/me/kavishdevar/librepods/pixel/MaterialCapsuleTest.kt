@@ -59,6 +59,17 @@ class MaterialCapsuleTest {
         assertEquals(90, MaterialCapsule.budsBattery(old + battery(BatteryComponent.LEFT, 90, timestamp = 250), sinceMs = 200))
     }
 
+    @Test
+    fun `disconnected cached bud does not override active bud level`() {
+        val disconnectedLeft = Battery(
+            BatteryComponent.LEFT, 25, BatteryStatus.DISCONNECTED, BatterySource.AACP, timestamp = 100L
+        )
+        val activeRight = battery(BatteryComponent.RIGHT, 85, timestamp = 100L)
+        assertEquals(85, MaterialCapsule.budsBattery(listOf(disconnectedLeft, activeRight)))
+        // If both buds are disconnected, still falls back to cached non-zero level
+        assertEquals(25, MaterialCapsule.budsBattery(listOf(disconnectedLeft)))
+    }
+
     @Serializable
     private data class OldIslandSettings(val enableExpanded: Boolean, val offsetY: Float)
 

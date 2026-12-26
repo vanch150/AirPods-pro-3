@@ -154,9 +154,21 @@ class AuditFixesTest {
 
     @Test
     fun firmwareMajor_readsAllDigits() {
+        // Marketing strings
         assertEquals(8, AppleMetadata(version3 = "8B39").firmwareMajor)
+        assertEquals(9, AppleMetadata(version3 = "9B47").firmwareMajor)
         assertEquals(10, AppleMetadata(version3 = "10A123").firmwareMajor)
+        assertEquals(8, AppleMetadata(version3 = "8.1.2").firmwareMajor)
+        // Apple packed 24-bit numeric firmware strings (AirPods Pro 3 reports "8454688" = 0x810220 = 8B34)
+        assertEquals(8, AppleMetadata(version3 = "8454688").firmwareMajor)
+        assertEquals(9, AppleMetadata(version3 = "9503472").firmwareMajor)
+        assertEquals(10, AppleMetadata(version3 = "10487728").firmwareMajor)
+        assertEquals(7, AppleMetadata(version3 = "7344912").firmwareMajor)
+        // Small numeric and empty/invalid strings
+        assertEquals(8, AppleMetadata(version3 = "8").firmwareMajor)
+        assertEquals(10, AppleMetadata(version3 = "10").firmwareMajor)
         assertNull(AppleMetadata(version3 = "").firmwareMajor)
+        assertNull(AppleMetadata(version3 = "   ").firmwareMajor)
     }
 
     @Test
