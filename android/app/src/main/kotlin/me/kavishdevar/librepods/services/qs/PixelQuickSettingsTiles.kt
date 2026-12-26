@@ -49,6 +49,11 @@ abstract class ReactiveAirPodsTileService : TileService() {
         } catch (_: Exception) {}
     }
 
+    internal fun refreshFromHub() {
+        lastRenderKey = null
+        updateTile()
+    }
+
     override fun onTileAdded() {
         super.onTileAdded()
         lastRenderKey = null
@@ -57,6 +62,7 @@ abstract class ReactiveAirPodsTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        AirPodsRuntimeHub.registerListeningTile(this)
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
             AirPodsRuntimeHub.ensureServiceStartedThrottled(this)
         }
@@ -97,6 +103,7 @@ abstract class ReactiveAirPodsTileService : TileService() {
     }
 
     override fun onStopListening() {
+        AirPodsRuntimeHub.unregisterListeningTile(this)
         listeningScope?.cancel()
         listeningScope = null
         lastRenderKey = null
@@ -104,6 +111,7 @@ abstract class ReactiveAirPodsTileService : TileService() {
     }
 
     override fun onDestroy() {
+        AirPodsRuntimeHub.unregisterListeningTile(this)
         listeningScope?.cancel()
         listeningScope = null
         lastRenderKey = null
@@ -229,7 +237,7 @@ class AirPodsTakeoverTileService : ReactiveAirPodsTileService() {
     override fun updateTile() {
         val device = AirPodsRuntimeHub.primaryAppleDevice()
         val state = device?.connectionState?.value
-        val label = getString(R.string.qs_tile_takeover_label)
+        val label = getString(R.string.qs_tile_takeover_short_label)
         when (state) {
             ConnectionState.CONNECTED -> {
                 val subtitle = getString(R.string.qs_tile_takeover_connected)

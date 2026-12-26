@@ -562,9 +562,10 @@
     <string name="qs_tile_cycle_label">Режимы · цикл</string>
     <string name="qs_tile_cycle_subtitle">Сменить режим</string>
     <string name="qs_tile_takeover_label">Перехват AirPods</string>
-    <string name="qs_tile_takeover_subtitle">Нажмите для перехвата</string>
-    <string name="qs_tile_takeover_connected">Подключены к Pixel</string>
-    <string name="qs_tile_takeover_nearby">Рядом · перехват</string>
+    <string name="qs_tile_takeover_short_label">Перехват</string>
+    <string name="qs_tile_takeover_subtitle">Подключить</string>
+    <string name="qs_tile_takeover_connected">На Pixel</string>
+    <string name="qs_tile_takeover_nearby">Рядом</string>
     <string name="qs_tile_battery_label">Заряд AirPods</string>
     <string name="qs_tile_conversation_label">Разговор</string>
     <string name="qs_tile_hearing_protection_label">Защита 82 дБ</string>

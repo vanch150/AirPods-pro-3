@@ -48,6 +48,8 @@ import me.kavishdevar.librepods.services.qs.AirPodsCycleModeTileService
 import me.kavishdevar.librepods.services.qs.AirPodsFindTileService
 import me.kavishdevar.librepods.services.qs.AirPodsHearingProtectionTileService
 import me.kavishdevar.librepods.services.qs.AirPodsTakeoverTileService
+import me.kavishdevar.librepods.services.qs.ReactiveAirPodsTileService
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
@@ -76,6 +78,7 @@ object AirPodsRuntimeHub {
     val isChimePlaying: StateFlow<Boolean> = _isChimePlaying.asStateFlow()
 
     private val tileRefreshPending = AtomicBoolean(false)
+    private val activeTiles = CopyOnWriteArraySet<ReactiveAirPodsTileService>()
     private val chimeGeneration = AtomicLong(0L)
     private val lastServiceKickElapsedMs = AtomicLong(0L)
     @Volatile
@@ -215,7 +218,7 @@ object AirPodsRuntimeHub {
             }
             scope.launch {
                 device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, modeValue)
-                requestAllTilesUpdate(context)
+                requestAllTilesUpdate(context, immediate = true)
             }
         } else if (!fromService && _service.value == null) {
             dispatchServiceAction(context, LibrePodsIntents.ACTION_SET_ANC_MODE) {
@@ -243,7 +246,7 @@ object AirPodsRuntimeHub {
             val nextMode = modes[nextIdx]
             scope.launch {
                 device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, nextMode)
-                requestAllTilesUpdate(context)
+                requestAllTilesUpdate(context, immediate = true)
             }
         } else if (!fromService && _service.value == null) {
             dispatchServiceAction(context, LibrePodsIntents.ACTION_CYCLE_ANC_MODE) {
@@ -271,7 +274,7 @@ object AirPodsRuntimeHub {
             val next = !isConversationAwarenessEnabled(device)
             scope.launch {
                 device.setControlCommand(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, next)
-                requestAllTilesUpdate(context)
+                requestAllTilesUpdate(context, immediate = true)
             }
         } else if (!fromService && _service.value == null) {
             dispatchServiceAction(context, LibrePodsIntents.ACTION_TOGGLE_CONVERSATION_AWARENESS) {
@@ -290,7 +293,7 @@ object AirPodsRuntimeHub {
             val next = !isHearingProtectionEnabled(device)
             scope.launch {
                 device.setControlCommand(ControlCommandIdentifier.PPE_TOGGLE_CONFIG, next)
-                requestAllTilesUpdate(context)
+                requestAllTilesUpdate(context, immediate = true)
             }
         } else if (!fromService && _service.value == null) {
             dispatchServiceAction(context, LibrePodsIntents.ACTION_TOGGLE_HEARING_PROTECTION) {
@@ -402,28 +405,52 @@ object AirPodsRuntimeHub {
     private fun Battery.isChargingNow(): Boolean =
         status == BatteryStatus.CHARGING || status == BatteryStatus.OPTIMIZED_CHARGING
 
-    fun requestAllTilesUpdate(context: Context) {
+    fun registerListeningTile(tile: ReactiveAirPodsTileService) {
+        activeTiles.add(tile)
+    }
+
+    fun unregisterListeningTile(tile: ReactiveAirPodsTileService) {
+        activeTiles.remove(tile)
+    }
+
+    fun requestAllTilesUpdate(context: Context, immediate: Boolean = false) {
         val appContext = context.applicationContext
-        if (!tileRefreshPending.compareAndSet(false, true)) return
-        mainHandler.postDelayed({
-            tileRefreshPending.set(false)
-            val tileClasses = listOf(
+        // Immediately refresh any currently-bound tiles in-process with zero delay
+        mainHandler.post {
+            activeTiles.forEach { tile ->
+                try {
+                    tile.refreshFromHub()
+                } catch (_: Exception) {}
+            }
+        }
+
+        val dispatchListeningRequest = {
+            val activeTileClasses = listOf(
                 AirPodsQSService::class.java,
                 AirPodsCycleModeTileService::class.java,
                 AirPodsTakeoverTileService::class.java,
                 AirPodsBatteryTileService::class.java,
                 AirPodsConversationTileService::class.java,
                 AirPodsHearingProtectionTileService::class.java,
-                AirPodsFindTileService::class.java,
             )
-            tileClasses.forEach { cls ->
+            activeTileClasses.forEach { cls ->
                 try {
                     TileService.requestListeningState(appContext, ComponentName(appContext, cls))
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed requesting listening state for ${cls.simpleName}: ${e.message}")
                 }
             }
-        }, 200L)
+        }
+
+        if (immediate) {
+            mainHandler.post { dispatchListeningRequest() }
+            return
+        }
+        if (!tileRefreshPending.compareAndSet(false, true)) return
+        mainHandler.postDelayed({
+            tileRefreshPending.set(false)
+            dispatchListeningRequest()
+        }, 80L)
     }
 
     fun isMediaVolumeMuted(context: Context): Boolean {

@@ -529,9 +529,10 @@
     <string name="qs_tile_cycle_label">Cycle ANC</string>
     <string name="qs_tile_cycle_subtitle">Tap to switch</string>
     <string name="qs_tile_takeover_label">Take Over AirPods</string>
-    <string name="qs_tile_takeover_subtitle">Tap to take over</string>
-    <string name="qs_tile_takeover_connected">Connected to Pixel</string>
-    <string name="qs_tile_takeover_nearby">Nearby · tap to take over</string>
+    <string name="qs_tile_takeover_short_label">Take Over</string>
+    <string name="qs_tile_takeover_subtitle">Connect</string>
+    <string name="qs_tile_takeover_connected">On Pixel</string>
+    <string name="qs_tile_takeover_nearby">Nearby</string>
     <string name="qs_tile_battery_label">AirPods Battery</string>
     <string name="qs_tile_conversation_label">Conversation</string>
     <string name="qs_tile_hearing_protection_label">82 dB Limit</string>
