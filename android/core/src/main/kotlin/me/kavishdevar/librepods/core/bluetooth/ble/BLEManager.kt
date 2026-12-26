@@ -26,6 +26,7 @@ import me.kavishdevar.librepods.core.bluetooth.verifyRPA
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.data.apple.DeviceColor
 import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
@@ -153,12 +154,11 @@ class BLEManager(
                                 if (device.state.value.caseLidOpen) {
                                     device.updateState { it.copy(caseLidOpen = false) }
                                 }
-                                if (device.connectionState.value == ConnectionState.AVAILABLE) {
+                                if (device.compareAndSetConnectionState(ConnectionState.AVAILABLE, ConnectionState.DISCONNECTED)) {
                                     Log.i(
                                         TAG,
                                         "Device ${device.macAddress.toRedactedString()} timed out (no packets received). setting to DISCONNECTED"
                                     )
-                                    device.updateConnectionState(ConnectionState.DISCONNECTED)
                                 }
                             }
                         }
@@ -606,7 +606,7 @@ class BLEManager(
             val previousState = device.state.value
 
             val updates = batteries.associateBy { it.component }
-            val merged = (previousState.battery.filterNot { it.component in updates } + updates.values).toSet()
+            val merged = mergeBattery(previousState, updates)
             val batteryChanged = !previousState.battery.hasSameState(merged)
 
             val anyBudChargingInCase = batteries.any {
@@ -625,9 +625,7 @@ class BLEManager(
                 }
             }
 
-            if (device.connectionState.value == ConnectionState.DISCONNECTED) {
-                device.updateConnectionState(ConnectionState.AVAILABLE)
-            }
+            device.compareAndSetConnectionState(ConnectionState.DISCONNECTED, ConnectionState.AVAILABLE)
 
             val newComponentState = if (device.connectionState.value != ConnectionState.CONNECTED) {
                 val leftCharging = batteries.any { it.component == BatteryComponent.LEFT && it.status == BatteryStatus.CHARGING }
@@ -649,11 +647,12 @@ class BLEManager(
             if (batteryChanged || primaryChanged || stateChanged || lidChanged || componentChanged) {
                 device.updateState { appleState ->
                     appleState.copy(
-                        battery = if (batteryChanged) merged else appleState.battery,
+                        battery = if (batteryChanged) mergeBattery(appleState, updates) else appleState.battery,
                         primaryComponent = if (primaryChanged) newPrimary else appleState.primaryComponent,
                         state = if (stateChanged) state else appleState.state,
                         caseLidOpen = if (lidChanged) lidOpen else appleState.caseLidOpen,
-                        componentState = if (componentChanged) newComponentState else appleState.componentState
+                        // Once the AACP session is live, ear state comes only from it
+                        componentState = if (componentChanged && !appleState.hasReceivedAacpPacket) newComponentState else appleState.componentState
                     )
                 }
                 if (batteryChanged) {
@@ -670,6 +669,22 @@ class BLEManager(
                 }
             }
         }
+    }
+
+    // Live AACP readings of the buds win over BLE adverts, which can be older
+    private fun mergeBattery(
+        state: AppleState,
+        updates: Map<BatteryComponent, Battery>
+    ): Set<Battery> {
+        val accepted = updates.filterKeys { component ->
+            !state.hasReceivedAacpPacket || component == BatteryComponent.CASE || state.battery.none {
+                it.component == component &&
+                    it.source == BatterySource.AACP &&
+                    it.level in 1..100 &&
+                    it.status != BatteryStatus.DISCONNECTED
+            }
+        }
+        return (state.battery.filterNot { it.component in accepted } + accepted.values).toSet()
     }
 
     private fun handleAppleCaseAdvertisement(caseMac: MacAddress, data: ByteArray, rssi: Int): Boolean {
@@ -725,12 +740,12 @@ class BLEManager(
                         val previousState = device.state.value
 
                         val updates = batteries.associateBy { it.component }
-                        val merged = (previousState.battery.filterNot { it.component in updates } + updates.values).toSet()
+                        val merged = mergeBattery(previousState, updates)
 
                         if (!previousState.battery.hasSameState(merged)) {
                             device.updateState { state ->
                                 state.copy(
-                                    battery = merged
+                                    battery = mergeBattery(state, updates)
                                 )
                             }
                             Log.d(

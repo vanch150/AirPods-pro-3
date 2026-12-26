@@ -23,7 +23,10 @@ data class AppleSettings(
     val leftLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // left_long_press_action
     val rightLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // right_long_press_action
 
+    val longPressSyncPending: Boolean = false, // changed while disconnected, not sent to the AirPods yet
+
     val showIslandPopup: Boolean = false, // show_island_popup
+    val showMaterialCapsule: Boolean = false, // third-party capsule instead of our island
     val showBottomSheetPopup: Boolean = true, // show_bottom_sheet_popup
 
     val alwaysConnectWhenAccessoryDisconnected: Boolean = true,

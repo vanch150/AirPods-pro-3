@@ -63,6 +63,7 @@ fun RenameScreen(
     val uiState by viewModel.uiState.collectAsState()
     val metadata = uiState.metadata
     val savedToastText = stringResource(R.string.rename_saved_toast)
+    val failedToastText = stringResource(R.string.rename_failed_toast)
 
     StyledScaffold(
         title = stringResource(R.string.name),
@@ -89,9 +90,14 @@ fun RenameScreen(
                 onClick = {
                     if (trimmedName.isNotEmpty()) {
                         keyboardController?.hide()
-                        viewModel.renameDevice(trimmedName)
-                        Toast.makeText(context, savedToastText, Toast.LENGTH_SHORT).show()
-                        navigateBack?.invoke()
+                        viewModel.renameDevice(trimmedName) { renamed ->
+                            Toast.makeText(
+                                context,
+                                if (renamed) savedToastText else failedToastText,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            if (renamed) navigateBack?.invoke()
+                        }
                     }
                 },
                 enabled = canSave,

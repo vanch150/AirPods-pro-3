@@ -19,12 +19,14 @@
 package me.kavishdevar.librepods.presentation.activities
 
 //import dagger.hilt.android.AndroidEntryPoint
+import android.Manifest
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.IBinder
@@ -45,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
@@ -88,8 +91,11 @@ class MainActivity: ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        extractRoute(intent)?.let { route ->
-            pendingRoute.value = route
+        // On recreation (rotation, theme change) the intent is the old one and was already handled
+        if (savedInstanceState == null) {
+            extractRoute(intent)?.let { route ->
+                pendingRoute.value = route
+            }
         }
 
         setContent {
@@ -199,12 +205,6 @@ fun Main(
                 }
             }
 
-            try {
-                context.startForegroundService(Intent(context, LibrePodsService::class.java))
-            } catch (e: Exception) {
-                Log.w("Main", "Unable to start foreground service: $e")
-            }
-
             context.bindService(
                 Intent(context, LibrePodsService::class.java),
                 connection,
@@ -219,6 +219,21 @@ fun Main(
                 }
             }
         }
+    }
+
+    // On every resume: the service picks up permissions granted meanwhile and restarts if it could not start
+    LifecycleResumeEffect(onboardingComplete) {
+        // Without this permission the service cannot enter the foreground and Android would kill the app
+        val canStart = context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
+        if (onboardingComplete && canStart) {
+            try {
+                context.startForegroundService(Intent(context, LibrePodsService::class.java))
+            } catch (e: Exception) {
+                Log.w("Main", "Unable to start foreground service: $e")
+            }
+        }
+        onPauseOrDispose { }
     }
 
     NavigationRoot(

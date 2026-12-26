@@ -41,7 +41,7 @@ data class InformationPacket(
                 strings.add(str)
             }
 
-            Log.i(TAG, "parse: strings: $strings")
+            Log.d(TAG, "parse: strings: $strings")
 
             if (strings.isNotEmpty()) {
                 strings.removeAt(0)

@@ -1,19 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AirPods encryption keys, heart rate, saved places and app rules must not leave the phone. -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="database" path="librepods.db" />
+        <exclude domain="database" path="librepods.db-wal" />
+        <exclude domain="database" path="librepods.db-shm" />
+        <exclude domain="sharedpref" path="librepods_pixel_prefs.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="database" path="librepods.db" />
+        <exclude domain="database" path="librepods.db-wal" />
+        <exclude domain="database" path="librepods.db-shm" />
+        <exclude domain="sharedpref" path="librepods_pixel_prefs.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>

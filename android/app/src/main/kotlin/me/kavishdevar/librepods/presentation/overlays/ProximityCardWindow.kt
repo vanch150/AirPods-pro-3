@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -113,6 +114,9 @@ class ProximityCardWindow(
                     composeView?.visibility = View.VISIBLE
                 } catch (e: Exception) {
                     Log.e("ProximityCardWindow", "Error adding overlay view: $e")
+                    // addView failed after the lifecycle was started: drop both, a reused owner would crash
+                    cleanupAndRemoveView()
+                    return
                 }
             }
         }
@@ -152,6 +156,11 @@ class ProximityCardWindow(
             return
         }
 
+        if (!usingAccessibilityService && !Settings.canDrawOverlays(context)) {
+            Log.w("ProximityCardWindow", "Overlay permission missing, not showing")
+            return
+        }
+
         this.name = name
         this.batteries = batteries
         this.spec = spec
@@ -171,6 +180,9 @@ class ProximityCardWindow(
                 composeView?.visibility = View.VISIBLE
             } catch (e: Exception) {
                 Log.e("ProximityCardWindow", "Error adding overlay view: $e")
+                // addView failed after the lifecycle was started: drop both, a reused owner would crash
+                cleanupAndRemoveView()
+                return
             }
         } else {
             updateWindowParams()

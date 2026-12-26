@@ -9,6 +9,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorServiceS
 import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorServiceType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.SensorDataWxBuddyPayload
 import me.kavishdevar.librepods.core.devices.PacketDestination
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 
 class RTBuddyManager(
@@ -18,13 +19,9 @@ class RTBuddyManager(
         private const val TAG = "RTBuddyManager"
     }
 
-    private var sequence = 0
+    private val sequence = AtomicInteger(0)
 
-    private fun nextSequence(): Int {
-        val next = sequence
-        sequence = (sequence + 1) and 0x7FFFFFFF
-        return next
-    }
+    private fun nextSequence(): Int = sequence.getAndUpdate { (it + 1) and 0x7FFFFFFF }
 
     private fun observeSequence(data: SensorDataWX) {
         Log.d(TAG, "Received SensorDataWX seq=${data.seq}")

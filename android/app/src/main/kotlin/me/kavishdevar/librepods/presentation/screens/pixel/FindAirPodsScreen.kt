@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
@@ -55,10 +54,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,10 +79,12 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.DeviceComponent
+import me.kavishdevar.librepods.pixel.AirPodsLocation
 import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
 import me.kavishdevar.librepods.pixel.SavedAirPodsLocation
@@ -117,6 +120,8 @@ fun FindAirPodsScreen(
     } == true
     val anyBudInEar = leftInEar || rightInEar
 
+    val coroutineScope = rememberCoroutineScope()
+    var isSavingLocation by remember { mutableStateOf(false) }
     val showInEarConfirm = remember { mutableStateOf(false) }
     val backdrop = rememberLayerBackdrop()
     var isVolumeMuted by remember { mutableStateOf(AirPodsRuntimeHub.isMediaVolumeMuted(context)) }
@@ -143,26 +148,12 @@ fun FindAirPodsScreen(
     }
 
     // Activate high-frequency BLE radar boost strictly while this screen is open
-    DisposableEffect(Unit) {
+    LifecycleStartEffect(Unit) {
         AirPodsRuntimeHub.setRadarBoost(true)
-        onDispose {
+        onStopOrDispose {
             AirPodsRuntimeHub.setRadarBoost(false)
             AirPodsRuntimeHub.stopFinderChime()
         }
-    }
-
-    // Stop finder chime immediately if earbuds disconnect or are placed into ears while playing
-    LaunchedEffect(isConnected) {
-        if (!isConnected && isChimePlaying) {
-            AirPodsRuntimeHub.stopFinderChime()
-        }
-    }
-    var prevAnyBudInEar by remember { mutableStateOf(anyBudInEar) }
-    LaunchedEffect(anyBudInEar) {
-        if (!prevAnyBudInEar && anyBudInEar && isChimePlaying) {
-            AirPodsRuntimeHub.stopFinderChime()
-        }
-        prevAnyBudInEar = anyBudInEar
     }
 
     // Track background location permission dynamically on resume
@@ -425,13 +416,21 @@ fun FindAirPodsScreen(
                         )
                         if (hasLocPerm) {
                             OutlinedButton(
+                                enabled = !isSavingLocation,
                                 onClick = {
-                                    saveCurrentManualLocation(
-                                        context,
-                                        pixelPrefs,
-                                        primaryDevice?.metadata?.value?.name?.ifBlank { unknownAirPodsName } ?: unknownAirPodsName,
-                                        primaryDevice?.macAddress?.value ?: "manual"
-                                    )
+                                    coroutineScope.launch {
+                                        isSavingLocation = true
+                                        try {
+                                            saveCurrentManualLocation(
+                                                context,
+                                                pixelPrefs,
+                                                primaryDevice?.metadata?.value?.name?.ifBlank { unknownAirPodsName } ?: unknownAirPodsName,
+                                                primaryDevice?.macAddress?.value ?: "manual"
+                                            )
+                                        } finally {
+                                            isSavingLocation = false
+                                        }
+                                    }
                                 }
                             ) {
                                 Text(stringResource(R.string.find_save_now), maxLines = 1)
@@ -476,7 +475,7 @@ fun FindAirPodsScreen(
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
             showInEarConfirm.value = false
-            AirPodsRuntimeHub.startFinderChime(context)
+            AirPodsRuntimeHub.startFinderChime(context, allowInEar = true)
         },
         onDismiss = { showInEarConfirm.value = false },
         backdrop = backdrop
@@ -782,45 +781,29 @@ private fun SavedLocationItem(
     }
 }
 
-@SuppressLint("MissingPermission")
-private fun saveCurrentManualLocation(
+private suspend fun saveCurrentManualLocation(
     context: android.content.Context,
     prefs: PixelPrefsRepository,
     deviceName: String,
     macKey: String
 ) {
-    try {
-        val hasFine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val lm = context.getSystemService(LocationManager::class.java) ?: return
-        val providers = listOfNotNull(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocationManager.FUSED_PROVIDER else null,
-            if (hasFine) LocationManager.GPS_PROVIDER else null,
-            LocationManager.NETWORK_PROVIDER
-        )
-        val loc = providers.mapNotNull { provider ->
-            try {
-                if (lm.isProviderEnabled(provider)) lm.getLastKnownLocation(provider) else null
-            } catch (_: Exception) { null }
-        }.maxByOrNull { it.time }
-
-        if (loc != null) {
-            prefs.saveLocation(
-                SavedAirPodsLocation(
-                    macAddress = macKey,
-                    deviceName = deviceName,
-                    latitude = loc.latitude,
-                    longitude = loc.longitude,
-                    accuracyMeters = loc.accuracy,
-                    timestampMs = System.currentTimeMillis()
-                )
-            )
-            Toast.makeText(context, context.getString(R.string.find_location_saved_toast), Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(context, context.getString(R.string.find_location_unavailable_toast), Toast.LENGTH_SHORT).show()
-        }
-    } catch (_: Exception) {
+    val loc = AirPodsLocation.bestAvailable(context, preferCurrent = true)
+    // "Save this place" must not silently store where the phone was hours ago
+    if (loc == null || System.currentTimeMillis() - loc.time > AirPodsLocation.FRESH_MS) {
         Toast.makeText(context, context.getString(R.string.find_location_unavailable_toast), Toast.LENGTH_SHORT).show()
+        return
     }
+    prefs.saveLocation(
+        SavedAirPodsLocation(
+            macAddress = macKey,
+            deviceName = deviceName,
+            latitude = loc.latitude,
+            longitude = loc.longitude,
+            accuracyMeters = loc.accuracy,
+            timestampMs = loc.time
+        )
+    )
+    Toast.makeText(context, context.getString(R.string.find_location_saved_toast), Toast.LENGTH_SHORT).show()
 }
 
 private fun openLocationInMaps(context: android.content.Context, location: SavedAirPodsLocation) {

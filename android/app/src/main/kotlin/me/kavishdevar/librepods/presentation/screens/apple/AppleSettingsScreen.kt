@@ -360,7 +360,7 @@ fun AppleSettingsScreen(
             }
 
             val supportsRecorder = debugMode && (
-                (metadata.version3.firstOrNull()?.digitToIntOrNull() ?: 0) >= 8 ||
+                (metadata.firmwareMajor ?: 0) >= 8 ||
                     state.capabilities.any { it.capability == me.kavishdevar.librepods.core.bluetooth.aacp.types.Capability.FAR_FIELD_UPLINK }
                 )
             if (supportsRecorder) {
@@ -454,7 +454,7 @@ fun AppleSettingsScreen(
                     adaptiveVolumeCapability = adaptiveVolumeCapability,
                     conversationAwarenessCapability = conversationAwarenessCapability,
                     loudSoundReductionCapability = loudSoundReductionCapability,
-                    customEqCapability = (metadata.version3.firstOrNull()?.digitToIntOrNull() ?: 0) >= 9,
+                    customEqCapability = (metadata.firmwareMajor ?: 0) >= 9,
                     adaptiveVolumeChecked = adaptiveVolumeChecked,
                     onAdaptiveVolumeCheckedChange = { checked ->
                         setControlCommandBoolean(
@@ -632,7 +632,7 @@ fun AppleSettingsScreen(
                 )
             }
 
-            val versionMajor = metadata.version3.firstOrNull()?.digitToIntOrNull()
+            val versionMajor = metadata.firmwareMajor
             val supportsOffToggle = baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) &&
                 (versionMajor == null || versionMajor >= 8)
             if (supportsOffToggle) {

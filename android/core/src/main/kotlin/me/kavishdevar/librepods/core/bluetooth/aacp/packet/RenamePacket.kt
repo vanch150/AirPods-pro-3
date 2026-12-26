@@ -23,6 +23,9 @@ data class RenamePacket(
         }
     }
 
+    /** Name exactly as it is sent: UTF-8, truncated to 255 bytes on a codepoint boundary. */
+    val encodedName: String = nameBytes.toString(Charsets.UTF_8)
+
     // Apple AAP format: 04 00 04 00 1A 00 01 [lenLo] [lenHi] [utf8Bytes]
     override val payload: ByteArray = byteArrayOf(
         0x01,

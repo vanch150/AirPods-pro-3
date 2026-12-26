@@ -476,6 +476,8 @@
     <string name="show_prox_card">Показать карточку</string>
     <string name="hide_prox_card">Скрыть карточку</string>
     <string name="use_video_loop">Плавная 3D-анимация кейса</string>
+    <string name="material_capsule">Показывать в MT-капсуле</string>
+    <string name="material_capsule_description">Когда вы надеваете AirPods, их показывает приложение Material Capsule вместо острова PixelPods. В самой капсуле должен быть включён показ MaterialPods.</string>
     <string name="proximity_card">Всплывающая карточка</string>
     <string name="proximity_card_description">Появляется, когда вы открываете крышку кейса рядом со смартфоном.</string>
     <string name="show_connect_button">Показывать кнопку подключения</string>
@@ -769,4 +771,5 @@
     <string name="find_in_ear_confirm_play">Всё равно подать</string>
     <string name="save_action">Сохранить</string>
     <string name="rename_saved_toast">Название обновлено</string>
+    <string name="rename_failed_toast">Название не изменено: AirPods не подключены</string>
 </resources>

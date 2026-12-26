@@ -52,7 +52,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,6 +77,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
@@ -120,18 +120,20 @@ fun HeadTrackingScreen(
     val state = uiState.state
     val settings = uiState.settings
 
-    DisposableEffect(Unit) {
-        viewModel.startHeadTracking()
-        onDispose {
-            viewModel.stopHeadGestureDetection()
-            viewModel.stopHeadTracking()
-        }
-    }
-
     val backdrop = rememberLayerBackdrop()
 
     var isTestingGestures by remember { mutableStateOf(false) }
     var gestureText by remember { mutableStateOf("") }
+
+    // Follows visibility, so a screen left open in the background does not drain the AirPods
+    LifecycleStartEffect(Unit) {
+        viewModel.startHeadTracking()
+        onStopOrDispose {
+            viewModel.stopHeadTracking()
+            isTestingGestures = false
+            gestureText = ""
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
 
     var lastClickTime by remember { mutableLongStateOf(0L) }

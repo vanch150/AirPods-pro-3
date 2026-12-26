@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -26,19 +27,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.ble.BleSighting
 import me.kavishdevar.librepods.core.bluetooth.ble.GenericAppleSighting
 import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
+import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
 import me.kavishdevar.librepods.services.AirPodsQSService
 import me.kavishdevar.librepods.services.LibrePodsService
@@ -57,6 +64,7 @@ import kotlin.math.sin
 
 object AirPodsRuntimeHub {
     private const val TAG = "AirPodsRuntimeHub"
+    private const val PENDING_COMMAND_TTL_MS = 15_000L
     private val AACP_UUID = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -204,56 +212,82 @@ object AirPodsRuntimeHub {
             ?.getOrNull(0)?.toInt() == 1
     }
 
+    private var pendingCommandJob: Job? = null
+
+    /**
+     * Runs [command] now, or as soon as the AACP session is ready within [PENDING_COMMAND_TTL_MS].
+     * Only the latest tap is kept. Without a running service [startService] is used instead.
+     */
+    private fun runOrQueue(
+        context: Context,
+        mac: MacAddress?,
+        fromService: Boolean,
+        command: (AppleDevice) -> Unit,
+        startService: () -> Unit
+    ) {
+        val device = primaryAppleDevice(mac)
+        if (device == null) {
+            if (!fromService && _service.value == null) startService()
+            return
+        }
+        synchronized(this) {
+            pendingCommandJob?.cancel()
+            pendingCommandJob = null
+            if (device.connectionState.value == ConnectionState.CONNECTED) {
+                scope.launch {
+                    command(device)
+                    requestAllTilesUpdate(context, immediate = true)
+                }
+            } else {
+                pendingCommandJob = scope.launch {
+                    withTimeoutOrNull(PENDING_COMMAND_TTL_MS) {
+                        combine(device.connectionState, device.state) { connection, state ->
+                            connection == ConnectionState.CONNECTED && state.hasReceivedAacpPacket
+                        }.first { it }
+                        delay(600L) // let the AirPods report their current modes first
+                        command(device)
+                        requestAllTilesUpdate(context, immediate = true)
+                    }
+                }
+            }
+        }
+    }
+
     fun setListeningMode(
         context: Context,
         modeValue: Int,
         mac: MacAddress? = null,
         fromService: Boolean = false
-    ) {
-        val device = primaryAppleDevice(mac)
-        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
+    ) = runOrQueue(
+        context, mac, fromService,
+        command = { device ->
             if (modeValue == 1 && !isOffModeAllowed(device)) {
                 Log.w(TAG, "Ignoring Off listening mode request because ALLOW_OFF_OPTION is disabled")
-                return
-            }
-            scope.launch {
+            } else {
                 device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, modeValue)
-                requestAllTilesUpdate(context, immediate = true)
             }
-        } else if (!fromService && _service.value == null) {
+        },
+        startService = {
             dispatchServiceAction(context, LibrePodsIntents.ACTION_SET_ANC_MODE) {
                 putExtra(LibrePodsIntents.Extras.ANC_MODE, modeValue)
                 mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
             }
         }
-    }
+    )
 
     fun cycleListeningMode(
         context: Context,
         mac: MacAddress? = null,
         fromService: Boolean = false
-    ) {
-        val device = primaryAppleDevice(mac)
-        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
-            val current = currentListeningMode(device)
-            val modes = buildList {
-                if (isOffModeAllowed(device)) add(1)
-                add(3) // Transparency
-                add(4) // Adaptive
-                add(2) // Noise Cancellation
-            }
-            val nextIdx = (modes.indexOf(current) + 1) % modes.size
-            val nextMode = modes[nextIdx]
-            scope.launch {
-                device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, nextMode)
-                requestAllTilesUpdate(context, immediate = true)
-            }
-        } else if (!fromService && _service.value == null) {
+    ) = runOrQueue(
+        context, mac, fromService,
+        command = { it.cycleListeningMode() },
+        startService = {
             dispatchServiceAction(context, LibrePodsIntents.ACTION_CYCLE_ANC_MODE) {
                 mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
             }
         }
-    }
+    )
 
     fun setAdaptiveStrength(context: Context, strength: Int, mac: MacAddress? = null) {
         val device = primaryAppleDevice(mac) ?: return
@@ -268,39 +302,36 @@ object AirPodsRuntimeHub {
         context: Context,
         mac: MacAddress? = null,
         fromService: Boolean = false
-    ) {
-        val device = primaryAppleDevice(mac)
-        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
-            val next = !isConversationAwarenessEnabled(device)
-            scope.launch {
-                device.setControlCommand(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, next)
-                requestAllTilesUpdate(context, immediate = true)
-            }
-        } else if (!fromService && _service.value == null) {
+    ) = runOrQueue(
+        context, mac, fromService,
+        command = {
+            it.setControlCommand(
+                ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG,
+                !isConversationAwarenessEnabled(it)
+            )
+        },
+        startService = {
             dispatchServiceAction(context, LibrePodsIntents.ACTION_TOGGLE_CONVERSATION_AWARENESS) {
                 mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
             }
         }
-    }
+    )
 
     fun toggleHearingProtection(
         context: Context,
         mac: MacAddress? = null,
         fromService: Boolean = false
-    ) {
-        val device = primaryAppleDevice(mac)
-        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
-            val next = !isHearingProtectionEnabled(device)
-            scope.launch {
-                device.setControlCommand(ControlCommandIdentifier.PPE_TOGGLE_CONFIG, next)
-                requestAllTilesUpdate(context, immediate = true)
-            }
-        } else if (!fromService && _service.value == null) {
+    ) = runOrQueue(
+        context, mac, fromService,
+        command = {
+            it.setControlCommand(ControlCommandIdentifier.PPE_TOGGLE_CONFIG, !isHearingProtectionEnabled(it))
+        },
+        startService = {
             dispatchServiceAction(context, LibrePodsIntents.ACTION_TOGGLE_HEARING_PROTECTION) {
                 mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
             }
         }
-    }
+    )
 
     fun applyPreset(
         context: Context,
@@ -309,9 +340,9 @@ object AirPodsRuntimeHub {
         fromService: Boolean = false
     ) {
         PixelPrefsRepository.getInstance(context).update { it.copy(activePresetId = preset.id) }
-        val device = primaryAppleDevice(mac)
-        if (device != null && device.connectionState.value == ConnectionState.CONNECTED) {
-            scope.launch {
+        runOrQueue(
+            context, mac, fromService,
+            command = { device ->
                 device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, preset.listeningMode)
                 preset.adaptiveStrength?.let {
                     device.setControlCommand(ControlCommandIdentifier.AUTO_ANC_STRENGTH, it)
@@ -319,14 +350,14 @@ object AirPodsRuntimeHub {
                 preset.conversationAwareness?.let {
                     device.setControlCommand(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, it)
                 }
-                requestAllTilesUpdate(context)
+            },
+            startService = {
+                dispatchServiceAction(context, LibrePodsIntents.ACTION_APPLY_PRESET) {
+                    putExtra(LibrePodsIntents.Extras.PRESET_ID, preset.id)
+                    mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
+                }
             }
-        } else if (!fromService && _service.value == null) {
-            dispatchServiceAction(context, LibrePodsIntents.ACTION_APPLY_PRESET) {
-                putExtra(LibrePodsIntents.Extras.PRESET_ID, preset.id)
-                mac?.let { putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, it.value) }
-            }
-        }
+        )
     }
 
     fun connectOrTakeover(
@@ -491,7 +522,22 @@ object AirPodsRuntimeHub {
         }
     }
 
-    fun startFinderChime(context: Context? = null) {
+    private fun budsInEar(state: AppleState): Set<DeviceComponent> =
+        state.componentState.filter { it.status == ComponentStatus.IN_EAR }.map { it.component }.toSet()
+
+    /**
+     * Plays the loud finder sound. Refuses to start with a bud in an ear unless the user confirmed it
+     * ([allowInEar]), and stops wherever it was started from once a bud is put in or the session ends.
+     */
+    fun startFinderChime(context: Context? = null, allowInEar: Boolean = false) {
+        val device = primaryAppleDevice() ?: return
+        if (device.connectionState.value != ConnectionState.CONNECTED) return
+        val inEarAtStart = budsInEar(device.state.value)
+        if (inEarAtStart.isNotEmpty() && !allowInEar) {
+            Log.w(TAG, "Finder chime refused: a bud is in an ear")
+            return
+        }
+
         val myGen = chimeGeneration.incrementAndGet()
         val previousJob = chimeJob
         haltActiveChimeTrack()
@@ -502,6 +548,18 @@ object AirPodsRuntimeHub {
             // Wait for any previous track teardown / focus abandon before starting the new stream
             try { previousJob?.join() } catch (_: Exception) {}
             if (!isActive || chimeGeneration.get() != myGen) return@launch
+
+            val guardJob = scope.launch {
+                var known = inEarAtStart
+                combine(device.connectionState, device.state) { connection, state ->
+                    connection to budsInEar(state)
+                }.first { (connection, inEar) ->
+                    val stop = connection != ConnectionState.CONNECTED || (inEar - known).isNotEmpty()
+                    known = inEar
+                    stop
+                }
+                if (chimeGeneration.get() == myGen) stopFinderChime()
+            }
 
             // Continuous 48 kHz STEREO PCM stream with real zero-filled silence frames (no delay() underruns on A2DP!)
             val sampleRate = 48000
@@ -540,7 +598,7 @@ object AirPodsRuntimeHub {
             val track = try {
                 AudioTrack.Builder()
                     .apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context != null) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && context != null) {
                             setContext(context.applicationContext)
                         }
                     }
@@ -551,6 +609,7 @@ object AirPodsRuntimeHub {
                     .build()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed creating AudioTrack for chime", e)
+                guardJob.cancel()
                 if (chimeGeneration.get() == myGen) _isChimePlaying.value = false
                 return@launch
             }
@@ -575,10 +634,21 @@ object AirPodsRuntimeHub {
             try {
                 if (!isActive || chimeGeneration.get() != myGen) return@launch
                 if (focusRequest != null) {
-                    try {
-                        audioManager?.requestAudioFocus(focusRequest)
-                        focusAcquired = true
-                    } catch (_: Exception) {}
+                    focusAcquired = try {
+                        audioManager?.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                    } catch (_: Exception) { false }
+                    if (!focusAcquired) {
+                        // Typically an ongoing call
+                        Log.w(TAG, "Finder chime skipped: audio focus denied")
+                        return@launch
+                    }
+                }
+                audioManager?.let { am ->
+                    val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                        .filter { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+                    val airPods = outputs.find { it.address.equals(device.macAddress.value, ignoreCase = true) }
+                        ?: outputs.singleOrNull()
+                    if (airPods != null) track.preferredDevice = airPods
                 }
                 activeChimeTrack = track
                 track.play()
@@ -617,6 +687,7 @@ object AirPodsRuntimeHub {
             } catch (e: Exception) {
                 Log.w(TAG, "Finder chime interrupted: ${e.message}")
             } finally {
+                guardJob.cancel()
                 if (activeChimeTrack === track) activeChimeTrack = null
                 try { track.stop() } catch (_: Exception) {}
                 try { track.release() } catch (_: Exception) {}

@@ -1,13 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older that API 31
-   See https://developer.android.com/about/versions/12/backup-restore
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AirPods encryption keys, heart rate, saved places and app rules must not leave the phone. -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="database" path="librepods.db" />
+    <exclude domain="database" path="librepods.db-wal" />
+    <exclude domain="database" path="librepods.db-shm" />
+    <exclude domain="sharedpref" path="librepods_pixel_prefs.xml" />
 </full-backup-content>

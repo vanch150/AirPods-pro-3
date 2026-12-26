@@ -22,6 +22,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -143,6 +144,9 @@ class IslandWindow(
                 composeView?.visibility = View.VISIBLE
             } catch (e: Exception) {
                 Log.e("IslandWindow", "Error re-adding overlay view: $e")
+                // addView failed after the lifecycle was started: drop both, a reused owner would crash
+                cleanupAndRemoveView()
+                return
             }
         }
     }
@@ -209,6 +213,11 @@ class IslandWindow(
             return
         }
 
+        if (!usingAccessibilityService && !Settings.canDrawOverlays(context)) {
+            Log.w("IslandWindow", "Overlay permission missing, not showing")
+            return
+        }
+
         Log.d("IslandWindow", "Showing island window: accessibility = $usingAccessibilityService")
 
         this.batteryLevel = batteryLevel
@@ -247,6 +256,9 @@ class IslandWindow(
                 composeView?.visibility = View.VISIBLE
             } catch (e: Exception) {
                 Log.e("IslandWindow", "Error adding overlay view: $e")
+                // addView failed after the lifecycle was started: drop both, a reused owner would crash
+                cleanupAndRemoveView()
+                return
             }
         }
 

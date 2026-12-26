@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.services.qs
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Intent
@@ -119,6 +120,8 @@ abstract class ReactiveAirPodsTileService : TileService() {
     }
 }
 
+// The Intent overload is only used below Android 14, where the PendingIntent one does not exist
+@SuppressLint("StartActivityAndCollapseDeprecated")
 internal fun TileService.launchActivityUnlocking(requestCode: Int, intent: Intent) {
     val options = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA -> {

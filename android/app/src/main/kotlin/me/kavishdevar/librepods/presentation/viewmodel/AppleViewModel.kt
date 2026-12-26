@@ -208,9 +208,13 @@ class AppleViewModel(
         }
     }
 
-    fun renameDevice(newName: String) {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            device.renameDevice(newName)
+    fun renameDevice(newName: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            onResult(
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    device.renameDevice(newName)
+                }
+            )
         }
     }
 
@@ -220,7 +224,9 @@ class AppleViewModel(
         }
     }
     fun stopHeadTracking() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        if (device.callGesturesActive) return // an incoming call still needs the sensor
+        // Not viewModelScope: it is cancelled when the screen closes, exactly when the stop must be sent
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             device.stopHeadTracking()
         }
     }

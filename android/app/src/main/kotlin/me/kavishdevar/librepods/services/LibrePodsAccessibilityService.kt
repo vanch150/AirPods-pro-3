@@ -23,6 +23,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.inputmethod.InputMethodManager
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @SuppressLint("AccessibilityPolicy")
@@ -61,13 +62,25 @@ class LibrePodsAccessibilityService: AccessibilityService() {
                 val isCamera = cameraPackages.contains(packageName) || packageName.contains("camera", ignoreCase = true)
                 isCameraOpen.value = isCamera
 
-                if (packageName !in ignoredSystemPackages) {
+                if (packageName != currentForegroundPackage.value &&
+                    packageName !in ignoredSystemPackages &&
+                    !isKeyboard(packageName)
+                ) {
                     currentForegroundPackage.value = packageName
                 }
             }
         } catch (e: Exception) {
             Log.e("OptionalAccessibility", "Error handling accessibility event", e)
         }
+    }
+
+    // A keyboard popping up is not an app switch, whichever keyboard is installed
+    private fun isKeyboard(packageName: String): Boolean = try {
+        getSystemService(InputMethodManager::class.java)
+            ?.enabledInputMethodList
+            ?.any { it.packageName == packageName } == true
+    } catch (_: Exception) {
+        false
     }
 
     override fun onInterrupt() {}

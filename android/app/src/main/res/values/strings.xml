@@ -443,6 +443,8 @@
     <string name="show_prox_card">Show card</string>
     <string name="hide_prox_card">Hide card</string>
     <string name="use_video_loop">Play a looping video</string>
+    <string name="material_capsule">Show in Material Capsule</string>
+    <string name="material_capsule_description">When you wear AirPods, the Material Capsule app shows them instead of the PixelPods island. AirPods support must be on in Material Capsule.</string>
     <string name="proximity_card">Proximity card</string>
     <string name="proximity_card_description">Show a popup when you open the charging case near your phone.</string>
     <string name="show_connect_button">Show connect button</string>
@@ -736,4 +738,5 @@
     <string name="find_in_ear_confirm_play">Play anyway</string>
     <string name="save_action">Save</string>
     <string name="rename_saved_toast">Name updated</string>
+    <string name="rename_failed_toast">Name not changed: AirPods are not connected</string>
 </resources>

@@ -55,8 +55,11 @@ class GestureDetector {
     private val rateEstimator = HeadRateEstimator()
     private var currentVertPeak = 0f
     private var currentHorizPeak = 0f
+    private var vertPeakAtMs = 0L
+    private var horizPeakAtMs = 0L
     private var lastFeedbackTimeMs = 0L
 
+    @Volatile
     private var isRunning = false
     private var processingJob: Job? = null
 
@@ -116,8 +119,18 @@ class GestureDetector {
 
         triggerImmediateFeedback(vertVel, horizVel, now)
 
-        if (abs(vertVel) > abs(currentVertPeak)) currentVertPeak = vertVel
-        if (abs(horizVel) > abs(currentHorizPeak)) currentHorizPeak = horizVel
+        // Forget old peaks: an earlier glance or drift must never outweigh a fresh nod/shake
+        if (now - vertPeakAtMs !in 0L..MAX_HALF_CYCLE_MS) currentVertPeak = 0f
+        if (now - horizPeakAtMs !in 0L..MAX_HALF_CYCLE_MS) currentHorizPeak = 0f
+
+        if (abs(vertVel) > abs(currentVertPeak)) {
+            currentVertPeak = vertVel
+            vertPeakAtMs = now
+        }
+        if (abs(horizVel) > abs(currentHorizPeak)) {
+            currentHorizPeak = horizVel
+            horizPeakAtMs = now
+        }
 
         val vertLobeEnded = abs(currentVertPeak) >= PEAK_VELOCITY_THRESHOLD &&
             (vertVel * currentVertPeak <= 0f || abs(vertVel) < abs(currentVertPeak) * 0.4f)
@@ -143,6 +156,10 @@ class GestureDetector {
             )
             currentHorizPeak = 0f
             currentVertPeak = 0f
+        } else if (vertLobeEnded && horizLobeEnded) {
+            // Diagonal movement without a dominant axis is not a gesture
+            currentVertPeak = 0f
+            currentHorizPeak = 0f
         }
 
         return evaluateExtremes()
@@ -215,6 +232,8 @@ class GestureDetector {
         rateEstimator.reset()
         currentVertPeak = 0f
         currentHorizPeak = 0f
+        vertPeakAtMs = 0L
+        horizPeakAtMs = 0L
         lastFeedbackTimeMs = 0L
         wasVertAboveThreshold = false
         wasHorizAboveThreshold = false

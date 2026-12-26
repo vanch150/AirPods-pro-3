@@ -305,6 +305,9 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.VOICE_COMMAND" />
         </intent>
         <intent>
