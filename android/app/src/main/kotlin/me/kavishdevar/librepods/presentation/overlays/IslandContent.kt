@@ -43,6 +43,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -393,12 +395,19 @@ fun IslandContent(
                         ) {
                             val startAngle = -90f
                             val stroke = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
+                            val inset = strokeWidthPx / 2f
+                            val arcSize = Size(
+                                (size.width - strokeWidthPx).coerceAtLeast(1f),
+                                (size.height - strokeWidthPx).coerceAtLeast(1f)
+                            )
 
                             drawArc(
                                 color = batteryColor.copy(0.2f),
                                 startAngle = 0f,
                                 sweepAngle = 360f,
                                 useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
                                 style = stroke
                             )
 
@@ -407,6 +416,8 @@ fun IslandContent(
                                 startAngle = startAngle,
                                 sweepAngle = 360f * progress,
                                 useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
                                 style = stroke
                             )
                         }

@@ -22,6 +22,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.Design
@@ -54,11 +57,19 @@ fun IslandExpandedCustomizeRoute(
     val islandWindow = (context.applicationContext as LibrePodsApplication).islandWindow
 
     val previousState = remember { islandWindow.islandState }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val initialSettings = remember { settings.islandSettings }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE && previousState != islandWindow.islandState) {
+                islandWindow.changeState(previousState)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             if (previousState != islandWindow.islandState) {
                 islandWindow.changeState(previousState)
             }

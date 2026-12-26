@@ -47,6 +47,21 @@ class AppleDevice(
     override val bluetoothDevice: BluetoothDevice,
     currentState: ConnectionState
 ) : Device<AppleState, AppleSettings, AppleMetadata> {
+    companion object {
+        fun resolveListeningModeConfigs(raw: Int, supportsAdaptive: Boolean): Int {
+            return if (raw != 0) raw else if (supportsAdaptive) 0x0E else 0x06
+        }
+
+        fun computeToggledListeningMode(currentByte: Int, modeBit: Int): Int {
+            return if ((currentByte and modeBit) != 0) {
+                val next = currentByte and modeBit.inv()
+                if (Integer.bitCount(next and 0x0F) >= 2) next else currentByte
+            } else {
+                currentByte or modeBit
+            }
+        }
+    }
+
     override val macAddress = MacAddress(bluetoothDevice.address)
     private val _state = MutableStateFlow(AppleState())
     override val state = _state.asStateFlow()
@@ -319,14 +334,16 @@ class AppleDevice(
         }
     }
 
+    fun effectiveListeningModeConfigs(): Int {
+        val raw = state.value.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.getOrNull(0)?.toInt() ?: 0
+        val supportsAdaptive = AirPodsSpecs.getSpec(metadata.value.model).baseCapabilities
+            .contains(BaseCapability.ADAPTIVE_AUDIO)
+        return resolveListeningModeConfigs(raw, supportsAdaptive)
+    }
+
     fun toggleListeningMode(modeBit: Int) {
-        val currentByte = state.value.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.get(0)?.toInt() ?: 0
-        val newValue = if ((currentByte and modeBit) != 0) {
-            val temp = currentByte and modeBit.inv()
-            if (countEnabledModes(temp) >= 2) temp else currentByte
-        } else {
-            currentByte or modeBit
-        }
+        val currentByte = effectiveListeningModeConfigs()
+        val newValue = computeToggledListeningMode(currentByte, modeBit)
         setControlCommand(ControlCommandIdentifier.LISTENING_MODE_CONFIGS, newValue)
     }
 
@@ -435,6 +452,10 @@ class AppleDevice(
         if (!started) {
             Log.w(TAG, "Failed to start gesture detection, probably because already running.")
         }
+    }
+
+    fun stopHeadGestureDetection() {
+        gestureDetector.stopDetection()
     }
 
     fun setHeadGesturesEnabled(enabled: Boolean) {

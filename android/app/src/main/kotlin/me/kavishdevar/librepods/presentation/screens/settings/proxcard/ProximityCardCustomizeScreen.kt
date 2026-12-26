@@ -22,6 +22,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.AirPodsModel
@@ -57,8 +60,15 @@ fun ProximityCardCustomizeRoute(
 
     val initialSettings = remember { settings.proximityCardSettings }
     val previewName = stringResource(R.string.preview_airpods_name)
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    DisposableEffect(Unit) {
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                proximityCardWindow.close()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         proximityCardWindow.show(
             name = previewName,
             batteries = setOf(
@@ -87,6 +97,7 @@ fun ProximityCardCustomizeRoute(
             spec = AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3)
         )
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             proximityCardWindow.close()
         }
     }

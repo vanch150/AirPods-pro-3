@@ -478,6 +478,8 @@
     <string name="posture_alert">Posture alert</string>
     <string name="gesture_yes_detected">Nod ("Yes") detected</string>
     <string name="gesture_no_detected">Head shake ("No") detected</string>
+    <string name="stop_head_gesture_test">Stop test</string>
+    <string name="head_gesture_listening_status">Listening: nod for "Yes" or shake your head for "No"</string>
     <string name="bpm_unit">bpm</string>
     <string name="hr_history_title">Heart rate history</string>
     <string name="hr_range_15m">15m</string>
@@ -724,6 +726,7 @@
     <string name="case_tone_volume">Case speaker volume</string>
 
     <string name="find_in_ear_notice">Earbuds are currently detected in your ears. Playback will ask for confirmation first.</string>
+    <string name="find_chime_playing_notice">Chime is playing — tap Stop once you find your AirPods.</string>
     <string name="find_volume_muted_warning">Bluetooth media volume is at 0%. Turn up volume so you can hear the chime.</string>
     <string name="find_in_ear_dialog_title">Earbuds are in your ears</string>
     <string name="find_in_ear_dialog_both">Both AirPods are currently detected in your ears. Playing the finder chime may be uncomfortably loud. Remove them first or confirm if this is a sensor false positive.</string>

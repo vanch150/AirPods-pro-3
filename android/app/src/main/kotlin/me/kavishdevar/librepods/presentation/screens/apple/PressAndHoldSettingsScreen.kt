@@ -46,6 +46,9 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.core.devices.AirPodsSpecs
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
@@ -65,13 +68,16 @@ fun LongPress(
     val state = uiState.state
     val settings = uiState.settings
 
-    val modesByte = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.getOrNull(0) ?: 0
+    val rawModesByte = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.getOrNull(0)?.toInt() ?: 0
+    val supportsAdaptive = AirPodsSpecs.getSpec(uiState.metadata.model).baseCapabilities
+        .contains(BaseCapability.ADAPTIVE_AUDIO)
+    val effectiveModesByte = AppleDevice.resolveListeningModeConfigs(rawModesByte, supportsAdaptive)
 
-    Log.d("PressAndHoldSettingsScreen", "Current modes state: ${modesByte.toString(2)}")
-    Log.d("PressAndHoldSettingsScreen", "Off mode: ${(modesByte and 0x01) != 0.toByte()}")
-    Log.d("PressAndHoldSettingsScreen", "Transparency mode: ${(modesByte and 0x04) != 0.toByte()}")
-    Log.d("PressAndHoldSettingsScreen", "Noise Cancellation mode: ${(modesByte and 0x02) != 0.toByte()}")
-    Log.d("PressAndHoldSettingsScreen", "Adaptive mode: ${(modesByte and 0x08) != 0.toByte()}")
+    Log.d("PressAndHoldSettingsScreen", "Current modes state: ${effectiveModesByte.toString(2)} (raw=$rawModesByte)")
+    Log.d("PressAndHoldSettingsScreen", "Off mode: ${(effectiveModesByte and 0x01) != 0}")
+    Log.d("PressAndHoldSettingsScreen", "Transparency mode: ${(effectiveModesByte and 0x04) != 0}")
+    Log.d("PressAndHoldSettingsScreen", "Noise Cancellation mode: ${(effectiveModesByte and 0x02) != 0}")
+    Log.d("PressAndHoldSettingsScreen", "Adaptive mode: ${(effectiveModesByte and 0x08) != 0}")
 
     val longPressAction = if (name == stringResource(R.string.left)) settings.leftLongPressAction else settings.rightLongPressAction
 
@@ -120,7 +126,7 @@ fun LongPress(
             if (longPressAction == StemAction.CYCLE_listening_mode_MODES) {
                 Spacer(modifier = Modifier.height(32.dp))
 
-                val currentByte = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.getOrNull(0)?.toInt() ?: 0
+                val currentByte = effectiveModesByte
 
                 StyledList(
                     title = stringResource(R.string.listening_mode),

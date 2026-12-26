@@ -699,6 +699,9 @@ class LibrePodsService: Service() {
 
     private val createdNotificationChannels = ConcurrentHashMap<MacAddress, String>()
     private val lastNotificationRenderKey = ConcurrentHashMap<MacAddress, String>()
+    private val notificationLock = Any()
+    @Volatile
+    private var foregroundNotificationOwner: MacAddress? = null
 
     private fun ensureDeviceNotificationChannel(device: Device<*, *, *>) {
         val displayName = device.metadata.value.name.ifBlank { "AirPods" }
@@ -1363,8 +1366,7 @@ class LibrePodsService: Service() {
     private fun cycleConfiguredListeningModes(device: AppleDevice) {
         val currentMode = AirPodsRuntimeHub.currentListeningMode(device)
         val allowOff = AirPodsRuntimeHub.isOffModeAllowed(device)
-        val configByte = device.state.value.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]
-            ?.getOrNull(0)?.toInt() ?: 0
+        val configByte = device.effectiveListeningModeConfigs()
 
         val enabledModes = buildList {
             if (allowOff && (configByte and 0x01) != 0) add(1)
@@ -1550,136 +1552,200 @@ class LibrePodsService: Service() {
     fun updateDeviceNotification(
         device: Device<*, *, *>
     ) {
-        val notificationManager = getSystemService(NotificationManager::class.java)
+        val notificationManager = getSystemService(NotificationManager::class.java) ?: return
         val notificationId = device.macAddress.toNotificationId()
 
-        if (!pixelPrefsRepository.config.value.shadeNotificationEnabled) {
-            if (lastNotificationRenderKey.remove(device.macAddress) != null) {
+        synchronized(notificationLock) {
+            if (!pixelPrefsRepository.config.value.shadeNotificationEnabled) {
+                lastNotificationRenderKey.remove(device.macAddress)
                 notificationManager.cancel(notificationId)
+                if (foregroundNotificationOwner == device.macAddress) {
+                    foregroundNotificationOwner = null
+                    notificationManager.notify(1, buildForegroundFallbackNotification())
+                }
+                return
             }
-            return
-        }
-        ensureDeviceNotificationChannel(device)
+            ensureDeviceNotificationChannel(device)
 
-        if (device.connectionState.value == ConnectionState.CONNECTED || device.connectionState.value == ConnectionState.AVAILABLE) {
-            when (device) {
-                is AppleDevice -> {
-                    val isConnected = device.connectionState.value == ConnectionState.CONNECTED
-                    val mode = if (isConnected) AirPodsRuntimeHub.currentListeningMode(device) else -1
-                    val batteryText = AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
-                    val modeText = if (isConnected) {
-                        AirPodsRuntimeHub.modeShortLabel(this, mode)
-                    } else {
-                        getString(R.string.qs_status_nearby)
+            val isActiveState =
+                device.connectionState.value == ConnectionState.CONNECTED ||
+                    device.connectionState.value == ConnectionState.AVAILABLE
+
+            if (isActiveState && device is AppleDevice) {
+                val isConnected = device.connectionState.value == ConnectionState.CONNECTED
+                val currentOwner = foregroundNotificationOwner
+                val currentOwnerDev = currentOwner?.let { devices.value[it] }
+                val ownsForeground = currentOwner == null ||
+                    currentOwner == device.macAddress ||
+                    (isConnected && currentOwnerDev?.connectionState?.value != ConnectionState.CONNECTED)
+
+                if (ownsForeground) {
+                    if (currentOwner != null && currentOwner != device.macAddress) {
+                        lastNotificationRenderKey.remove(currentOwner)
                     }
+                    foregroundNotificationOwner = device.macAddress
+                }
+                val targetNotificationId = if (ownsForeground) 1 else notificationId
 
-                    val displayName = device.metadata.value.name.ifBlank { "AirPods" }
-                    val contentTitle = "$displayName · $modeText"
-                    val contentText = batteryText.ifBlank {
-                        if (isConnected) getString(R.string.island_connected_text) else getString(R.string.qs_tile_takeover_nearby)
-                    }
+                val mode = if (isConnected) AirPodsRuntimeHub.currentListeningMode(device) else -1
+                val batteryText = AirPodsRuntimeHub.formatCompactBattery(this, device.state.value.battery)
+                val modeText = if (isConnected) {
+                    AirPodsRuntimeHub.modeShortLabel(this, mode)
+                } else {
+                    getString(R.string.qs_status_nearby)
+                }
 
-                    val renderKey = "$isConnected|$mode|$contentTitle|$contentText"
-                    if (lastNotificationRenderKey[device.macAddress] == renderKey) {
-                        return
-                    }
-                    lastNotificationRenderKey[device.macAddress] = renderKey
+                val displayName = device.metadata.value.name.ifBlank { "AirPods" }
+                val contentTitle = "$displayName · $modeText"
+                val contentText = batteryText.ifBlank {
+                    if (isConnected) getString(R.string.island_connected_text) else getString(R.string.qs_tile_takeover_nearby)
+                }
 
-                    Log.d(
-                        TAG,
-                        "Updating notification for Apple device ${device.macAddress.toRedactedString()}"
-                    )
+                val renderKey = "$targetNotificationId|$isConnected|$mode|$contentTitle|$contentText"
+                if (lastNotificationRenderKey[device.macAddress] == renderKey) {
+                    return
+                }
+                lastNotificationRenderKey[device.macAddress] = renderKey
 
-                    val sheetIntent = Intent(this, QuickSettingsDialogActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    }
-                    val pendingIntent = PendingIntent.getActivity(
-                        this,
-                        notificationId,
-                        sheetIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
+                Log.d(
+                    TAG,
+                    "Updating notification #$targetNotificationId for Apple device ${device.macAddress.toRedactedString()}"
+                )
 
-                    val updatedNotificationBuilder =
-                        NotificationCompat.Builder(this, "device_${device.macAddress}")
-                            .setSmallIcon(if (isConnected) AirPodsRuntimeHub.modeIconRes(mode) else R.drawable.ic_airpods)
-                            .setContentTitle(contentTitle)
-                            .setContentText(contentText)
-                            .setContentIntent(pendingIntent)
-                            .setCategory(Notification.CATEGORY_STATUS)
-                            .setPriority(NotificationCompat.PRIORITY_LOW)
-                            .setSilent(true)
-                            .setOngoing(true)
+                val sheetIntent = Intent(this, QuickSettingsDialogActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                val pendingIntent = PendingIntent.getActivity(
+                    this,
+                    notificationId,
+                    sheetIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
 
-                    if (isConnected) {
-                        updatedNotificationBuilder
-                            .addAction(
-                                R.drawable.ic_qs_anc,
-                                getString(R.string.qs_mode_anc_short),
-                                PendingIntent.getForegroundService(
-                                    this,
-                                    notificationId * 10 + 1,
-                                    Intent(this, LibrePodsService::class.java).apply {
-                                        action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 2)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                ),
-                            )
-                            .addAction(
-                                R.drawable.ic_qs_transparency,
-                                getString(R.string.qs_mode_transparency_short),
-                                PendingIntent.getForegroundService(
-                                    this,
-                                    notificationId * 10 + 2,
-                                    Intent(this, LibrePodsService::class.java).apply {
-                                        action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 3)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                ),
-                            )
-                            .addAction(
-                                R.drawable.ic_qs_adaptive,
-                                getString(R.string.qs_mode_adaptive_short),
-                                PendingIntent.getForegroundService(
-                                    this,
-                                    notificationId * 10 + 3,
-                                    Intent(this, LibrePodsService::class.java).apply {
-                                        action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                        putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
-                                        putExtra(LibrePodsIntents.Extras.ANC_MODE, 4)
-                                    },
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                ),
-                            )
-                    } else {
-                        updatedNotificationBuilder.addAction(
-                            R.drawable.ic_qs_takeover,
-                            getString(R.string.qs_takeover_button),
+                val updatedNotificationBuilder =
+                    NotificationCompat.Builder(this, "device_${device.macAddress}")
+                        .setSmallIcon(if (isConnected) AirPodsRuntimeHub.modeIconRes(mode) else R.drawable.ic_airpods)
+                        .setContentTitle(contentTitle)
+                        .setContentText(contentText)
+                        .setContentIntent(pendingIntent)
+                        .setCategory(Notification.CATEGORY_STATUS)
+                        .setPriority(NotificationCompat.PRIORITY_LOW)
+                        .setSilent(true)
+                        .setOngoing(true)
+
+                if (isConnected) {
+                    updatedNotificationBuilder
+                        .addAction(
+                            R.drawable.ic_qs_anc,
+                            getString(R.string.qs_mode_anc_short),
                             PendingIntent.getForegroundService(
                                 this,
-                                notificationId * 10 + 4,
+                                notificationId * 10 + 1,
                                 Intent(this, LibrePodsService::class.java).apply {
-                                    action = LibrePodsIntents.ACTION_TAKEOVER
+                                    action = LibrePodsIntents.ACTION_SET_ANC_MODE
                                     putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
+                                    putExtra(LibrePodsIntents.Extras.ANC_MODE, 2)
                                 },
                                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                            )
+                            ),
                         )
-                    }
+                        .addAction(
+                            R.drawable.ic_qs_transparency,
+                            getString(R.string.qs_mode_transparency_short),
+                            PendingIntent.getForegroundService(
+                                this,
+                                notificationId * 10 + 2,
+                                Intent(this, LibrePodsService::class.java).apply {
+                                    action = LibrePodsIntents.ACTION_SET_ANC_MODE
+                                    putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
+                                    putExtra(LibrePodsIntents.Extras.ANC_MODE, 3)
+                                },
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            ),
+                        )
+                        .addAction(
+                            R.drawable.ic_qs_adaptive,
+                            getString(R.string.qs_mode_adaptive_short),
+                            PendingIntent.getForegroundService(
+                                this,
+                                notificationId * 10 + 3,
+                                Intent(this, LibrePodsService::class.java).apply {
+                                    action = LibrePodsIntents.ACTION_SET_ANC_MODE
+                                    putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
+                                    putExtra(LibrePodsIntents.Extras.ANC_MODE, 4)
+                                },
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            ),
+                        )
+                } else {
+                    updatedNotificationBuilder.addAction(
+                        R.drawable.ic_qs_takeover,
+                        getString(R.string.qs_takeover_button),
+                        PendingIntent.getForegroundService(
+                            this,
+                            notificationId * 10 + 4,
+                            Intent(this, LibrePodsService::class.java).apply {
+                                action = LibrePodsIntents.ACTION_TAKEOVER
+                                putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
+                            },
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                    )
+                }
 
-                    notificationManager.notify(notificationId, updatedNotificationBuilder.build())
+                if (ownsForeground) {
+                    // Remove any legacy duplicate notification so Android 17 never auto-groups the shade card
+                    notificationManager.cancel(notificationId)
+                }
+                notificationManager.notify(targetNotificationId, updatedNotificationBuilder.build())
+            } else {
+                val removed = lastNotificationRenderKey.remove(device.macAddress) != null
+                if (removed) {
+                    notificationManager.cancel(notificationId)
+                }
+                if (foregroundNotificationOwner == device.macAddress) {
+                    foregroundNotificationOwner = null
+                    val replacement = devices.value.values
+                        .filterIsInstance<AppleDevice>()
+                        .firstOrNull {
+                            it.macAddress != device.macAddress &&
+                                (it.connectionState.value == ConnectionState.CONNECTED ||
+                                    it.connectionState.value == ConnectionState.AVAILABLE)
+                        }
+                    if (replacement != null) {
+                        lastNotificationRenderKey.remove(replacement.macAddress)
+                        updateDeviceNotification(replacement)
+                    } else {
+                        notificationManager.notify(1, buildForegroundFallbackNotification())
+                    }
                 }
             }
-
-        } else {
-            if (lastNotificationRenderKey.remove(device.macAddress) != null) {
-                notificationManager.cancel(notificationId)
-            }
         }
+    }
+
+    private fun buildForegroundFallbackNotification(): Notification {
+        val notificationSettingsIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            putExtra(Settings.EXTRA_CHANNEL_ID, "foreground_service_status")
+        }
+
+        val pendingIntentNotifDisable = PendingIntent.getActivity(
+            this,
+            0,
+            notificationSettingsIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(this, "foreground_service_status")
+            .setSmallIcon(R.drawable.ic_airpods)
+            .setContentTitle(getString(R.string.service_running))
+            .setContentText(getString(R.string.foreground_notification_description))
+            .setContentIntent(pendingIntentNotifDisable)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .setOngoing(true)
+            .build()
     }
 
     fun startForegroundNotification(): Boolean {
@@ -1699,23 +1765,7 @@ class LibrePodsService: Service() {
         notificationManager.createNotificationChannel(disconnectedNotificationChannel)
         notificationManager.createNotificationChannel(hrmAlertChannel)
 
-        val notificationSettingsIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-            putExtra(Settings.EXTRA_CHANNEL_ID, "foreground_service_status")
-        }
-
-        val pendingIntentNotifDisable = PendingIntent.getActivity(
-            this,
-            0,
-            notificationSettingsIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(this, "foreground_service_status")
-            .setSmallIcon(R.drawable.ic_airpods).setContentTitle(getString(R.string.service_running))
-            .setContentText(getString(R.string.foreground_notification_description))
-            .setContentIntent(pendingIntentNotifDisable).setCategory(Notification.CATEGORY_SERVICE)
-            .setPriority(NotificationCompat.PRIORITY_LOW).setOngoing(true).build()
+        val notification = buildForegroundFallbackNotification()
 
         return try {
             startForeground(1, notification)

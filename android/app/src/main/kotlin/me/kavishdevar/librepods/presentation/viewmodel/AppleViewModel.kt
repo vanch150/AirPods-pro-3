@@ -243,6 +243,9 @@ class AppleViewModel(
             device.detectHeadGestures(callback)
         }
     }
+    fun stopHeadGestureDetection() {
+        device.stopHeadGestureDetection()
+    }
     fun setHeadTrackingInterval(interval: Duration) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             device.setHeadTrackingInterval(interval)

@@ -123,12 +123,14 @@ fun HeadTrackingScreen(
     DisposableEffect(Unit) {
         viewModel.startHeadTracking()
         onDispose {
+            viewModel.stopHeadGestureDetection()
             viewModel.stopHeadTracking()
         }
     }
 
     val backdrop = rememberLayerBackdrop()
 
+    var isTestingGestures by remember { mutableStateOf(false) }
     var gestureText by remember { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
 
@@ -213,36 +215,46 @@ fun HeadTrackingScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                LaunchedEffect(gestureText) {
-                    if (gestureText.isNotEmpty()) {
+                LaunchedEffect(gestureText, isTestingGestures) {
+                    if (!isTestingGestures && gestureText.isNotEmpty()) {
                         lastClickTime = System.currentTimeMillis()
-                        delay(3.seconds)
-                        if (System.currentTimeMillis() - lastClickTime >= 3000) {
+                        delay(4.seconds)
+                        if (!isTestingGestures && System.currentTimeMillis() - lastClickTime >= 4000) {
                             gestureText = ""
                         }
                     }
                 }
             }
-            val gestureTextValue = stringResource(R.string.shake_your_head_or_nod)
+            val gestureListeningText = stringResource(R.string.head_gesture_listening_status)
             val gestureYesText = stringResource(R.string.gesture_yes_detected)
             val gestureNoText = stringResource(R.string.gesture_no_detected)
             StyledButton(
                 onClick = {
-                    gestureText = gestureTextValue
-                    coroutineScope.launch {
-                        viewModel.detectHeadGestures { gestureText = if (it) gestureYesText else gestureNoText }
+                    if (isTestingGestures) {
+                        viewModel.stopHeadGestureDetection()
+                        isTestingGestures = false
+                        gestureText = ""
+                    } else {
+                        isTestingGestures = true
+                        gestureText = gestureListeningText
+                        coroutineScope.launch {
+                            viewModel.detectHeadGestures { accepted ->
+                                isTestingGestures = false
+                                gestureText = if (accepted) gestureYesText else gestureNoText
+                            }
+                        }
                     }
                 },
                 backdrop = backdrop,
                 modifier = Modifier
                     .fillMaxWidth(),
                 maxScale = 0.05f,
-                materialButtonStyle = MaterialButtonStyle.Outlined
+                materialButtonStyle = if (isTestingGestures) MaterialButtonStyle.Tonal else MaterialButtonStyle.Outlined
             ) {
                 Text(
-                    stringResource(R.string.test_head_gestures),
+                    stringResource(if (isTestingGestures) R.string.stop_head_gesture_test else R.string.test_head_gestures),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (isTestingGestures) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary
                 )
             }
             Box(

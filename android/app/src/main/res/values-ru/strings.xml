@@ -512,6 +512,8 @@
     <string name="posture_alert">Контроль осанки</string>
     <string name="gesture_yes_detected">Распознан кивок («Да»)</string>
     <string name="gesture_no_detected">Распознан жест «Нет»</string>
+    <string name="stop_head_gesture_test">Остановить проверку</string>
+    <string name="head_gesture_listening_status">Слушаем жесты: кивните («Да») или поверните голову («Нет»)</string>
     <string name="bpm_unit">уд/мин</string>
     <string name="hr_history_title">История пульса</string>
     <string name="hr_range_15m">15м</string>
@@ -757,6 +759,7 @@
     <string name="case_tone_volume">Громкость звуков кейса</string>
 
     <string name="find_in_ear_notice">Наушники сейчас в ушах — перед сигналом приложение попросит подтверждение.</string>
+    <string name="find_chime_playing_notice">Сигнал воспроизводится — нажмите «Остановить», когда найдёте наушники.</string>
     <string name="find_volume_muted_warning">Громкость медиа по Bluetooth на 0% — прибавьте громкость, чтобы услышать сигнал.</string>
     <string name="find_in_ear_dialog_title">Наушники в ушах</string>
     <string name="find_in_ear_dialog_both">Оба наушника сейчас определяются в ушах. Сигнал поиска может прозвучать слишком громко — снимите их или подтвердите, если датчик сработал ложно.</string>

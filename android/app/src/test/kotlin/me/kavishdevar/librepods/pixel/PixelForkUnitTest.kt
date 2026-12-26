@@ -6,6 +6,7 @@ import kotlinx.serialization.encodeToByteArray
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RenamePacket
 import me.kavishdevar.librepods.core.data.apple.AppleMotionReport
 import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
@@ -274,5 +275,28 @@ class PixelForkUnitTest {
             motion(4000L, listOf(-1.5f, 0f, 0f), listOf(0f, 0f, 0f)).copy(quaternion = q90Y)
         )
         assertTrue("Quaternion fallback should measure yaw along (-1,0,0), got ${quatShake.yawRate}", quatShake.yawRate > 1.3f)
+    }
+
+    @Test
+    fun listeningModeConfigs_defaultsAndTogglesSafelyWhenFirmwareOmits0x1A() {
+        // AirPods Pro 3 default cycle when 0x1A has not been pushed yet -> Transp (0x04) + Adaptive (0x08) + ANC (0x02)
+        val defaultPro3 = AppleDevice.resolveListeningModeConfigs(raw = 0, supportsAdaptive = true)
+        assertEquals(0x0E, defaultPro3)
+
+        // Legacy ANC-only buds default -> Transp (0x04) + ANC (0x02)
+        assertEquals(0x06, AppleDevice.resolveListeningModeConfigs(raw = 0, supportsAdaptive = false))
+
+        // Explicit firmware mask must be respected verbatim
+        assertEquals(0x07, AppleDevice.resolveListeningModeConfigs(raw = 0x07, supportsAdaptive = true))
+
+        // Unchecking Adaptive from default 0x0E yields 0x06 (Transparency + ANC), NOT single-bit corruption
+        val withoutAdaptive = AppleDevice.computeToggledListeningMode(defaultPro3, 0x08)
+        assertEquals(0x06, withoutAdaptive)
+
+        // Cannot drop below 2 modes when toggling ANC off from 0x06
+        assertEquals(0x06, AppleDevice.computeToggledListeningMode(withoutAdaptive, 0x02))
+
+        // Re-enabling Adaptive restores 0x0E
+        assertEquals(0x0E, AppleDevice.computeToggledListeningMode(withoutAdaptive, 0x08))
     }
 }
