@@ -476,6 +476,9 @@
     <string name="show_prox_card">Показать карточку</string>
     <string name="hide_prox_card">Скрыть карточку</string>
     <string name="use_video_loop">Плавная 3D-анимация кейса</string>
+    <string name="proximity_card_size_and_position">Размер и положение карточки</string>
+    <string name="proximity_card_customize">Внешний вид карточки</string>
+    <string name="island_popup_replaced_by_capsule">Не показывается, пока включена MT-капсула.</string>
     <string name="material_capsule">Показывать в MT-капсуле</string>
     <string name="material_capsule_description">Когда AirPods подключаются или вы их надеваете, их показывает приложение Material Capsule вместо острова PixelPods. В самой капсуле должен быть включён показ MaterialPods.</string>
     <string name="proximity_card">Всплывающая карточка</string>

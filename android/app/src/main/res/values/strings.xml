@@ -443,6 +443,9 @@
     <string name="show_prox_card">Show card</string>
     <string name="hide_prox_card">Hide card</string>
     <string name="use_video_loop">Play a looping video</string>
+    <string name="proximity_card_size_and_position">Card size and position</string>
+    <string name="proximity_card_customize">Card appearance</string>
+    <string name="island_popup_replaced_by_capsule">Not shown while Material Capsule is on.</string>
     <string name="material_capsule">Show in Material Capsule</string>
     <string name="material_capsule_description">When AirPods connect or you put them in, the Material Capsule app shows them instead of the PixelPods island. AirPods support must be on in Material Capsule.</string>
     <string name="proximity_card">Proximity card</string>

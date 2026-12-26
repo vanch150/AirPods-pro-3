@@ -86,7 +86,7 @@ fun IslandCompactSizeAndPositionRoute(
         resetSettings = {
             viewModel.updateSettings {
                 it.copy(
-                    islandSettings = IslandSettings()
+                    islandSettings = IslandSettings(showInMaterialCapsule = it.islandSettings.showInMaterialCapsule)
                 )
             }
         },

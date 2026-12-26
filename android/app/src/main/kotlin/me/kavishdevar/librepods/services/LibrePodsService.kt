@@ -1651,7 +1651,8 @@ class LibrePodsService: Service() {
 
     /** Called once per Bluetooth connection, whether or not the buds are in the ears. */
     private fun announceConnectionInCapsule(mac: MacAddress) {
-        if (!isMaterialCapsuleEnabled()) return
+        // An LE-only link is not an audio connection
+        if (mac !in aclConnectedMacs || !isMaterialCapsuleEnabled()) return
         val connectedAt = System.currentTimeMillis()
         serviceCoroutineScope.launch {
             val device = withTimeoutOrNull(10_000) {
@@ -1670,6 +1671,9 @@ class LibrePodsService: Service() {
             Log.w(TAG, "No battery level, not showing Material Capsule")
             return
         }
+
+        // Gone again while waiting for the level
+        if (device.macAddress !in aclConnectedMacs && !isBluetoothDeviceConnected(device.bluetoothDevice)) return
 
         // Connecting and putting the buds in right after is one event for the user
         val now = SystemClock.elapsedRealtime()
