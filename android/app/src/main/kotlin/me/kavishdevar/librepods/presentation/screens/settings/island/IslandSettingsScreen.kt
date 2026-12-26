@@ -31,11 +31,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.FontFamilyOption
 import me.kavishdevar.librepods.data.app.FontSettings
 import me.kavishdevar.librepods.data.app.IslandSettings
+import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
+import me.kavishdevar.librepods.pixel.MaterialCapsule
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
@@ -60,6 +63,8 @@ fun IslandSettingsRoute(
 
     val context = LocalContext.current
     val islandWindow = (context.applicationContext as LibrePodsApplication).islandWindow
+
+    val capsuleInstalled = remember { MaterialCapsule.isInstalled(context) }
 
     val previousState = remember { islandWindow.islandState }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -102,6 +107,13 @@ fun IslandSettingsRoute(
             context.startActivity(intent)
         },
         accessibilityServiceAvailable = uiState.accessibilityServiceAvailable,
+        capsuleInstalled = capsuleInstalled,
+        previewCapsule = {
+            val level = AirPodsRuntimeHub.devices.value.values.firstNotNullOfOrNull { device ->
+                (device.state.value as? AppleState)?.let { MaterialCapsule.budsBattery(it.battery) }
+            }
+            MaterialCapsule.show(context, level ?: 100)
+        },
         updateIslandSettings = { islandSettings ->
             viewModel.updateSettings {
                 it.copy(
@@ -138,6 +150,8 @@ fun IslandSettingsScreen(
     islandSettings: IslandSettings,
     navigateToAndroidAccessibility: () -> Unit,
     accessibilityServiceAvailable: Boolean,
+    capsuleInstalled: Boolean = false,
+    previewCapsule: () -> Unit = {},
     updateIslandSettings: (IslandSettings) -> Unit,
     resetAllIslandSettings: () -> Unit,
     showIsland: () -> Unit,
@@ -162,6 +176,25 @@ fun IslandSettingsScreen(
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (capsuleInstalled) {
+                    StyledList {
+                        styledToggle(
+                            label = stringResource(R.string.material_capsule),
+                            description = stringResource(R.string.material_capsule_description),
+                            checked = islandSettings.showInMaterialCapsule,
+                            onCheckedChange = {
+                                updateIslandSettings(
+                                    islandSettings.copy(
+                                        showInMaterialCapsule = it
+                                    )
+                                )
+                                // Shows at once whether the capsule app accepts the event
+                                if (it) previewCapsule()
+                            }
+                        )
+                    }
+                }
+
                 StyledList(
                     title = stringResource(R.string.default_style)
                 ) {

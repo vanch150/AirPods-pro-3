@@ -9,6 +9,9 @@ data class IslandSettings(
 
     val showListeningModeControl: Boolean = false,
 
+    /** Show the third-party Material Capsule instead of our island */
+    val showInMaterialCapsule: Boolean = false,
+
     val expandedHeight: Float = 320f,
     val expandedWidth: Float = 960f,
     val expandedBorderRadius: Float = 88f,

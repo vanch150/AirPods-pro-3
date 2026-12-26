@@ -28,13 +28,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.pixel.MaterialCapsule
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
@@ -48,8 +45,6 @@ fun OverlaySettingsRoute(
     navigateToAppSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
-    val capsuleInstalled = remember { MaterialCapsule.isInstalled(context) }
 
     OverlaySettingsScreen(
         navigateBack = navigateBack,
@@ -60,19 +55,6 @@ fun OverlaySettingsRoute(
                 it.copy(
                     showIslandPopup = enabled
                 )
-            }
-        },
-        capsuleInstalled = capsuleInstalled,
-        capsuleEnabled = uiState.settings.showMaterialCapsule,
-        onCapsuleEnabledChanged = { enabled ->
-            viewModel.updateSettings {
-                it.copy(
-                    showMaterialCapsule = enabled
-                )
-            }
-            // Immediate preview, so it is clear whether the capsule app accepts the event
-            if (enabled) {
-                MaterialCapsule.show(context, MaterialCapsule.budsBattery(uiState.state.battery) ?: 100)
             }
         },
         proxCardEnabled = uiState.settings.showBottomSheetPopup,
@@ -91,9 +73,6 @@ fun OverlaySettingsScreen(
     navigateToAppSettings: () -> Unit,
     islandEnabled: Boolean,
     onIslandEnabledChanged: (Boolean) -> Unit,
-    capsuleInstalled: Boolean,
-    capsuleEnabled: Boolean,
-    onCapsuleEnabledChanged: (Boolean) -> Unit,
     proxCardEnabled: Boolean,
     onProxCardEnabledChanged: (Boolean) -> Unit,
 ) {
@@ -117,15 +96,6 @@ fun OverlaySettingsScreen(
                 checked = islandEnabled,
                 onCheckedChange = onIslandEnabledChanged
             )
-
-            if (capsuleInstalled) {
-                StyledToggle(
-                    label = stringResource(R.string.material_capsule),
-                    description = stringResource(R.string.material_capsule_description),
-                    checked = capsuleEnabled,
-                    onCheckedChange = onCapsuleEnabledChanged
-                )
-            }
 
             StyledToggle(
                 label = stringResource(R.string.proximity_card),

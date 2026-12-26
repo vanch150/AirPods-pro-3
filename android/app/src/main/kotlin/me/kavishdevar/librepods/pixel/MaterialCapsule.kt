@@ -23,8 +23,9 @@ object MaterialCapsule {
         false
     }
 
-    /** Lowest known level of the two buds, null while neither has reported one. */
-    fun budsBattery(batteries: Collection<Battery>): Int? = batteries
+    /** Lowest level of the two buds reported since [sinceMs], null while neither has reported one. */
+    fun budsBattery(batteries: Collection<Battery>, sinceMs: Long = 0L): Int? = batteries
+        .filter { it.timestamp >= sinceMs }
         .filter { it.component == BatteryComponent.LEFT || it.component == BatteryComponent.RIGHT }
         .map { it.level }
         .filter { it in 1..100 }

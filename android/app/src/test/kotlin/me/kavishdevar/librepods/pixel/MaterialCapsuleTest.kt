@@ -8,14 +8,15 @@ import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.data.app.IslandSettings
 import me.kavishdevar.librepods.database.Converters
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MaterialCapsuleTest {
-    private fun battery(component: BatteryComponent, level: Int) =
-        Battery(component, level, BatteryStatus.NOT_CHARGING, BatterySource.entries.first(), 0L)
+    private fun battery(component: BatteryComponent, level: Int, timestamp: Long = 0L) =
+        Battery(component, level, BatteryStatus.NOT_CHARGING, BatterySource.entries.first(), timestamp)
 
     @Test
     fun `lowest bud is shown and the case is ignored`() {
@@ -50,6 +51,25 @@ class MaterialCapsuleTest {
         val showBottomSheetPopup: Boolean,
         val hrmAlertThreshold: Int
     )
+
+    @Test
+    fun `level from before the connection is not used`() {
+        val old = listOf(battery(BatteryComponent.LEFT, 20, timestamp = 100), battery(BatteryComponent.RIGHT, 30, timestamp = 100))
+        assertNull(MaterialCapsule.budsBattery(old, sinceMs = 200))
+        assertEquals(90, MaterialCapsule.budsBattery(old + battery(BatteryComponent.LEFT, 90, timestamp = 250), sinceMs = 200))
+    }
+
+    @Serializable
+    private data class OldIslandSettings(val enableExpanded: Boolean, val offsetY: Float)
+
+    @Test
+    fun `island settings saved by an older version survive the update`() {
+        val bytes = Converters.cbor.encodeToByteArray(OldIslandSettings(enableExpanded = false, offsetY = 40f))
+        assertEquals(
+            IslandSettings(enableExpanded = false, offsetY = 40f),
+            Converters.cbor.decodeFromByteArray<IslandSettings>(bytes)
+        )
+    }
 
     @Test
     fun `settings saved by an older version survive the update`() {

@@ -108,12 +108,14 @@ import me.kavishdevar.librepods.utils.MediaController
 import me.kavishdevar.librepods.utils.calculateLevel
 import java.time.ZoneOffset
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.collections.getOrNull
 import kotlin.time.Duration
 import kotlin.time.toJavaInstant
 
 private const val TAG = "LibrePodsService"
 private const val HRM_ALERT_NOTIFICATION_ID = 999
+private const val CAPSULE_COOLDOWN_MS = 15_000L
 private val AACP_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 5_000L, 15_000L)
 
 @SuppressLint("MissingPermission")
@@ -238,6 +240,8 @@ class LibrePodsService: Service() {
 
     @Volatile
     private var isCallRinging = false
+
+    private val lastCapsuleShownAt = AtomicLong(0L)
 
     private val aclConnectedMacs = ConcurrentHashMap.newKeySet<MacAddress>()
     private val reconnectAttempts = ConcurrentHashMap<MacAddress, Int>()
@@ -514,6 +518,8 @@ class LibrePodsService: Service() {
     private fun onDeviceConnected(bluetoothDevice: BluetoothDevice) {
         val mac = MacAddress(bluetoothDevice.address)
         reconnectAttempts.remove(mac)
+        // Before the early return below: our own nearby auto-connect may already be in progress
+        announceConnectionInCapsule(mac)
         val existing = devices.value[mac]
         if (existing?.connectionState?.value == ConnectionState.CONNECTED ||
             existing?.connectionState?.value == ConnectionState.CONNECTING
@@ -1572,8 +1578,8 @@ class LibrePodsService: Service() {
                 }
 
                 // The capsule replaces our island: both sit around the camera cutout
-                if (settings.showMaterialCapsule && MaterialCapsule.isInstalled(this)) {
-                    showMaterialCapsule(device)
+                if (isMaterialCapsuleEnabled()) {
+                    serviceCoroutineScope.launch { showMaterialCapsule(device) }
                     return
                 }
 
@@ -1639,19 +1645,40 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun showMaterialCapsule(device: AppleDevice) {
+    private fun isMaterialCapsuleEnabled(): Boolean =
+        appDataRepository.settings.value.islandSettings.showInMaterialCapsule &&
+            MaterialCapsule.isInstalled(this)
+
+    /** Called once per Bluetooth connection, whether or not the buds are in the ears. */
+    private fun announceConnectionInCapsule(mac: MacAddress) {
+        if (!isMaterialCapsuleEnabled()) return
+        val connectedAt = System.currentTimeMillis()
         serviceCoroutineScope.launch {
-            // Ear detection often arrives before the first battery packet
-            val level = withTimeoutOrNull(5_000) {
-                device.state.map { MaterialCapsule.budsBattery(it.battery) }.first { it != null }
-            }
-            if (level == null) {
-                Log.w(TAG, "No battery level, not showing Material Capsule")
-                return@launch
-            }
-            Log.i(TAG, "Showing Material Capsule at $level%")
-            MaterialCapsule.show(this@LibrePodsService, level)
+            val device = withTimeoutOrNull(10_000) {
+                devices.map { it[mac] as? AppleDevice }.first { it != null }
+            } ?: return@launch
+            showMaterialCapsule(device, connectedAt)
         }
+    }
+
+    private suspend fun showMaterialCapsule(device: AppleDevice, batterySinceMs: Long = 0L) {
+        // The event often arrives before the first battery packet of the session
+        val level = withTimeoutOrNull(8_000) {
+            device.state.map { MaterialCapsule.budsBattery(it.battery, batterySinceMs) }.first { it != null }
+        } ?: MaterialCapsule.budsBattery(device.state.value.battery)
+        if (level == null) {
+            Log.w(TAG, "No battery level, not showing Material Capsule")
+            return
+        }
+
+        // Connecting and putting the buds in right after is one event for the user
+        val now = SystemClock.elapsedRealtime()
+        val last = lastCapsuleShownAt.get()
+        if (last != 0L && now - last < CAPSULE_COOLDOWN_MS) return
+        if (!lastCapsuleShownAt.compareAndSet(last, now)) return
+
+        Log.i(TAG, "Showing Material Capsule at $level%")
+        MaterialCapsule.show(this, level)
     }
 
     fun updateDeviceNotification(
