@@ -39,8 +39,6 @@ fun rememberScreenNavBackStack(vararg elements: Screen): NavBackStack<Screen> = 
 
 @Composable
 fun NavigationRoot(
-    showReleaseNotes: Boolean = false,
-    updatesShown: () -> Unit = {},
     showOnboarding: Boolean = false,
     onboardingComplete: () -> Unit = {},
     devicesState: State<Map<MacAddress, Device<*, *, *>>>,
@@ -54,7 +52,6 @@ fun NavigationRoot(
         when {
             showOnboarding -> null
             pendingRoute != null -> screenOf(pendingRoute, devices)
-            showReleaseNotes -> null
             else -> devices.values.connectedApple()?.let { Screen.AppleScreen(it.macAddress) }
         }
     }
@@ -105,13 +102,12 @@ fun NavigationRoot(
         }
     }
 
-    LaunchedEffect(connectedDevice, pendingRoute, showOnboarding, showReleaseNotes) {
+    LaunchedEffect(connectedDevice, pendingRoute, showOnboarding) {
         val mac = connectedDevice?.macAddress?.value
         if (
             connectedDevice != null &&
             mac != null &&
             mac != autoNavigatedForMac &&
-            !showReleaseNotes &&
             pendingRoute == null &&
             !showOnboarding &&
             backStack.lastOrNull() == Screen.DeviceList
@@ -131,8 +127,6 @@ fun NavigationRoot(
         AppNavGraph(
             backStack = backStack,
             devicesState = devicesState,
-            showReleaseNotes = showReleaseNotes,
-            updatesShown = updatesShown,
             onboardingComplete = onboardingComplete,
         )
     }

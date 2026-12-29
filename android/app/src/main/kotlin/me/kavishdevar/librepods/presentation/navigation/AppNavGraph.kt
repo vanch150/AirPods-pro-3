@@ -27,8 +27,6 @@ import me.kavishdevar.librepods.core.devices.Device
 fun AppNavGraph(
     backStack: NavBackStack<Screen>,
     devicesState: State<Map<MacAddress, Device<*, *, *>>>,
-    showReleaseNotes: Boolean = false,
-    updatesShown: () -> Unit = {},
     onboardingComplete: () -> Unit = {},
 ) {
     val backRequests = remember { Channel<CompletableDeferred<Unit>>(Channel.BUFFERED) }
@@ -109,8 +107,6 @@ fun AppNavGraph(
                             appDataRepository = appDataRepository,
                             recordingRepository = recordingRepository,
                             heartRateRepository = heartRateRepository,
-                            showReleaseNotes = showReleaseNotes,
-                            updatesShown = updatesShown,
                             onboardingComplete = onboardingComplete
                         )
                     }

@@ -170,9 +170,6 @@
     <string name="recommended">Рекомендуется</string>
     <string name="appearance">Оформление</string>
     <string name="material3e">Material 3 Expressive</string>
-    <string name="update_m3e_description">Оформление Material 3 Expressive с динамической палитрой Monet и шрифтом Roboto Flex Expressive.</string>
-    <string name="update_equalizer_description">Доступно на прошивках AirPods с поддержкой пользовательского эквалайзера.</string>
-    <string name="what_s_new">Что нового</string>
     <string name="permissions">Разрешения</string>
     <string name="privacy_policy">Конфиденциальность</string>
     <string name="i_agree">Продолжить</string>

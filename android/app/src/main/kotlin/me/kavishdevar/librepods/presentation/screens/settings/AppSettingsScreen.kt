@@ -64,7 +64,6 @@ fun AppSettingsScreen(
     navigateToFindAirPods: () -> Unit,
     navigateToAutomations: () -> Unit,
     navigateToOpenSourceLicenses: () -> Unit,
-    navigateToReleaseNotesScreen: () -> Unit,
     navigateToBleSettingsScreen: () -> Unit,
     navigateToAppAppearanceScreen: () -> Unit,
     navigateToAppAccessibilityScreen: () -> Unit,
@@ -184,7 +183,7 @@ fun AppSettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            AppInfoCard(navigateToReleaseNotesScreen)
+            AppInfoCard()
 
             Spacer(modifier = Modifier.height(16.dp))
 

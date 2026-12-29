@@ -197,11 +197,6 @@ fun Main(
 
     val onboardingComplete = appState.hasCompletedOnboarding
 
-    val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug")
-    val lastVersionShown = appState.lastVersionShown
-
-    val releaseNotesShown = lastVersionShown == currentVersion
-
     // The service usually runs already: showing its devices at once saves an empty first screen
     val devicesState = remember(librepodsService.value) {
         librepodsService.value?.devices ?: AirPodsRuntimeHub.devices
@@ -254,12 +249,6 @@ fun Main(
     }
 
     NavigationRoot(
-        showReleaseNotes = !releaseNotesShown,
-        updatesShown = {
-            appDataRepository.updateState {
-                it.copy(lastVersionShown = currentVersion)
-            }
-        },
         showOnboarding = !onboardingComplete,
         onboardingComplete = {
             appDataRepository.updateState {

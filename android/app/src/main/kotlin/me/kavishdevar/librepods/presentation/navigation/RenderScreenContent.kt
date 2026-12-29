@@ -14,10 +14,8 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.Device
-import me.kavishdevar.librepods.data.updates.updates
 import me.kavishdevar.librepods.presentation.screens.DeviceListScreen
 import me.kavishdevar.librepods.presentation.screens.OpenSourceLicensesScreen
-import me.kavishdevar.librepods.presentation.screens.ReleaseNotesScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AccessibilitySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AppleSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.CallControlScreen
@@ -80,8 +78,6 @@ fun RenderScreenContent(
     appDataRepository: AppDataRepository,
     recordingRepository: RecordingRepository,
     heartRateRepository: HeartRateRepository,
-    showReleaseNotes: Boolean,
-    updatesShown: () -> Unit,
     onboardingComplete: () -> Unit
 ) {
     val navigate: (Screen) -> Unit = { target -> if (target !in backStack) backStack.add(target) } // prevents multiple clicks while transitioning
@@ -97,7 +93,6 @@ fun RenderScreenContent(
         Screen.Onboarding -> {
             OnboardingScreen {
                 onboardingComplete()
-//                if (showReleaseNotes) navigate(Screen.ReleaseNotes) else
                 navigate(Screen.DeviceList)
                 backStack.remove(screen)
             }
@@ -185,7 +180,6 @@ fun RenderScreenContent(
                 navigateToFindAirPods = { navigate(Screen.FindAirPods) },
                 navigateToAutomations = { navigate(Screen.Automations) },
                 navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
-                navigateToReleaseNotesScreen = { navigate(Screen.ReleaseNotes) },
                 navigateToBleSettingsScreen = { navigate(Screen.BLESettings) },
                 navigateToAppAppearanceScreen = { navigate(Screen.AppAppearance) },
                 navigateToAppAccessibilityScreen = { navigate(Screen.AppAccessibilitySettings) },
@@ -379,21 +373,6 @@ fun RenderScreenContent(
             MicrophoneSettingsRoute(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack
-            )
-        }
-
-        is Screen.ReleaseNotes -> {
-            ReleaseNotesScreen(
-                updates = updates,
-                releaseNotesShown = {
-                    if (showReleaseNotes) {
-                        navigate(Screen.DeviceList)
-                        backStack.remove(screen)
-                        updatesShown()
-                    } else {
-                        backStack.removeAt(backStack.lastIndex)
-                    }
-                }
             )
         }
 

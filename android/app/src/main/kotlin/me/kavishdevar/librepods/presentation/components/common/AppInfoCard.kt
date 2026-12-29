@@ -18,18 +18,25 @@
 
 package me.kavishdevar.librepods.presentation.components.common
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 
+private const val RELEASES = "https://github.com/vanch150/AirPods-pro-3/releases"
+
 @Composable
-fun AppInfoCard(
-    navigateToReleaseNotesScreen: (() -> Unit)? = null,
-) {
+fun AppInfoCard() {
+    val context = LocalContext.current
+    val errorOpeningGitHubLink = stringResource(R.string.error_opening_github_link)
     StyledList(title = stringResource(R.string.about)) {
         styledListItem(
             contentText = stringResource(R.string.about_project_title),
@@ -41,7 +48,13 @@ fun AppInfoCard(
         styledListItem(
             contentText = stringResource(R.string.version),
             supportingText = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-            onClick = navigateToReleaseNotesScreen
+            onClick = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, RELEASES.toUri()))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, errorOpeningGitHubLink, Toast.LENGTH_SHORT).show()
+                }
+            }
         )
 
         styledListItem(
