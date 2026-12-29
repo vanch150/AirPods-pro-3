@@ -8,9 +8,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Serializable
 data class AppleSettings(
-    val disconnectWhenNotWearing: Boolean = true, // disconnect_when_not_wearing
+    val disconnectWhenNotWearing: Boolean = false, // disconnect_when_not_wearing
 
     val earDetectionEnabled: Boolean = true,
+
+    // null: never changed in this app, whatever the AirPods report is shown as is
+    val automaticConnectionEnabled: Boolean? = null,
 
     val cacheDisconnectedComponentBattery: Boolean = true,
 
@@ -26,7 +29,7 @@ data class AppleSettings(
     val longPressSyncPending: Boolean = false, // changed while disconnected, not sent to the AirPods yet
 
     val showIslandPopup: Boolean = false, // show_island_popup
-    val showBottomSheetPopup: Boolean = true, // show_bottom_sheet_popup
+    val showBottomSheetPopup: Boolean = false, // show_bottom_sheet_popup
 
     val alwaysConnectWhenAccessoryDisconnected: Boolean = true,
 

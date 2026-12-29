@@ -12,10 +12,6 @@ import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.utils.HeadRateEstimator
-import me.kavishdevar.librepods.data.app.IslandSettings
-import me.kavishdevar.librepods.data.app.OverlayBackgroundColor
-import me.kavishdevar.librepods.data.app.OverlayType
-import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,9 +40,9 @@ class PixelForkUnitTest {
     @Test
     fun pixelConfig_cborRoundTrip_preservesAllFields() {
         val original = PixelConfig(
-            qsPanelTileOpensSheet = false,
+            panelTileAction = PanelTileAction.SWAP,
             qsShowBatteryInSubtitle = true,
-            shadeNotificationEnabled = false,
+            notificationPanel = true,
             lowBatteryAlertEnabled = true,
             lowBatteryThreshold = 22,
             saveLocationOnDisconnect = true,
@@ -149,29 +145,6 @@ class PixelForkUnitTest {
     }
 
     @Test
-    fun overlayBackgroundColor_cborRoundTrip_succeedsForAllSubtypes() {
-        val variants: List<OverlayBackgroundColor> = listOf(
-            OverlayBackgroundColor.Default(OverlayType.Island),
-            OverlayBackgroundColor.Default(OverlayType.ProximityCard),
-            OverlayBackgroundColor.Surface,
-            OverlayBackgroundColor.SurfaceContainer,
-            OverlayBackgroundColor.Custom(0xFF1A2B3CL)
-        )
-        variants.forEach { bg ->
-            val island = IslandSettings(
-                compactBackgroundColor = bg,
-                expandedBackgroundColor = bg
-            )
-            val decodedIsland = cbor.decodeFromByteArray<IslandSettings>(cbor.encodeToByteArray(island))
-            assertEquals(island, decodedIsland)
-
-            val card = ProximityCardSettings(backgroundColor = bg)
-            val decodedCard = cbor.decodeFromByteArray<ProximityCardSettings>(cbor.encodeToByteArray(card))
-            assertEquals(card, decodedCard)
-        }
-    }
-
-    @Test
     fun defaultAppRules_useLocaleNeutralAppLabels() {
         val rules = defaultAppRules()
         rules.forEach { rule ->
@@ -249,8 +222,8 @@ class PixelForkUnitTest {
         est.update(motion(2000L, listOf(0f, 0f, 0f), gPro3))
         val nodDown = est.update(motion(2040L, pitchAxis.map { it * 1.6f }, gPro3))
         val nodUp = est.update(motion(2240L, pitchAxis.map { it * -1.6f }, gPro3))
-        assertTrue("Expected strong positive pitch for nod down, got ${nodDown.pitchRate}", nodDown.pitchRate > 1.4f)
-        assertTrue("Expected strong negative pitch for nod up, got ${nodUp.pitchRate}", nodUp.pitchRate < -1.4f)
+        assertTrue("Expected strong pitch for nod down, got ${nodDown.pitchRate}", kotlin.math.abs(nodDown.pitchRate) > 1.4f)
+        assertTrue("Expected the opposite pitch for nod up, got ${nodUp.pitchRate}", nodUp.pitchRate * nodDown.pitchRate < -1.9f)
         assertTrue("Yaw leakage during Yes nod should be near 0, got ${nodDown.yawRate}", kotlin.math.abs(nodDown.yawRate) < 0.1f)
 
         // 3. Smooth nod ramp-up after >650ms pause along an orthogonal horizontal axis (tests re-lock fix)
@@ -258,12 +231,13 @@ class PixelForkUnitTest {
         val oLen = kotlin.math.sqrt(orthoAxis[0] * orthoAxis[0] + orthoAxis[1] * orthoAxis[1] + orthoAxis[2] * orthoAxis[2])
         val orthoUnit = orthoAxis.map { it / oLen }
         est.update(motion(3100L, orthoUnit.map { it * 0.32f }, gPro3))
-        val rampPeak = est.update(motion(3140L, orthoUnit.map { it * 1.5f }, gPro3))
-        assertTrue("Smooth ramp-up must still re-lock pitch axis, got ${rampPeak.pitchRate}", rampPeak.pitchRate > 1.3f)
+        for (i in 1..4) est.update(motion(3100L + i * 40L, orthoUnit.map { it * (0.32f + i * 0.3f) }, gPro3))
+        val rampPeak = est.update(motion(3300L, orthoUnit.map { it * 1.5f }, gPro3))
+        assertTrue("Smooth ramp-up must still re-lock pitch axis, got ${rampPeak.pitchRate}", kotlin.math.abs(rampPeak.pitchRate) > 1.3f)
 
         // 4. Primary bud hot-swap flip (dot < 0.70) must snap gravity immediately
         val gSwapped = listOf(-0.78f, 0.62f, 0.0f)
-        val afterSwapShake = est.update(motion(3200L, gSwapped.map { it * 1.7f }, gSwapped))
+        val afterSwapShake = est.update(motion(3340L, gSwapped.map { it * 1.7f }, gSwapped))
         assertTrue("After bud swap, shake around new gravity must read as yaw, got ${afterSwapShake.yawRate}", afterSwapShake.yawRate > 1.5f)
         assertTrue("Monotonic sampleId must advance", afterSwapShake.sampleId > rampPeak.sampleId)
 

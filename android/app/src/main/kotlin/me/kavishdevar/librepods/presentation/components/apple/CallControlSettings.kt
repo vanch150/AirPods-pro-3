@@ -61,26 +61,5 @@ fun CallControlSettings(
             onClick = { navigateToCallControlScreen(hangUpText) }
         )
 
-//        StyledListItem(
-//            contentText =  pressOnceText,
-//            selected = doublePressAction == pressOnceText,
-//            onClick = {
-//                doublePressAction = pressOnceText
-//                singlePressAction = pressTwiceText
-//
-//                onCallControlValueChanged(true)
-//            }
-//        )
-//
-//        StyledListItem(
-//            contentText =  pressTwiceText,
-//            selected = doublePressAction == pressTwiceText,
-//            onClick = {
-//                doublePressAction = pressTwiceText
-//                singlePressAction = pressOnceText
-//
-//                onCallControlValueChanged(false)
-//            }
-//        )
     }
 }

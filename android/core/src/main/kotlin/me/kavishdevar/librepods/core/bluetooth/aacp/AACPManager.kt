@@ -199,6 +199,7 @@ class AACPManager(private val device: AppleDevice) {
             try { staleSocket.close() } catch (_: Exception) {}
         }
 
+        device.restoreControls()
         Log.i(TAG, "connected!")
 
         activeScope.launch {
@@ -415,13 +416,13 @@ class AACPManager(private val device: AppleDevice) {
 
                 val existingBytes = device.state.value.controlStates[controlCommand.identifier]
                 val valueUnchanged = existingBytes != null && existingBytes.contentEquals(controlCommand.value)
+                Log.i(TAG, "The AirPods report ${controlCommand.identifier} = ${controlCommand.value.toHexString()}, known: ${existingBytes?.toHexString()}")
 
                 if (valueUnchanged && controlCommand.identifier != ControlCommandIdentifier.OWNS_CONNECTION) {
                     return
                 }
 
                 device.recordAacpPacket(controlCommandPacket)
-                Log.i(TAG, "Received control command: ${controlCommand.identifier}, value: ${controlCommand.value.toHexString()}")
 
                 device.updateState { state ->
                     val nextControls = if (valueUnchanged) {
@@ -688,6 +689,7 @@ class AACPManager(private val device: AppleDevice) {
         }
 
         val sent = sendPacket(packet)
+        Log.i(TAG, "Asked the AirPods for $id = ${value.toHexString()}, sent: $sent")
         if (sent) {
             device.updateState {
                 it.copy(
@@ -761,281 +763,6 @@ class AACPManager(private val device: AppleDevice) {
         return sent
     }
 
-    fun sendMediaInformationNewDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")) || targetMacAddress.length != 17 || !targetMacAddress.matches(
-                Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
-            )
-        ) {
-            Log.w(
-                TAG,
-                "Invalid MAC address format, got: selfMacAddress=$selfMacAddress, targetMacAddress=$targetMacAddress"
-            )
-            return false
-        }
-
-        Log.d(TAG, "SELFMAC: ${selfMacAddress}, TARGETMAC: $targetMacAddress")
-        Log.d(TAG, "Sending Media Information packet to $targetMacAddress")
-
-        val buffer = ByteBuffer.allocate(116)
-
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x6C, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE5.toByte(), 0x4A))
-        buffer.put("playingApp".toByteArray())
-        buffer.put(0x42)
-        buffer.put("NA".toByteArray())
-        buffer.put(0x52)
-        buffer.put("hostStreamingState".toByteArray())
-        buffer.put(0x42)
-        buffer.put("NO".toByteArray())
-        buffer.put(0x49)
-        buffer.put("btAddress".toByteArray())
-        buffer.put(0x51)
-        buffer.put(selfMacAddress.toByteArray())
-        buffer.put(0x46)
-        buffer.put("btName".toByteArray())
-        buffer.put(0x47)
-        buffer.put("Android".toByteArray())
-        buffer.put(0x58)
-        buffer.put("otherDevice".toByteArray())
-        buffer.put("AudioCategory".toByteArray())
-        buffer.put(byteArrayOf(0x30, 0x64))
-
-        val packet = AACPPacket.createUnknownPacket(
-            opcode = MessageOpcode.SMART_ROUTING,
-            payload = buffer.array()
-        )
-
-        return sendPacket(packet)
-    }
-
-    fun sendHijackRequest(selfMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))) {
-            Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$selfMacAddress")
-            return false
-        }
-        var success = false
-        for (connectedDevice in device.state.value.connectedDevices) {
-            if (connectedDevice.macAddress.value != selfMacAddress) {
-                Log.d(TAG, "Sending Hijack Request packet to ${connectedDevice.macAddress}")
-                success = sendPacket(createHijackRequestPacket(connectedDevice.macAddress.value)) || success
-            }
-        }
-        return success
-    }
-
-    fun createHijackRequestPacket(targetMacAddress: String): AACPPacket {
-        val buffer = ByteBuffer.allocate(106)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x62, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE5.toByte()))
-        buffer.put(0x4A)
-        buffer.put("localscore".toByteArray())
-        buffer.put(byteArrayOf(0x30, 0x64))
-        buffer.put(0x46)
-        buffer.put("reason".toByteArray())
-        buffer.put(0x48)
-        buffer.put("Hijackv2".toByteArray())
-        buffer.put(0x51)
-        buffer.put("audioRoutingScore".toByteArray())
-        buffer.put(byteArrayOf(0x31, 0x2D, 0x01, 0x5F))
-        buffer.put("audioRoutingSetOwnershipToFalse".toByteArray())
-        buffer.put(0x01)
-        buffer.put(0x4B)
-        buffer.put("remotescore".toByteArray())
-        buffer.put(0xA5.toByte())
-
-        val packet = AACPPacket.createUnknownPacket(
-            opcode = MessageOpcode.SMART_ROUTING,
-            payload = buffer.array()
-        )
-
-        return packet
-    }
-
-    fun sendMediaInformataion(selfMacAddress: String, streamingState: Boolean = false): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))) {
-            // throw IllegalArgumentException("MAC address must be 6 bytes")
-            Log.d(TAG, "Invalid MAC address format, got: selfMacAddress=$selfMacAddress")
-            return false
-        }
-        Log.d(TAG, "SELFMAC: $selfMacAddress")
-        val targetMac = device.state.value.connectedDevices.find { it.macAddress.value != selfMacAddress }?.macAddress
-        if (targetMac == null) {
-            Log.w(TAG, "Cannot send Media Information packet: No connected device found")
-            return false
-        }
-        Log.d(TAG, "Sending Media Information packet to $targetMac")
-
-        val buffer = ByteBuffer.allocate(138)
-        buffer.put(
-            targetMac.value.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(
-            byteArrayOf(
-                0x82.toByte(), // related to the length
-                0x00
-            )
-        )
-        buffer.put(byteArrayOf(0x01, 0xE5.toByte(), 0x4A)) // unknown, constant
-        buffer.put("PlayingApp".toByteArray())
-        buffer.put(byteArrayOf(0x56)) // 'V', seems like an identifier or a separator
-        buffer.put("com.google.ios.youtube".toByteArray()) // package name, hardcoding for now, aforementioned reason
-        buffer.put(byteArrayOf(0x52)) // 'R'
-        buffer.put("HostStreamingState".toByteArray())
-        buffer.put(byteArrayOf(0x42)) // 'B'
-        buffer.put((if (streamingState) "YES" else "NO").toByteArray()) // streaming state
-        buffer.put(0x49) // 'I'
-        buffer.put("btAddress".toByteArray()) // self MAC
-        buffer.put(0x51) // 'Q'
-        buffer.put(selfMacAddress.toByteArray()) // self MAC
-        buffer.put("btName".toByteArray()) // self name
-        buffer.put(0x47) // 'D'
-        buffer.put("Android".toByteArray()) // if set to iPad, shows "Moved to iPad", but most likely we're running on a phone. setting to anything else of the same length will show iPhone instead.
-        buffer.put(0x58) // 'X'
-        buffer.put("otherDevice".toByteArray())
-        buffer.put("AudioCategory".toByteArray())
-        buffer.put(byteArrayOf(0x31, 0x2D, 0x01))
-
-        val packet = AACPPacket.createUnknownPacket(
-            opcode = MessageOpcode.SMART_ROUTING,
-            payload = buffer.array()
-        )
-
-        return sendPacket(packet)
-    }
-
-    fun sendSmartRoutingShowUI(selfMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))) {
-            // throw IllegalArgumentException("MAC address must be 6 bytes")
-            Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$selfMacAddress")
-            return false
-        }
-
-        val targetMac = device.state.value.connectedDevices.find { it.macAddress.value != selfMacAddress }?.macAddress
-        if (targetMac == null) {
-            Log.w(TAG, "Cannot send Smart Routing Show UI packet: No connected device found")
-            return false
-        }
-        Log.d(TAG, "Sending Smart Routing Show UI packet to $targetMac")
-
-        val buffer = ByteBuffer.allocate(134)
-        buffer.put(
-            targetMac.value.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x7E, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE6.toByte(), 0x5B))
-        buffer.put("SmartRoutingKeyShowNearbyUI".toByteArray())
-        buffer.put(0x01) // separator?
-        buffer.put(0x4A)
-        buffer.put("localscore".toByteArray())
-        buffer.put(byteArrayOf(0x31, 0x2D))
-        buffer.put(0x01)
-        buffer.put(0x46)
-        buffer.put("reasonHhijackv2".toByteArray())
-        buffer.put(0x51.toByte())
-        buffer.put("audioRoutingScore".toByteArray())
-        buffer.put(0xA2.toByte())
-        buffer.put(0x5F)
-        buffer.put("audioRoutingSetOwnershipToFalse".toByteArray())
-        buffer.put(0x01)
-        buffer.put(0x4B)
-        buffer.put("remotescore".toByteArray())
-        buffer.put(0xA2.toByte())
-
-        val packet = AACPPacket.createUnknownPacket(
-            opcode = MessageOpcode.SMART_ROUTING,
-            payload = buffer.array()
-        )
-
-        return sendPacket(packet)
-    }
-
-    fun sendHijackReversed(selfMacAddress: String): Boolean {
-        var success = false
-        for (connectedDevice in device.state.value.connectedDevices) {
-            if (connectedDevice.macAddress.value != selfMacAddress) {
-                Log.d(TAG, "Sending Hijack Reversed packet to ${connectedDevice.macAddress}")
-                success = sendPacket(createHijackReversedPacket(connectedDevice.macAddress.value)) || success
-            }
-        }
-        return success
-    }
-
-    fun createHijackReversedPacket(targetMacAddress: String): AACPPacket {
-        val buffer = ByteBuffer.allocate(97)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x59, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE3.toByte()))
-        buffer.put(0x5F)
-        buffer.put("audioRoutingSetOwnershipToFalse".toByteArray())
-        buffer.put(0x01)
-        buffer.put(0x59)
-        buffer.put("audioRoutingShowReverseUI".toByteArray())
-        buffer.put(0x01)
-        buffer.put(0x46)
-        buffer.put("reason".toByteArray())
-        buffer.put(0x53)
-        buffer.put("ReverseBannerTapped".toByteArray())
-
-        val packet = AACPPacket.createUnknownPacket(
-            opcode = MessageOpcode.SMART_ROUTING,
-            payload = buffer.array()
-        )
-
-        return packet
-    }
-
-    fun sendAddTiPiDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")) || targetMacAddress.length != 17 || !targetMacAddress.matches(
-                Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
-            )
-        ) {
-            // throw IllegalArgumentException("MAC address must be 6 bytes")
-            Log.w(
-                TAG,
-                "Invalid MAC address format, got: selfMacAddress=$selfMacAddress, targetMacAddress=$targetMacAddress"
-            )
-            return false
-        }
-        Log.d(TAG, "Sending Add TiPi Device packet to $targetMacAddress")
-
-        val buffer = ByteBuffer.allocate(90)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x52, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE5.toByte()))
-        buffer.put(0x48) // 'H'
-        buffer.put("idleTime".toByteArray())
-        buffer.put(byteArrayOf(0x08, 0x47))
-        buffer.put("newTipi".toByteArray())
-        buffer.put(byteArrayOf(0x01, 0x49))
-        buffer.put("btAddress".toByteArray())
-        buffer.put(0x51)
-        buffer.put(selfMacAddress.toByteArray())
-        buffer.put(0x46)
-        buffer.put("btName".toByteArray())
-        buffer.put(0x47)
-        buffer.put("Android".toByteArray())
-        buffer.put(0x50)
-        buffer.put("nearbyAudioScore".toByteArray())
-        buffer.put(byteArrayOf(0x0E))
-
-        val packet = AACPPacket.createUnknownPacket(
-            opcode = MessageOpcode.SMART_ROUTING,
-            payload = buffer.array()
-        )
-
-        return sendPacket(packet)
-    }
-
     fun sendRawGesturesConfig(
         singlePressCustomized: Boolean = false,
         doublePressCustomized: Boolean = false,
@@ -1052,41 +779,6 @@ class AACPManager(private val device: AppleDevice) {
         return sendControlCommand(
             ControlCommandIdentifier.RAW_GESTURES_CONFIG.value, value
         )
-    }
-
-    fun sendPhoneMediaEQ(eq: FloatArray, phone: Byte = 0x02.toByte(), media: Byte = 0x02.toByte()) {
-        if (eq.size != 8) throw IllegalArgumentException("EQ must be 8 floats")
-        val header = byteArrayOf(
-            0x84.toByte(),
-            0x00.toByte(),
-            0x02.toByte(),
-            0x02.toByte(),
-            phone,
-            media
-        )
-        val buffer = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN)
-        for (block in 0..3) {
-            for (i in 0..7) {
-                buffer.putFloat(eq[i])
-            }
-        }
-
-        val payload = header + buffer.array()
-
-        val packet = AACPPacket.createUnknownPacket(
-            opcode = MessageOpcode.HEADPHONE_ACCOMMODATION,
-            payload = payload
-        )
-
-        sendPacket(packet)
-
-        device.updateState {
-            it.copy(
-                headphoneAccommodation = eq.copyOf(),
-                headphoneAccommodationEnabledForMedia = media == 0x01.toByte(),
-                headphoneAccommodationEnabledForPhone = phone == 0x01.toByte()
-            )
-        }
     }
 
     fun sendCountryCode() {
@@ -1111,6 +803,7 @@ class AACPManager(private val device: AppleDevice) {
         device.clearAacpPackets()
         device.headTrackingRequested = false
         device.hrRequested = false
+        device.rememberControls()
         device.updateState {
             it.copy(
                 battery = it.battery.map { battery ->

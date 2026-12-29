@@ -13,16 +13,13 @@ import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.data.audio.MicrophoneState
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.data.recording.RecordingState
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 data class AppleState(
-    val isLocallyConnected: Boolean = false,
-
     val owns: Boolean = true,
 
     val state: AccessoryState = AccessoryState.Unknown, // from BLE
     val caseLidOpen: Boolean = false,
+    val caseOpenings: Int = 0, // how often the user has opened the case, see CaseLid
     val lastDisconnected: Long = -1L,
 
     val componentState: Set<DeviceComponentState> = emptySet(),
@@ -58,8 +55,6 @@ data class AppleState(
 
     val currentHeartRate: HeartRateSample? = null,
     val hrmState: BuddyState = BuddyState.INACTIVE,
-    val heartRateInterval: Duration = 1.seconds,
-
     val hasReceivedAacpPacket: Boolean = false,
     val aacpConflictDetected: Boolean = false,
 ): DeviceState

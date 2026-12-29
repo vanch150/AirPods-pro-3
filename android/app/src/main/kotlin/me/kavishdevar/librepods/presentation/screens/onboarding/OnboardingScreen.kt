@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.FilledTonalIconButton
+import me.kavishdevar.librepods.presentation.components.material.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -170,7 +170,7 @@ fun OnboardingScreen(
                                                         IconButtonDefaults.IconButtonWidthOption.Wide
                                                     )
                                                 ),
-                                            shape = IconButtonDefaults.largeRoundShape
+                                            shapes = IconButtonDefaults.shapes(shape = IconButtonDefaults.largeRoundShape)
                                         ) {
                                             Icon(
                                                 Icons.AutoMirrored.Default.ArrowForward,

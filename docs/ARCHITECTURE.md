@@ -20,10 +20,12 @@ android/
     ├── services/
     │   ├── LibrePodsService.kt   # Единый Foreground Service (Bluetooth + AACP + BLE + шторка)
     │   ├── LibrePodsAccessibilityService.kt # Автопереключение режимов по активному приложению
-    │   └── qs/                   # 7 динамических плиток Quick Settings + QsDynamicIconRenderer
+    │   └── qs/                   # 11 динамических плиток Quick Settings + QsDynamicIconRenderer
     └── presentation/
         ├── activities/           # MainActivity, QuickSettingsDialogActivity (MD3E BottomSheet), WidgetConfig
         ├── components/primitives/# StyledScaffold, StyledList, StyledListItem, StyledToggle, StyledSlider...
+        ├── components/map/       # Карта OpenStreetMap: MapTiles (загрузка и кэш), MapCamera, TileMap
+        ├── overlays/             # PopupWindow и окна поверх экрана: IslandWindow, CaseCardWindow
         ├── design/               # MaterialExpressiveTheme, MotionScheme.expressive(), RobotoFlexExpressiveTypography
         └── screens/              # DeviceListScreen, AppleSettingsScreen, FindAirPodsScreen, AutomationsScreen, QuickSettingsConfigScreen
 ```
@@ -74,7 +76,7 @@ flowchart LR
 
 1. **Мгновенный холодный старт:**
    - Из `LibrePodsApplication.onCreate()` удалён блокирующий `runBlocking(Dispatchers.IO)` к Room SQLite. Начальные настройки темы/навигации загружаются синхронно за `< 1 мс` из легковесного `SharedPreferences("app_bootstrap_cache")`, синхронизируемого с Room в фоне.
-   - `LibrePodsDatabase`, `IslandWindow`, `ProximityCardWindow` и `GestureFeedback` (`SoundPool` + декодирование 3 WAV-файлов) переведены в ленивую инициализацию (`by lazy` / `ensureInitialized`), не затрагивая запуск основного UI.
+   - `LibrePodsDatabase`, `IslandWindow`, `CaseCardWindow` и `GestureFeedback` (`SoundPool` + декодирование 3 WAV-файлов) переведены в ленивую инициализацию (`by lazy` / `ensureInitialized`), не затрагивая запуск основного UI.
    - В APK включён ART **Baseline Profile** (`app/src/main/baseline-prof.txt`), предкомпилирующий горячие классы запуска, Compose, BLE и AACP.
 2. **Снижение нагрузки на GPU и видеопамять (Graphics PSS):**
    - В `StyledScaffold` `Modifier.hazeSource(hazeState)` подключается в Material-режиме **только** когда пользователь явно включил размытие верхней панели (`blurTopBarInMaterial = true`).
@@ -105,6 +107,8 @@ flowchart LR
 
 ## 6. Инструменты Pixel (без root)
 
-- **7 динамических плиток шторки (`services/qs/`):** Быстрая панель, Цикл режимов, Перехват на Pixel, Заряд AirPods, Разговор, Защита 82 дБА, Поиск AirPods. Каждая плитка рендерит динамические иконки/проценты через `QsDynamicIconRenderer` и поддерживает добавление в одно касание через `StatusBarManager.requestAddTileService`.
-- **Локальный поиск AirPods (`FindAirPodsScreen`):** BLE-радар RSSI с адаптивной тактильной пульсацией («теплее/холоднее»), звуковой маяк в наушники (при подключении) и автосохранение последней GPS-точки при разрыве Bluetooth (`ACTION_ACL_DISCONNECTED`) — полностью локально, без iCloud и устройств Apple.
+- **11 динамических плиток шторки (`services/qs/`):** Быстрая панель, Цикл режимов, Перехват на Pixel, Заряд AirPods, Разговор, Защита 82 дБА, Поиск AirPods, Шумодав ⇄ Прозрачность, Пресет, Датчик уха, Пульс. Каждая плитка рендерит динамические иконки/проценты через `QsDynamicIconRenderer` и поддерживает добавление в одно касание через `StatusBarManager.requestAddTileService`.
+- **Поиск AirPods (`FindAirPodsScreen`):** карта `TileMap` с последним местом, звук для выбранной стороны, «Рядом» (`FinderRadar`: BLE, «теплее/холоднее») и маршрут. Место сохраняется при разрыве Bluetooth (`ACTION_ACL_DISCONNECTED`) и остаётся на телефоне. Интернет нужен только картинкам карты.
+- **Напоминания (`LostAirPods`):** после разрыва связи телефон в течение часа несколько раз сравнивает своё место с последним местом наушников и напоминает, если вы ушли дальше 120 м. Молчит, если оба наушника были в кейсе или место отмечено как тихое.
+- **Всплывающие окна (`presentation/overlays/`):** `IslandWindow` берёт размер и место из выреза камеры, `CaseCardWindow` из ширины экрана. Настройка только одна: что показывать (`PopupSettingsScreen`).
 - **Профили и автоматизации (`AutomationsScreen`):** 5 быстрых пресетов, авторежим при надевании наушников и переключение режимов для выбранных приложений через `LibrePodsAccessibilityService`.

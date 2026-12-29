@@ -11,19 +11,29 @@
     </style>
 
     <!-- Theme for the transparent dialog me.kavishdevar.librepods.presentation.activity -->
-    <style name="Theme.TransparentDialog" parent="@android:style/Theme.Material.Dialog.NoActionBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowContentOverlay">@null</item>
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowIsFloating">false</item> <!-- Set to false for full width -->
-        <item name="android:backgroundDimEnabled">true</item> <!-- Dim background -->
-        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item> <!-- Optional: Add animation -->
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <!-- Request blur behind (Android 12+) -->
-        <item name="android:windowBlurBehindEnabled" tools:targetApi="s">true</item>
-        <item name="android:windowBlurBehindRadius" tools:targetApi="s">32dp</item> <!-- Optional: Adjust radius -->
+
+    <!-- The activity is only an invisible holder of the panel, all the motion belongs to the panel itself -->
+    <style name="Animation.LibrePods.None" parent="@android:style/Animation">
+        <item name="android:activityOpenEnterAnimation">@anim/none</item>
+        <item name="android:activityOpenExitAnimation">@anim/none</item>
+        <item name="android:activityCloseEnterAnimation">@anim/none</item>
+        <item name="android:activityCloseExitAnimation">@anim/none</item>
+        <item name="android:taskOpenEnterAnimation">@anim/none</item>
+        <item name="android:taskOpenExitAnimation">@anim/none</item>
+        <item name="android:taskCloseEnterAnimation">@anim/none</item>
+        <item name="android:taskCloseExitAnimation">@anim/none</item>
+        <item name="android:taskToFrontEnterAnimation">@anim/none</item>
+        <item name="android:taskToFrontExitAnimation">@anim/none</item>
+        <item name="android:taskToBackEnterAnimation">@anim/none</item>
+        <item name="android:taskToBackExitAnimation">@anim/none</item>
+        <item name="android:wallpaperOpenEnterAnimation">@anim/none</item>
+        <item name="android:wallpaperOpenExitAnimation">@anim/none</item>
+        <item name="android:wallpaperCloseEnterAnimation">@anim/none</item>
+        <item name="android:wallpaperCloseExitAnimation">@anim/none</item>
+        <item name="android:wallpaperIntraOpenEnterAnimation">@anim/none</item>
+        <item name="android:wallpaperIntraOpenExitAnimation">@anim/none</item>
+        <item name="android:wallpaperIntraCloseEnterAnimation">@anim/none</item>
+        <item name="android:wallpaperIntraCloseExitAnimation">@anim/none</item>
     </style>
 
     <style name="Theme.LibrePods.QuickSettings" parent="@android:style/Theme.Material.Light.NoActionBar">
@@ -34,14 +44,20 @@
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@style/Animation.LibrePods.None</item>
     </style>
 
-  <style name="Theme.LibrePods.AppWidgetContainerParent" parent="@android:style/Theme.DeviceDefault">
-    <item name="appWidgetRadius">32dp</item>
-    <item name="appWidgetPadding">0dp</item>
-  </style>
+    <!-- A window at the bottom of the screen that Android itself slides in and out -->
+    <style name="Theme.LibrePods.QuickPanel" parent="Theme.LibrePods.QuickSettings">
+        <item name="android:windowAnimationStyle">@style/Animation.LibrePods.QuickPanel</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+    </style>
 
-  <style name="Theme.LibrePods.AppWidgetContainer" parent="Theme.LibrePods.AppWidgetContainerParent">
-    <item name="appWidgetPadding">0dp</item>
-  </style>
+    <style name="Animation.LibrePods.QuickPanel" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/panel_in</item>
+        <item name="android:windowExitAnimation">@anim/panel_out</item>
+    </style>
+
+
 </resources>

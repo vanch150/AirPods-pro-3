@@ -26,26 +26,19 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import kotlinx.coroutines.flow.MutableStateFlow
+import me.kavishdevar.librepods.services.qs.TileRefresher
 
 @SuppressLint("AccessibilityPolicy")
 class LibrePodsAccessibilityService: AccessibilityService() {
     companion object {
         val instance = MutableStateFlow(null as LibrePodsAccessibilityService?)
 
-        val isCameraOpen = MutableStateFlow(false)
         val currentForegroundPackage = MutableStateFlow<String?>(null)
 
-        val cameraPackages = mutableSetOf(
-            "com.google.android.GoogleCamera",
-            "com.sec.android.app.camera",
-            "com.android.camera",
-            "com.oppo.camera",
-            "com.motorola.camera2",
-            "org.codeaurora.snapcam"
-        )
+        private const val SYSTEM_UI = "com.android.systemui"
 
         private val ignoredSystemPackages = setOf(
-            "com.android.systemui",
+            SYSTEM_UI,
             "com.google.android.inputmethod.latin",
             "com.android.permissioncontroller"
         )
@@ -60,8 +53,7 @@ class LibrePodsAccessibilityService: AccessibilityService() {
         try {
             if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                 val packageName = event.packageName?.toString() ?: return
-                val isCamera = cameraPackages.contains(packageName) || packageName.contains("camera", ignoreCase = true)
-                isCameraOpen.value = isCamera
+                if (packageName == SYSTEM_UI) TileRefresher.onShadeOpened() else TileRefresher.onShadeClosed()
 
                 if (packageName != currentForegroundPackage.value &&
                     packageName !in ignoredSystemPackages &&
@@ -102,8 +94,8 @@ class LibrePodsAccessibilityService: AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         instance.value = null
-        isCameraOpen.value = false
         currentForegroundPackage.value = null
+        TileRefresher.onShadeClosed()
         return super.onUnbind(intent)
     }
 }

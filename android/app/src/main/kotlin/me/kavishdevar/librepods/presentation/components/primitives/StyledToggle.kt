@@ -29,15 +29,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,7 +59,6 @@ import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.design.sectionHeader
-import me.kavishdevar.librepods.presentation.icons.LocalIcons
 
 @Composable
 fun StyledToggle(
@@ -224,26 +220,20 @@ private fun StyledToggleContent(
             )
             onCheckedChange(newValue)
         }
+        val rowSource = remember { MutableInteractionSource() }
         Column(modifier = modifier) {
             SegmentedListItem(
                 shapes = segmentedShapes,
                 onClick = { toggleWithHaptics(!currentChecked) },
+                interactionSource = rowSource,
                 trailingContent = {
-                    Switch(
+                    FluidSwitch(
                         checked = currentChecked,
                         onCheckedChange = toggleWithHaptics,
                         modifier = Modifier.padding(end = if (header) 8.dp else 0.dp),
                         enabled = enabled,
-                        thumbContent = if (currentChecked || differentiateWithoutColor) {
-                            {
-                                Icon(
-                                    imageVector = if (currentChecked) LocalIcons.current.Check else LocalIcons.current.Close,
-                                    contentDescription = null,
-                                    tint = if (currentChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        } else null
+                        showOffIcon = differentiateWithoutColor,
+                        pressSource = rowSource
                     )
                 },
                 supportingContent = description?.let {

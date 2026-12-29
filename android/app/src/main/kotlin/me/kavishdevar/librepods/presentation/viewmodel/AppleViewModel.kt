@@ -137,7 +137,7 @@ class AppleViewModel(
     )
 
     fun disconnect() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { device.disconnect() }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { device.disconnectByUser() }
     }
     fun recordings(): List<Recording> = recordingRepository.recordings()
 

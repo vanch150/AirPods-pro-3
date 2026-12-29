@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_btn"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_margin="3dp"
+    android:layout_weight="1"
+    android:background="@drawable/w_btn"
+    android:foreground="@drawable/w_touch"
+    android:stateListAnimator="@animator/w_press">
+
+    <FrameLayout
+        android:id="@+id/w_on"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="3dp">
+
+        <ImageView
+            android:id="@+id/w_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:tint="@color/w_on_surface"
+            />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+            android:id="@+id/w_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="google-sans-medium"
+            android:maxLines="1"
+            android:textColor="@color/w_on_surface"
+            android:textSize="13sp"
+            />
+
+            <TextView
+            android:id="@+id/w_sublabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="google-sans-text"
+            android:maxLines="1"
+            android:textColor="@color/w_on_surface_dim"
+            android:textSize="11sp"
+            android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

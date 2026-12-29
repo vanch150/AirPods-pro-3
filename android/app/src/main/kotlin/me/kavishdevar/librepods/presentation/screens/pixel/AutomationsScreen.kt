@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,25 +21,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.Button
+import me.kavishdevar.librepods.presentation.components.material.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import me.kavishdevar.librepods.presentation.components.material.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import me.kavishdevar.librepods.presentation.components.material.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,11 +56,12 @@ import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.pixel.AppListeningRule
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
+import me.kavishdevar.librepods.presentation.components.primitives.FluidSelector
+import me.kavishdevar.librepods.presentation.components.primitives.FluidSwitch
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
-import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -297,24 +293,14 @@ private fun AppRuleCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(
+                    FluidSwitch(
                         checked = rule.enabled,
                         onCheckedChange = { enabled ->
                             haptics.performHapticFeedback(
                                 if (enabled) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
                             )
                             onToggle(enabled)
-                        },
-                        thumbContent = if (rule.enabled) {
-                            {
-                                Icon(
-                                    imageVector = LocalIcons.current.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        } else null
+                        }
                     )
                 }
             }
@@ -326,39 +312,19 @@ private fun AppRuleCard(
                     4 to R.string.qs_mode_adaptive_short
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                modes.forEachIndexed { index, (modeVal, labelRes) ->
-                    ToggleButton(
-                        checked = rule.listeningMode == modeVal,
-                        onCheckedChange = { checked ->
-                            if (checked) {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onCycleMode(modeVal)
-                            }
-                        },
-                        shapes = when (index) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        colors = ToggleButtonDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = stringResource(labelRes),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+            FluidSelector(
+                count = modes.size,
+                selectedIndex = modes.indexOfFirst { it.first == rule.listeningMode },
+                onSelect = { onCycleMode(modes[it].first) },
+                height = 44.dp,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ) { index ->
+                Text(
+                    text = stringResource(modes[index].second),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

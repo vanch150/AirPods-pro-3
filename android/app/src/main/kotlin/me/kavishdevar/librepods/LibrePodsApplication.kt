@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import me.kavishdevar.librepods.database.LibrePodsDatabase
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
-import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
+import me.kavishdevar.librepods.presentation.overlays.CaseCardWindow
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.AppleRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
@@ -59,13 +59,13 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
     }
     val islandWindow: IslandWindow by islandWindowDelegate
 
-    private val proximityCardWindowDelegate = lazy {
-        ProximityCardWindow(
+    private val caseCardWindowDelegate = lazy {
+        CaseCardWindow(
             LibrePodsAccessibilityService.instance.value ?: applicationContext,
             appDataRepository.settings.value
         )
     }
-    val proximityCardWindow: ProximityCardWindow by proximityCardWindowDelegate
+    val caseCardWindow: CaseCardWindow by caseCardWindowDelegate
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -91,8 +91,8 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
                 if (islandWindowDelegate.isInitialized()) {
                     islandWindow.updateContext(it ?: applicationContext)
                 }
-                if (proximityCardWindowDelegate.isInitialized()) {
-                    proximityCardWindow.updateContext(it ?: applicationContext)
+                if (caseCardWindowDelegate.isInitialized()) {
+                    caseCardWindow.updateContext(it ?: applicationContext)
                 }
             }
         }
@@ -102,8 +102,8 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
                 if (islandWindowDelegate.isInitialized()) {
                     islandWindow.updateSettings(it)
                 }
-                if (proximityCardWindowDelegate.isInitialized()) {
-                    proximityCardWindow.updateSettings(it)
+                if (caseCardWindowDelegate.isInitialized()) {
+                    caseCardWindow.updateSettings(it)
                 }
             }
         }

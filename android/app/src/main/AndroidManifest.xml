@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
         tools:ignore="ForegroundServicesPolicy" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- Only for the pictures of the map on the finder screen -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -67,7 +70,7 @@
         <receiver
             android:name=".presentation.widgets.NoiseControlWidget"
             android:exported="false"
-            android:label="@string/listening_mode">
+            android:label="@string/w_title_modes">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -80,7 +83,7 @@
         <receiver
             android:name=".presentation.widgets.BatteryWidget"
             android:exported="false"
-            android:label="@string/battery">
+            android:label="@string/w_title_battery">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -90,15 +93,81 @@
                 android:resource="@xml/battery_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".presentation.widgets.ControlPanelWidget"
+            android:exported="false"
+            android:label="@string/w_title_panel">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/control_panel_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".presentation.widgets.TogglesWidget"
+            android:exported="false"
+            android:label="@string/w_title_toggles">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/toggles_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".presentation.widgets.PresetsWidget"
+            android:exported="false"
+            android:label="@string/w_title_presets">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/presets_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".presentation.widgets.FindAirPodsWidget"
+            android:exported="false"
+            android:label="@string/w_title_find">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/find_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".presentation.widgets.HeartRateWidget"
+            android:exported="false"
+            android:label="@string/w_title_heart">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/heart_rate_widget_info" />
+        </receiver>
+
         <activity
             android:name=".presentation.activities.MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.LibrePods">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A long press on any of the tiles -->
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
@@ -117,12 +186,6 @@
             android:theme="@style/Theme.LibrePods.QuickSettings" />
 
         <activity
-            android:name=".presentation.activities.TestActivity"
-            android:exported="false"
-            android:theme="@style/Theme.LibrePods"
-            android:label="@string/test" />
-
-        <activity
             android:name=".presentation.activities.NoiseControlWidgetConfigurationActivity"
             android:exported="true">
             <intent-filter>
@@ -137,6 +200,25 @@
             android:foregroundServiceType="connectedDevice" />
 
         <!-- Dynamic Pixel Quick Settings Tiles (1x1 icon + 2x1 live subtitle) -->
+        <!-- The page of the AirPods in the system Bluetooth settings. Only the system holds this permission. -->
+        <service
+            android:name=".services.bluetooth.BluetoothPageService"
+            android:exported="true"
+            android:permission="android.permission.BLUETOOTH_PRIVILEGED">
+            <intent-filter>
+                <action android:name="me.kavishdevar.librepods.action.BLUETOOTH_PAGE_CONFIG" />
+                <action android:name="me.kavishdevar.librepods.action.BLUETOOTH_PAGE_SETTINGS" />
+            </intent-filter>
+        </service>
+
+        <provider
+            android:name=".services.bluetooth.BluetoothPageImages"
+            android:authorities="${applicationId}.bluetooth"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:readPermission="android.permission.BLUETOOTH_PRIVILEGED"
+            android:writePermission="android.permission.BLUETOOTH_PRIVILEGED" />
+
         <service
             android:name=".services.AirPodsQSService"
             android:exported="true"
@@ -245,6 +327,74 @@
         </service>
 
         <service
+            android:name=".services.qs.AirPodsSwapModeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_transparency"
+            android:label="@string/qs_tile_swap_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <service
+            android:name=".services.qs.AirPodsPresetTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_preset_focus"
+            android:label="@string/qs_tile_preset_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <service
+            android:name=".services.qs.AirPodsEarDetectionTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_w_ear"
+            android:label="@string/qs_tile_ear_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <service
+            android:name=".services.qs.AirPodsHeartRateTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_w_heart"
+            android:label="@string/qs_tile_heart_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <service
             android:name=".services.LibrePodsAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"
@@ -309,7 +459,7 @@
             <action android:name="android.view.InputMethod" />
         </intent>
         <intent>
-            <action android:name="android.intent.action.VOICE_COMMAND" />
+            <action android:name="android.intent.action.VOICE_ASSIST" />
         </intent>
         <intent>
             <action android:name="android.intent.action.ASSIST" />

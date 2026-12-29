@@ -35,3 +35,6 @@
     public static int v(...);
     public static int d(...);
 }
+
+# Started by name from adb, see BluetoothPageInstaller
+-keep class me.kavishdevar.librepods.services.bluetooth.BluetoothPageInstaller { public static void main(java.lang.String[]); }

@@ -10,9 +10,9 @@ interface WidgetConfigDao {
     @Query("SELECT * FROM WidgetConfigEntity")
     suspend fun getAll(): List<WidgetConfigEntity>
 
-    @Query("SELECT * FROM WidgetConfigEntity WHERE appWidgetId = :appWidgetId")
-    suspend fun getWidgetById(appWidgetId: Int): WidgetConfigEntity?
-
     @Upsert
     suspend fun upsert(widgetConfig: WidgetConfigEntity)
+
+    @Query("DELETE FROM WidgetConfigEntity WHERE appWidgetId IN (:appWidgetIds)")
+    suspend fun delete(appWidgetIds: List<Int>)
 }

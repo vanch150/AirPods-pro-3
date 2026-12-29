@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One track for all the modes. w_slide holds the highlight: a launcher may build the widget anew on every
+     update, so the way it moves is a part of the layout that is put there, see WidgetViews.slider -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_margin="3dp"
+    android:layout_weight="1"
+    android:background="@drawable/w_track">
+
+    <FrameLayout
+        android:id="@+id/w_slide"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/w_row"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:baselineAligned="false"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal"
+        android:padding="4dp" />
+</FrameLayout>

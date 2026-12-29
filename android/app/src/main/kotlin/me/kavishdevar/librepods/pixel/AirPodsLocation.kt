@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Address
+import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -53,6 +55,26 @@ object AirPodsLocation {
 
         val current = providers.firstOrNull()?.let { currentLocation(context, lm, it, timeoutMs) }
         return current ?: last
+    }
+
+    /** The street and the town in the language of the phone, null when the phone does not know or is offline. */
+    suspend fun address(context: Context, latitude: Double, longitude: Double): String? {
+        if (!Geocoder.isPresent()) return null
+        val found = withTimeoutOrNull<Address?>(8_000L) {
+            suspendCancellableCoroutine { cont ->
+                Geocoder(context).getFromLocation(latitude, longitude, 1, object : Geocoder.GeocodeListener {
+                    override fun onGeocode(addresses: MutableList<Address>) {
+                        if (cont.isActive) cont.resume(addresses.firstOrNull())
+                    }
+
+                    override fun onError(errorMessage: String?) {
+                        if (cont.isActive) cont.resume(null)
+                    }
+                })
+            }
+        } ?: return null
+        val street = listOfNotNull(found.thoroughfare, found.subThoroughfare).joinToString(" ").ifBlank { null }
+        return listOfNotNull(street, found.locality ?: found.subAdminArea).joinToString(", ").ifBlank { found.getAddressLine(0) }
     }
 
     private suspend fun currentLocation(

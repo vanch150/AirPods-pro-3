@@ -5,7 +5,11 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,8 +19,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacket
@@ -34,9 +43,6 @@ import me.kavishdevar.librepods.core.data.recording.RecordingState
 import me.kavishdevar.librepods.core.utils.GestureDetector
 import me.kavishdevar.librepods.core.utils.GestureFeedback
 import me.kavishdevar.librepods.core.utils.HeadTracking
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = "AppleDevice"
 
@@ -48,6 +54,11 @@ class AppleDevice(
     currentState: ConnectionState
 ) : Device<AppleState, AppleSettings, AppleMetadata> {
     companion object {
+        /** Android asks a head tracker for at least 50 reports a second. */
+        private val SPATIAL_INTERVAL = 20.milliseconds
+        private const val MOTION_SILENCE_MS = 1_500L
+        private const val MAX_MOTION_PAUSE_MS = 30_000L
+
         fun resolveListeningModeConfigs(raw: Int, supportsAdaptive: Boolean): Int {
             return if (raw != 0) raw else if (supportsAdaptive) 0x0E else 0x06
         }
@@ -82,11 +93,18 @@ class AppleDevice(
     }
 
     override val macAddress = MacAddress(bluetoothDevice.address)
+    internal val caseLid = CaseLid()
+
     private val _state = MutableStateFlow(AppleState())
     override val state = _state.asStateFlow()
 
     private val _settings = MutableStateFlow(AppleSettings())
     override val settings = _settings.asStateFlow()
+
+    private val settingsLoaded = MutableStateFlow(false)
+
+    /** False until the saved settings are in place; anything changed before that would be overwritten by them. */
+    val settingsReady: StateFlow<Boolean> = settingsLoaded.asStateFlow()
 
     private val _metadata = MutableStateFlow(AppleMetadata())
     override val metadata = _metadata.asStateFlow()
@@ -118,6 +136,26 @@ class AppleDevice(
         _aacpPackets.value = emptyList()
     }
 
+    @Volatile
+    private var knownControls: Map<ControlCommandIdentifier, ByteArray> = emptyMap()
+
+    internal fun rememberControls() {
+        knownControls = knownControls + state.value.controlStates - ControlCommandIdentifier.OWNS_CONNECTION
+    }
+
+    /**
+     * After connecting, the AirPods report only a part of their settings, the permission of the Off mode for example
+     * is missing. What was known before stays valid until they say otherwise.
+     */
+    internal fun restoreControls() = updateState { it.copy(controlStates = knownControls + it.controlStates) }
+
+    /**
+     * What to store: while connecting, the state holds only the settings reported so far. Stored like that, the rest
+     * would be lost if the app were stopped in these seconds.
+     */
+    fun controlsToStore(state: AppleState): Map<ControlCommandIdentifier, ByteArray> =
+        knownControls + state.controlStates
+
     fun loadInitialState(state: AppleState, settings: AppleSettings, metadata: AppleMetadata) {
         _state.update { current ->
             current.copy(
@@ -126,7 +164,11 @@ class AppleDevice(
                 controlStates = state.controlStates + current.controlStates
             )
         }
-        _settings.value = settings
+        // Only once: a later copy from the database may be older than what the user has just changed
+        if (!settingsLoaded.value) {
+            _settings.value = settings
+            settingsLoaded.value = true
+        }
         val fallbackName = bluetoothDevice.alias ?: bluetoothDevice.name ?: "AirPods"
         _metadata.update { current ->
             current.copy(
@@ -201,6 +243,10 @@ class AppleDevice(
     @Volatile
     internal var hrRequested = false
 
+    /** The spatial audio of Android follows the head, so the sensor has to go on when a call or a screen lets go of it. */
+    @Volatile
+    private var spatialTracking = false
+
     /** Set while an incoming call listens for nods, so leaving the head tracking screen does not stop it. */
     @Volatile
     var callGesturesActive = false
@@ -210,8 +256,16 @@ class AppleDevice(
     var disconnectRequested = false
         private set
 
-    private val isConnecting = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** Set by [disconnectByUser]: nearby AirPods must not be pulled back until the user shows they are wanted again. */
+    @Volatile
+    var autoConnectPaused = false
+        private set
 
+    fun resumeAutoConnect() {
+        autoConnectPaused = false
+    }
+
+    private val isConnecting = java.util.concurrent.atomic.AtomicBoolean(false)
 
     // ik, probably wrong place. TODO
     private val gestureDetector by lazy {
@@ -235,6 +289,7 @@ class AppleDevice(
 
     override fun connect(): Boolean {
         disconnectRequested = false
+        autoConnectPaused = false
         if (aacp.isConnected()) {
             if (_connectionState.value != ConnectionState.CONNECTED) {
                 _connectionState.update { ConnectionState.CONNECTED }
@@ -280,6 +335,12 @@ class AppleDevice(
         }
     }
 
+    /** The Disconnect button, unlike [disconnect] on a lost link: also holds automatic reconnection. */
+    fun disconnectByUser() {
+        autoConnectPaused = true
+        disconnect()
+    }
+
     override fun disconnect() {
         disconnectRequested = true
         _state.update {
@@ -292,7 +353,6 @@ class AppleDevice(
         }
 
         aacp.disconnect()
-//        att.disconnect()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
             try {
@@ -427,19 +487,18 @@ class AppleDevice(
         syncLongPressConfig()
     }
 
+    /** The AirPods do nothing by themselves for the assistant without an iPhone: they report the press, and the app opens it. */
     fun syncLongPressConfig() {
         if (!aacp.isConnected()) return
         val cfg = _settings.value
-        val leftCustomized = cfg.leftLongPressAction != StemAction.CYCLE_listening_mode_MODES
-        val rightCustomized = cfg.rightLongPressAction != StemAction.CYCLE_listening_mode_MODES
-        val longPressCustomized = leftCustomized || rightCustomized
+        val longPressCustomized =
+            listOf(cfg.leftLongPressAction, cfg.rightLongPressAction).any { it != StemAction.CYCLE_listening_mode_MODES }
 
         // First update native CLICK_HOLD_MODE (byte 0 = right, byte 1 = left: 0x01 = Listening Mode, 0x05 = Assistant)
         val rightCode: Byte = if (cfg.rightLongPressAction == StemAction.DIGITAL_ASSISTANT) 0x05 else 0x01
         val leftCode: Byte = if (cfg.leftLongPressAction == StemAction.DIGITAL_ASSISTANT) 0x05 else 0x01
         val holdModeSent = setControlCommand(ControlCommandIdentifier.CLICK_HOLD_MODE, byteArrayOf(rightCode, leftCode))
 
-        // Enable raw long-press stem events when either bud is set to Assistant so Android handles it reliably without Apple host
         val gesturesSent = aacp.sendRawGesturesConfig(longPressCustomized = longPressCustomized)
 
         if (holdModeSent && gesturesSent) {
@@ -465,21 +524,48 @@ class AppleDevice(
 
     private fun firmwareMajor(): Int = metadata.value.firmwareMajor ?: 8
 
-    fun startHeadTracking() {
-        val sensorServiceType = when (metadata.value.model) {
-            AirPodsModel.AIRPODS_5,
-            AirPodsModel.AIRPODS_5_WCC -> {
-                SensorServiceType.CMA_COMMAND
-            }
-            else -> {
-                if (firmwareMajor() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
+    private fun requestMotion(interval: Duration): Boolean {
+        val service = when (metadata.value.model) {
+            AirPodsModel.AIRPODS_5, AirPodsModel.AIRPODS_5_WCC -> SensorServiceType.CMA_COMMAND
+            else -> if (firmwareMajor() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
+        }
+        return aacp.setSensorServiceReportInterval(sensorServiceType = service, interval = interval)
+    }
+
+    private fun motionInterval() = if (spatialTracking) SPATIAL_INTERVAL else _settings.value.headTrackingInterval
+
+    private var motionWatch: Job? = null
+
+    /**
+     * One AirPod sends the movements. When it leaves the ear they end without a word, and the other one starts only
+     * after it was asked, so ask again whenever they stay away.
+     */
+    @Synchronized
+    private fun watchMotion() {
+        if (motionWatch?.isActive == true) return
+        motionWatch = CoroutineScope(Dispatchers.IO).launch {
+            var pause = MOTION_SILENCE_MS
+            while (true) {
+                // Another AirPod in the ear is a good moment to ask at once
+                val moved = withTimeoutOrNull(pause) {
+                    state.map { it.primaryComponent to it.componentState }.distinctUntilChanged().drop(1).first()
+                } != null
+                if (moved) delay(500)
+                if (!headTrackingRequested) break
+                if (SystemClock.elapsedRealtime() - HeadTracking.lastReportMs < MOTION_SILENCE_MS && !moved) {
+                    pause = MOTION_SILENCE_MS
+                    continue
+                }
+                Log.i(TAG, "No movements of the head, asking again")
+                requestMotion(motionInterval())
+                pause = if (moved) MOTION_SILENCE_MS else (pause * 2).coerceAtMost(MAX_MOTION_PAUSE_MS)
             }
         }
+    }
+
+    fun startHeadTracking() {
         headTrackingRequested = true
-        val sent = aacp.setSensorServiceReportInterval(
-            sensorServiceType = sensorServiceType,
-            interval = _settings.value.headTrackingInterval
-        )
+        val sent = requestMotion(motionInterval())
         if (!sent) headTrackingRequested = false
         _state.update {
             it.copy(
@@ -490,23 +576,27 @@ class AppleDevice(
                 }
             )
         }
+        if (sent) watchMotion()
+    }
+
+    fun setSpatialTracking(enabled: Boolean) {
+        if (spatialTracking == enabled) return
+        spatialTracking = enabled
+        when {
+            enabled -> startHeadTracking()
+            // Somebody is waiting for a nod, only the pace goes back to normal
+            gestureDetector.isRunning -> startHeadTracking()
+            else -> stopHeadTracking()
+        }
     }
 
     fun stopHeadTracking() {
-        val sensorServiceType = when (metadata.value.model) {
-            AirPodsModel.AIRPODS_5,
-            AirPodsModel.AIRPODS_5_WCC -> {
-                SensorServiceType.CMA_COMMAND
-            }
-            else -> {
-                if (firmwareMajor() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
-            }
+        if (spatialTracking) {
+            gestureDetector.stopDetection()
+            return
         }
         headTrackingRequested = false
-        aacp.setSensorServiceReportInterval(
-            sensorServiceType = sensorServiceType,
-            interval = Duration.ZERO
-        )
+        requestMotion(Duration.ZERO)
         _state.update {
             it.copy(
                 headTrackingState = BuddyState.INACTIVE,
@@ -600,27 +690,4 @@ class AppleDevice(
 
     fun sendRawPacket(data: ByteArray): Boolean = aacp.sendRawPacket(data)
 
-////    private val _cameraAction = MutableStateFlow(
-////        sharedPreferences.getString("camera_action", null)
-////            ?.let { value -> StemPressType.entries.find { it.name == value } })
-////
-////    val cameraAction: StateFlow<StemPressType?> = _cameraAction
-////
-////    fun setCameraAction(action: StemPressType?) {
-////        sharedPreferences.edit {
-////            if (action == null) remove("camera_action")
-////            else putString("camera_action", action.name)
-////        }
-////        _cameraAction.value = action
-////    }
-
-}
-
-private fun countEnabledModes(byteValue: Int): Int {
-    var count = 0
-    if ((byteValue and 0x01) != 0) count++
-    if ((byteValue and 0x02) != 0) count++
-    if ((byteValue and 0x04) != 0) count++
-    if ((byteValue and 0x08) != 0) count++
-    return count
 }

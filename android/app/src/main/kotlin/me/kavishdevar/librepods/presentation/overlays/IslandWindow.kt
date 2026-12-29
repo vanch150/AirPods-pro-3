@@ -1,430 +1,300 @@
-/*
-    LibrePods - AirPods liberated from Apple’s ecosystem
-    Copyright (C) 2025 LibrePods contributors
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
-
 package me.kavishdevar.librepods.presentation.overlays
 
 import android.content.Context
-import android.graphics.PixelFormat
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
-import android.util.Log
+import android.graphics.RectF
 import android.view.Gravity
-import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.savedstate.SavedStateRegistry
-import androidx.savedstate.SavedStateRegistryController
-import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import me.kavishdevar.librepods.core.devices.AirPodsModel
-import me.kavishdevar.librepods.core.devices.AirPodsSpec
-import me.kavishdevar.librepods.core.devices.AirPodsSpecs
-import me.kavishdevar.librepods.data.app.Design
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
-import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.data.app.NightTheme
-import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
-import kotlin.math.roundToInt
+import me.kavishdevar.librepods.presentation.components.BatteryCircle
+import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
+import me.kavishdevar.librepods.presentation.components.material.jelly
 
-enum class IslandType {
-    CONNECTED,
-    TAKING_OVER,
-    MOVED_TO_REMOTE,
-    MOVED_TO_OTHER_DEVICE,
-}
+enum class IslandState { HIDDEN, COMPACT, EXPANDED }
 
-enum class IslandState {
-    COMPACT,
-    EXPANDED,
-    CLOSE
-}
+/** What the island tells. */
+data class IslandInfo(
+    val name: String,
+    @DrawableRes val image: Int,
+    /** Of the emptier bud, null while it is not known. */
+    val battery: Int?,
+    val listeningMode: Int = 3,
+    val offAllowed: Boolean = false,
+    val adaptiveStrength: Int = 50
+)
 
-@Suppress("unused")
-class IslandWindow(
-    private var context: Context,
-    private var appSettings: AppSettingsEntity
-) {
-    private var windowManager: WindowManager = context.getSystemService(WindowManager::class.java)
-    private var composeView: ComposeView? = null
-    private var lifecycleOwner: IslandLifecycleOwner? = null
+/** Where the island is, in dp from the top of the screen. */
+private data class IslandPlace(
+    val shift: Dp,
+    val top: Dp,
+    val holeWidth: Dp,
+    /** How much of the top of the open island is taken by the camera. */
+    val holeBottom: Dp,
+    val expandedWidth: Dp
+)
 
-    private var autoCloseHandler: Handler? = null
-    private var autoCloseRunnable: Runnable? = null
-
-    private var currentAppSettings by mutableStateOf(appSettings)
-
-    private var name by mutableStateOf("AirPods Pro 3")
-    private var spec by mutableStateOf(AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3))
-    private var type by mutableStateOf(IslandType.CONNECTED)
-    private var batteryLevel by mutableIntStateOf(70)
-    private var reversed by mutableStateOf(false)
-    private var otherDeviceName by mutableStateOf(null as String?)
-
-    private var showOffListeningMode by mutableStateOf(false)
-    private var noiseControlModeValue by mutableIntStateOf(4)
-    private var adaptiveStrength by mutableIntStateOf(30)
-
-    private var onNoiseControlModeChanged: (Int) -> Unit = { noiseControlModeValue = it }
-    private var onAdaptiveStrengthChanged: (Int) -> Unit = { adaptiveStrength = it }
-
+/** A black pill that grows out of the camera when the AirPods connect, the way it does on an iPhone. */
+class IslandWindow(context: Context, settings: AppSettingsEntity) : PopupWindow(context, settings) {
+    private var info by mutableStateOf<IslandInfo?>(null)
+    private var state by mutableStateOf(IslandState.HIDDEN)
+    private var stays by mutableStateOf(false)
+    private var place by mutableStateOf(IslandPlace(0.dp, 8.dp, 0.dp, 0.dp, 360.dp))
+    private var settled = false
     private var openApp: () -> Unit = {}
 
-    var usingAccessibilityService by mutableStateOf(false)
-        private set
+    private val compactWidth get() = place.holeWidth + 128.dp
+    private var onMode: (Int) -> Unit = {}
+    private var onStrength: (Int) -> Unit = {}
 
-    init {
-        usingAccessibilityService = context is LibrePodsAccessibilityService
-    }
+    override val alwaysDark = true
 
-    var islandState by mutableStateOf(IslandState.CLOSE)
-        private set
-
-    val isVisible: Boolean
-        get() = composeView?.parent != null && composeView?.visibility == View.VISIBLE
-
-    fun updateContext(context: Context) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { updateContext(context) }
-            return
-        }
-
-        val wasVisible = isVisible
-        composeView?.let { view ->
-            if (view.parent != null) {
-                try {
-                    windowManager.removeView(view)
-                } catch (e: Exception) {
-                    Log.w("IslandWindow", "Error removing view during context update: $e")
-                }
-            }
-        }
-        lifecycleOwner?.stop()
-        composeView = null
-        lifecycleOwner = null
-
-        this.context = context
-        this.usingAccessibilityService = context is LibrePodsAccessibilityService
-        this.windowManager = context.getSystemService(WindowManager::class.java)
-
-        if (wasVisible && islandState != IslandState.CLOSE) {
-            setupComposeView()
-            val params = createLayoutParams(islandState)
-            try {
-                lifecycleOwner?.start()
-                windowManager.addView(composeView, params)
-                composeView?.visibility = View.VISIBLE
-            } catch (e: Exception) {
-                Log.e("IslandWindow", "Error re-adding overlay view: $e")
-                // addView failed after the lifecycle was started: drop both, a reused owner would crash
-                cleanupAndRemoveView()
-                return
-            }
-        }
-    }
-
-    fun updateSettings(appSettings: AppSettingsEntity) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { updateSettings(appSettings) }
-            return
-        }
-
-        this.appSettings = appSettings
-        this.currentAppSettings = appSettings
-
-        updateWindowParams(islandState)
-    }
-
-    fun updateBattery(batteryPercentage: Int) {
-        this.batteryLevel = batteryPercentage
-    }
-
-    fun updateNoiseControl(mode: Int, strength: Int, showOff: Boolean = showOffListeningMode) {
-        this.noiseControlModeValue = mode
-        this.adaptiveStrength = strength
-        this.showOffListeningMode = showOff
-    }
-
-    fun changeState(state: IslandState) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { changeState(state) }
-            return
-        }
-
-        islandState = state
-        updateWindowParams(state)
-    }
-
+    /** With [stays] it goes back to the pill after a while, otherwise away. */
     fun show(
-        name: String = this.name,
-        batteryLevel: Int = this.batteryLevel,
-        type: IslandType = IslandType.CONNECTED,
-        reversed: Boolean = this.reversed,
-        otherDeviceName: String? = this.otherDeviceName,
-        onReverseAction: () -> Unit = {},
-
-        openApp: () -> Unit = this.openApp,
-
-        showOffListeningMode: Boolean = this.showOffListeningMode,
-        noiseControlModeValue: Int = this.noiseControlModeValue,
-        onNoiseControlModeChanged: (Int) -> Unit = this.onNoiseControlModeChanged,
-        adaptiveStrength: Int = this.adaptiveStrength,
-        onAdaptiveStrengthChanged: (Int) -> Unit = this.onAdaptiveStrengthChanged,
-
-        spec: AirPodsSpec = this.spec,
-
-        forcedState: IslandState? = null,
-        keepOpen: Boolean = false
-    ) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post {
-                show(name, batteryLevel, type, reversed, otherDeviceName, onReverseAction,
-                    openApp, showOffListeningMode, noiseControlModeValue, onNoiseControlModeChanged,
-                    adaptiveStrength, onAdaptiveStrengthChanged, spec, forcedState, keepOpen)
-            }
-            return
-        }
-
-        if (!usingAccessibilityService && !Settings.canDrawOverlays(context)) {
-            Log.w("IslandWindow", "Overlay permission missing, not showing")
-            return
-        }
-
-        Log.d("IslandWindow", "Showing island window: accessibility = $usingAccessibilityService")
-
-        this.batteryLevel = batteryLevel
-
-        this.name = name
-        this.spec = spec
-        this.type = type
-        this.reversed = reversed
-        this.otherDeviceName = otherDeviceName
-
+        info: IslandInfo,
+        expanded: Boolean,
+        stays: Boolean,
+        openApp: () -> Unit = {},
+        onMode: (Int) -> Unit = {},
+        onStrength: (Int) -> Unit = {}
+    ) = onMain {
+        this.info = info
+        this.stays = stays
         this.openApp = openApp
+        this.onMode = onMode
+        this.onStrength = onStrength
+        place = findPlace()
+        if (add()) change(if (expanded) IslandState.EXPANDED else IslandState.COMPACT)
+    }
 
-        this.showOffListeningMode = showOffListeningMode
-        this.noiseControlModeValue = noiseControlModeValue
-        this.adaptiveStrength = adaptiveStrength
+    fun update(transform: (IslandInfo) -> IslandInfo) = onMain { info = info?.let(transform) }
 
-        this.onNoiseControlModeChanged = {
-            this.noiseControlModeValue = it
-            onNoiseControlModeChanged(it)
+    fun close() = onMain { change(IslandState.HIDDEN) }
+
+    override fun onTimeout() = change(if (stays) IslandState.COMPACT else IslandState.HIDDEN)
+
+    private fun change(target: IslandState) {
+        if (!isVisible) return
+        state = target
+        // The window is as large as the larger of the two sizes while the island changes
+        settled = false
+        relayout()
+        closeAfter(if (target == IslandState.EXPANDED || (target == IslandState.COMPACT && !stays)) SHOWN_MS else null)
+    }
+
+    private fun findPlace(): IslandPlace {
+        val metrics = metrics
+        val density = density
+        val width = metrics.bounds.width()
+        val hole = RectF()
+        metrics.windowInsets.displayCutout?.cutoutPath?.computeBounds(hole, true)
+        val expanded = minOf(width / density - 24f, 400f).dp
+        // Only around a camera in the middle of the upper edge, otherwise below the status bar
+        val central = !hole.isEmpty && hole.top < metrics.bounds.height() / 10 && abs(hole.centerX() - width / 2f) < width * 0.12f
+        if (!central) {
+            val bar = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()).top
+            return IslandPlace(0.dp, (bar / density + 4f).dp, 0.dp, 0.dp, expanded)
         }
+        val top = (hole.centerY() / density - COMPACT_HEIGHT.value / 2f).coerceAtLeast(4f)
+        return IslandPlace(
+            shift = ((hole.centerX() - width / 2f) / density).dp,
+            top = top.dp,
+            holeWidth = (hole.width() / density).dp,
+            holeBottom = (hole.bottom / density - top).dp,
+            expandedWidth = expanded
+        )
+    }
 
-        this.onAdaptiveStrengthChanged = {
-            this.adaptiveStrength = it
-            onAdaptiveStrengthChanged(it)
-        }
+    override fun place(params: WindowManager.LayoutParams) {
+        params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        params.width = (((if (state == IslandState.EXPANDED || !settled) place.expandedWidth else compactWidth) + MARGIN * 2).value * density).toInt()
+        params.x = (place.shift.value * density).toInt()
+        params.y = ((place.top - MARGIN).value * density).toInt()
+    }
 
-        if (composeView == null) {
-            setupComposeView()
-        }
-
-        if (composeView?.parent == null) {
-            val params = createLayoutParams(islandState)
-            try {
-                lifecycleOwner?.start()
-                windowManager.addView(composeView, params)
-                composeView?.visibility = View.VISIBLE
-            } catch (e: Exception) {
-                Log.e("IslandWindow", "Error adding overlay view: $e")
-                // addView failed after the lifecycle was started: drop both, a reused owner would crash
-                cleanupAndRemoveView()
-                return
+    @Composable
+    override fun Content() {
+        val shown = info ?: return
+        val transition = updateTransition(state, label = "island")
+        val modes = settings.islandSettings.showListeningModeControl
+        val expandedHeight = place.holeBottom + 88.dp + if (modes) 74.dp else 0.dp
+        val width by transition.animateDp({ GROW }, label = "width") {
+            when (it) {
+                IslandState.HIDDEN -> place.holeWidth.coerceAtLeast(COMPACT_HEIGHT)
+                IslandState.COMPACT -> compactWidth
+                IslandState.EXPANDED -> place.expandedWidth
             }
         }
+        val height by transition.animateDp({ GROW }, label = "height") { if (it == IslandState.EXPANDED) expandedHeight else COMPACT_HEIGHT }
+        val corner by transition.animateDp({ GROW }, label = "corner") { if (it == IslandState.EXPANDED) 36.dp else COMPACT_HEIGHT / 2 }
+        val alpha by transition.animateFloat({ tween(120) }, label = "alpha") { if (it == IslandState.HIDDEN) 0f else 1f }
+        val compactAlpha by transition.animateFloat({ tween(140) }, label = "compact") { if (it == IslandState.COMPACT) 1f else 0f }
+        val expandedAlpha by transition.animateFloat({ tween(180) }, label = "expanded") { if (it == IslandState.EXPANDED) 1f else 0f }
 
-        islandState = forcedState?: if (appSettings.islandSettings.enableExpanded) IslandState.EXPANDED else IslandState.COMPACT
-
-        if (!keepOpen) resetTimer()
-    }
-
-    private fun updateWindowParams(state: IslandState) {
-        if (composeView?.parent != null) {
-            val params = createLayoutParams(state)
-            windowManager.updateViewLayout(composeView, params)
+        val still = transition.currentState == transition.targetState && !transition.isRunning
+        LaunchedEffect(still, state) {
+            settled = still
+            if (!still) return@LaunchedEffect
+            if (state == IslandState.HIDDEN) remove() else relayout()
         }
-    }
-
-    private fun createLayoutParams(state: IslandState = islandState): WindowManager.LayoutParams {
-        val windowType = if (context is android.accessibilityservice.AccessibilityService) {
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-        } else {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        }
-        return WindowManager.LayoutParams(
-            if (state == IslandState.EXPANDED) appSettings.islandSettings.expandedWidth.toInt()
-            else WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            windowType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_SPLIT_TOUCH or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSPARENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = appSettings.islandSettings.offsetX.roundToInt()
-            y = appSettings.islandSettings.offsetY.roundToInt()
-
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        }
-    }
-
-    private fun setupComposeView() {
-        lifecycleOwner = IslandLifecycleOwner()
-
-        composeView = ComposeView(context).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-
-            setViewTreeLifecycleOwner(lifecycleOwner)
-            setViewTreeSavedStateRegistryOwner(lifecycleOwner)
-            setViewTreeViewModelStoreOwner(lifecycleOwner)
-
-            setContent {
-                val darkTheme = when (currentAppSettings.nightMode) {
-                    NightTheme.Dark -> true
-                    NightTheme.Light -> false
-                    NightTheme.System -> isSystemInDarkTheme()
+        val large = !still || state == IslandState.EXPANDED
+        // Room for the spring that goes a little further than its end
+        Box(
+            modifier = Modifier.size(
+                width = (if (large) place.expandedWidth else compactWidth) + MARGIN * 2,
+                height = (if (large) expandedHeight else COMPACT_HEIGHT) + MARGIN * 2
+            ),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(top = MARGIN)
+                    .width(width)
+                    .height(height)
+                    .alpha(alpha)
+                    .jelly()
+                    .clip(RoundedCornerShape(corner))
+                    .background(Color.Black)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures { change, amount ->
+                            change.consume()
+                            if (amount > 2f) change(IslandState.EXPANDED)
+                            else if (amount < -2f) change(if (stays) IslandState.COMPACT else IslandState.HIDDEN)
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectTapGestures {
+                            if (state == IslandState.EXPANDED) {
+                                change(if (stays) IslandState.COMPACT else IslandState.HIDDEN)
+                                openApp()
+                            } else change(IslandState.EXPANDED)
+                        }
+                    },
+                contentAlignment = Alignment.TopCenter
+            ) {
+                if (compactAlpha > 0f) Compact(shown, Modifier.requiredWidth(compactWidth).height(COMPACT_HEIGHT).alpha(compactAlpha))
+                if (expandedAlpha > 0f) {
+                    Expanded(shown, modes, Modifier.requiredWidth(place.expandedWidth).padding(top = place.holeBottom).alpha(expandedAlpha))
                 }
+            }
+        }
+    }
 
-                LibrePodsTheme(
-                    design = Design(
-                        system = currentAppSettings.designSystem,
-                        iconStyle = currentAppSettings.iconStyle,
-                        colorStyle = currentAppSettings.colorStyle,
-                        paletteStyle = currentAppSettings.paletteStyle,
-                        overrideMaterialColor = currentAppSettings.overrideMaterialColor,
-                        contrastLevel = currentAppSettings.contrastLevel,
-                        amoledMode = currentAppSettings.amoledMode
-                    ),
-                    accessibilitySettings = currentAppSettings.accessibilitySettings,
-                    fontSettings = currentAppSettings.fontSettings,
-                    darkTheme = darkTheme
-                ) {
-                    IslandContent(
-                        name = name,
-                        type = type,
-                        batteryLevel = batteryLevel,
-                        reversed = reversed,
-                        otherDeviceName = otherDeviceName,
+    @Composable
+    private fun Compact(info: IslandInfo, modifier: Modifier) {
+        Row(modifier.padding(horizontal = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(R.drawable.ic_airpods),
+                contentDescription = info.name,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            if (info.battery != null) {
+                Text(
+                    text = "${info.battery}%",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (info.battery <= LOW) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+            }
+        }
+    }
 
-                        islandSettings = currentAppSettings.islandSettings,
-                        islandState = islandState,
-
-                        openApp = { openApp() },
-                        changeState = { state, updateBefore ->
-                            if (updateBefore) updateWindowParams(state)
-                            Log.d("Island", "Changing state: $islandState -> $state")
-                            islandState = state
-                            if (!updateBefore) updateWindowParams(state)
-                        },
-                        onClosed = { cleanupAndRemoveView() },
-                        resetTimer = { resetTimer() },
-
-                        showOffListeningMode = showOffListeningMode,
-                        noiseControlModeValue = noiseControlModeValue,
-                        onNoiseControlModeChanged = this@IslandWindow.onNoiseControlModeChanged,
-                        adaptiveStrength = adaptiveStrength,
-                        onAdaptiveStrengthChanged = this@IslandWindow.onAdaptiveStrengthChanged,
-                        spec = spec
+    @Composable
+    private fun Expanded(info: IslandInfo, modes: Boolean, modifier: Modifier) {
+        Column(modifier.padding(horizontal = 18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(76.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(painterResource(info.image), contentDescription = null, modifier = Modifier.size(60.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = info.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.island_connected_text),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.65f),
+                        maxLines = 1
                     )
                 }
-            }
-        }
-    }
-
-    private fun resetTimer() {
-        autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) }
-        autoCloseHandler = Handler(Looper.getMainLooper())
-        autoCloseRunnable = Runnable {
-            if (appSettings.islandSettings.keepCompactVisible) {
-                islandState = IslandState.COMPACT
-                updateWindowParams(islandState)
-            } else {
-                close()
-            }
-        }
-        autoCloseHandler?.postDelayed(autoCloseRunnable!!, 4500)
-    }
-
-    fun close() {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { close() }
-            return
-        }
-
-        autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) }
-        islandState = IslandState.CLOSE
-        updateWindowParams(islandState)
-    }
-
-    private fun cleanupAndRemoveView() {
-        try {
-            composeView?.let { view ->
-                if (view.parent != null) {
-                    windowManager.removeView(view)
+                if (info.battery != null) {
+                    BatteryCircle(info.battery, Modifier.size(52.dp)) {
+                        Text(text = "${info.battery}", style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1)
+                    }
                 }
             }
-            lifecycleOwner?.stop()
-        } catch (e: Exception) {
-            Log.e("IslandWindow", "Error removing view: $e")
-        } finally {
-            composeView = null
-            lifecycleOwner = null
-            islandState = IslandState.CLOSE
+            if (modes) {
+                NoiseControlSettings(
+                    showOffListeningMode = info.offAllowed,
+                    noiseControlModeValue = info.listeningMode,
+                    onNoiseControlModeChanged = {
+                        update { info -> info.copy(listeningMode = it) }
+                        closeAfter(SHOWN_MS)
+                        onMode(it)
+                    },
+                    adaptiveStrength = info.adaptiveStrength,
+                    onAdaptiveStrengthChanged = onStrength,
+                    showLabels = false,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+            }
         }
     }
-}
 
-private class IslandLifecycleOwner: LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
-    private val savedStateRegistryController = SavedStateRegistryController.create(this)
-    private val store = ViewModelStore()
-
-    override val lifecycle: Lifecycle
-        field = LifecycleRegistry(this)
-    override val savedStateRegistry: SavedStateRegistry get() = savedStateRegistryController.savedStateRegistry
-    override val viewModelStore: ViewModelStore get() = store
-
-    fun start() {
-        savedStateRegistryController.performRestore(null)
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-    }
-
-    fun stop() {
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-        store.clear()
+    private companion object {
+        const val SHOWN_MS = 4_500L
+        const val LOW = 20
+        val COMPACT_HEIGHT = 34.dp
+        val MARGIN = 10.dp
+        val GROW = spring<Dp>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
     }
 }

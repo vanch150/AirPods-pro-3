@@ -27,6 +27,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,7 +86,6 @@ import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
 import me.kavishdevar.librepods.presentation.design.LocalDesign
-import kotlin.math.abs
 
 @Composable
 fun StyledSwitch(
@@ -133,8 +134,6 @@ fun StyledSwitch(
     }
     val targetColor = if (checked) onColor else offColor
     val animatedTrackColor by animateColorAsState(targetColor)
-    val totalDrag = remember { mutableFloatStateOf(0f) }
-    val tapThreshold = 10f
     val isFirstComposition = remember { mutableStateOf(true) }
     LaunchedEffect(checked) {
         if (!isFirstComposition.value) {
@@ -161,7 +160,8 @@ fun StyledSwitch(
     Box(
         modifier = Modifier
             .width(trackWidth)
-            .height(trackHeight),
+            .height(trackHeight)
+            .pointerInput(enabled, checked) { if (enabled) detectTapGestures { onCheckedChange(!checked) } },
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
@@ -226,7 +226,6 @@ fun StyledSwitch(
                             scope.launch {
                                 animatedFraction.snapTo(newFraction)
                             }
-                            totalDrag.floatValue += abs(delta)
                             val newChecked = newFraction >= 0.5f
                             if (newChecked != checked) {
                                 onCheckedChange(newChecked)
@@ -237,30 +236,18 @@ fun StyledSwitch(
                         }
                     },
                     Orientation.Horizontal,
-                    startDragImmediately = true,
                     onDragStarted = {
-                        totalDrag.floatValue = 0f
                         scope.launch {
                             progressAnimation.animateTo(1f, progressAnimationSpec)
                         }
                     },
                     onDragStopped = {
                         scope.launch {
-                            if (totalDrag.floatValue < tapThreshold) {
-                                val newChecked = !checked
-                                onCheckedChange(newChecked)
-                                val snappedFraction = if (newChecked) 1f else 0f
-                                coroutineScope {
-                                    launch { progressAnimation.animateTo(0f, progressAnimationSpec) }
-                                    launch { animatedFraction.animateTo(snappedFraction, progressAnimationSpec) }
-                                }
-                            } else {
-                                val snappedFraction = if (animatedFraction.value >= 0.5f) 1f else 0f
-                                onCheckedChange(snappedFraction >= 0.5f)
-                                coroutineScope {
-                                    launch { progressAnimation.animateTo(0f, progressAnimationSpec) }
-                                    launch { animatedFraction.animateTo(snappedFraction, progressAnimationSpec) }
-                                }
+                            val snappedFraction = if (animatedFraction.value >= 0.5f) 1f else 0f
+                            onCheckedChange(snappedFraction >= 0.5f)
+                            coroutineScope {
+                                launch { progressAnimation.animateTo(0f, progressAnimationSpec) }
+                                launch { animatedFraction.animateTo(snappedFraction, progressAnimationSpec) }
                             }
                         }
                     }

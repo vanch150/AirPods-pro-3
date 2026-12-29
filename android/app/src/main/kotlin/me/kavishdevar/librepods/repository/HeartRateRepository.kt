@@ -14,6 +14,8 @@ class HeartRateRepository(
         dao.insert(sample.toEntity())
     }
 
+    suspend fun latest(): HeartRateSample? = dao.latest()?.toSample()
+
     suspend fun get(
         start: Instant,
         end: Instant,

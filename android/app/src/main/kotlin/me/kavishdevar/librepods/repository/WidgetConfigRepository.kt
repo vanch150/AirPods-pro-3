@@ -6,7 +6,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.database.widget.WidgetConfigDao
 import me.kavishdevar.librepods.database.widget.WidgetConfigEntity
 
@@ -18,21 +20,31 @@ class WidgetConfigRepository(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    init {
+    private val loading = scope.launch {
+        val saved = widgetConfigDao.getAll()
+        // Anything changed while this was loading is newer
+        _widgetConfigs.update { current ->
+            current + saved.filter { old -> current.none { it.appWidgetId == old.appWidgetId } }
+        }
+    }
+
+    /** The AirPods chosen for a widget, also right after the process has started. */
+    suspend fun macFor(appWidgetId: Int): MacAddress? {
+        loading.join()
+        return _widgetConfigs.value.find { it.appWidgetId == appWidgetId }?.macAddress
+    }
+
+    fun deleteWidgetConfigs(appWidgetIds: List<Int>) {
         scope.launch {
-            _widgetConfigs.value = widgetConfigDao.getAll()
+            loading.join()
+            _widgetConfigs.update { configs -> configs.filterNot { it.appWidgetId in appWidgetIds } }
+            widgetConfigDao.delete(appWidgetIds)
         }
     }
 
     fun setWidgetConfig(widgetConfig: WidgetConfigEntity) {
-        val existingConfig = _widgetConfigs.value.find { it.appWidgetId == widgetConfig.appWidgetId }
-        if (existingConfig != null) {
-            val updatedConfigs = _widgetConfigs.value.map {
-                if (it.appWidgetId == widgetConfig.appWidgetId) widgetConfig else it
-            }
-            _widgetConfigs.value = updatedConfigs
-        } else {
-            _widgetConfigs.value += widgetConfig
+        _widgetConfigs.update { configs ->
+            configs.filterNot { it.appWidgetId == widgetConfig.appWidgetId } + widgetConfig
         }
 
         scope.launch {

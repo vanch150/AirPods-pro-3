@@ -125,14 +125,11 @@ fun AppleSettingsRoute(
 
         setControlCommandInt = { id, value -> viewModel.setControlCommand(id, value) },
         setControlCommandBoolean = { id, value -> viewModel.setControlCommand(id, value) },
-//            setControlCommandByte = { id, value -> viewModel.setControlCommand(id, value) },
-//            setControlCommandValue = { id, value -> viewModel.setControlCommand(id, value) },
 
         writeATTCharacteristic = viewModel::writeATTCharacteristic,
 
         updateSettings = viewModel::updateSettings,
 
-//            onAutomaticConnectionChanged = viewModel::setAutomaticConnectionEnabled,
         disconnect = viewModel::disconnect,
 
         navigateBack = navigateBack,
@@ -162,15 +159,10 @@ fun AppleSettingsScreen(
 
     setControlCommandInt: (ControlCommandIdentifier, Int) -> Unit,
     setControlCommandBoolean: (ControlCommandIdentifier, Boolean) -> Unit,
-//        setControlCommandByte: (ControlCommandIdentifier, Byte) -> Unit,
-//        setControlCommandValue: (ControlCommandIdentifier, ByteArray) -> Unit,
 
     writeATTCharacteristic: (ATTHandle, ByteArray) -> Unit,
 
     updateSettings: (transform: (AppleSettings) -> AppleSettings) -> Unit,
-
-//    onAutomaticEarDetectionChanged: (Boolean) -> Unit,
-//    onAutomaticConnectionChanged: (Boolean) -> Unit,
 
     disconnect: () -> Unit,
 
@@ -428,19 +420,6 @@ fun AppleSettingsScreen(
                 )
             }
 
-//                if (baseCapabilities.contains(BaseCapability.RAW_GESTURES_CONFIG) && !BuildConfig.PLAY_BUILD) {
-//                    item(key = "spacer_camera") { Spacer(modifier = Modifier.height(16.dp)) }
-//                    item(key = "camera_control") {
-//                        StyledListItem(
-//                            to = "camera_control",
-//                            contentText = stringResource(R.string.camera_remote),
-//                            descriptionRes = stringResource(R.string.camera_control_description),
-//                            titleRes = stringResource(R.string.camera_control),
-//                            navController = navController
-//                        )
-//                    }
-//                }
-
             item(key = "spacer_audio") { Spacer(modifier = Modifier.height(16.dp)) }
             item(key = "audio") {
                 val adaptiveVolumeCapability = baseCapabilities.contains(BaseCapability.ADAPTIVE_VOLUME)
@@ -484,10 +463,11 @@ fun AppleSettingsScreen(
             item(key = "spacer_connection") { Spacer(modifier = Modifier.height(16.dp)) }
             item(key = "connection") {
                 ConnectionSettings(
-                    automaticEarDetectionEnabled = state.controlStates[ControlCommandIdentifier.EAR_DETECTION_CONFIG]?.getOrNull(0)?.let { it == 0x01.toByte() } ?: settings.earDetectionEnabled,
+                    automaticEarDetectionEnabled = settings.earDetectionEnabled,
                     onAutomaticEarDetectionChanged = { enabled -> setControlCommandBoolean(ControlCommandIdentifier.EAR_DETECTION_CONFIG, enabled); updateSettings { it.copy(earDetectionEnabled = enabled) } },
-                    automaticConnectionEnabled = state.controlStates[ControlCommandIdentifier.SMART_ROUTING_MODE]?.getOrNull(0) == 0x01.toByte(),
-                    onAutomaticConnectionChanged = { setControlCommandBoolean(ControlCommandIdentifier.SMART_ROUTING_MODE, it) },
+                    automaticConnectionEnabled = settings.automaticConnectionEnabled
+                        ?: (state.controlStates[ControlCommandIdentifier.SMART_ROUTING_MODE]?.getOrNull(0) == 0x01.toByte()),
+                    onAutomaticConnectionChanged = { enabled -> setControlCommandBoolean(ControlCommandIdentifier.SMART_ROUTING_MODE, enabled); updateSettings { it.copy(automaticConnectionEnabled = enabled) } },
                     disconnectWhenNotWearing = settings.disconnectWhenNotWearing,
                     onDisconnectWhenNotWearingChanged = { enabled -> updateSettings { it.copy(disconnectWhenNotWearing = enabled) } },
                     navigateToProxConnectSettings = navigateToProxConnectSettings

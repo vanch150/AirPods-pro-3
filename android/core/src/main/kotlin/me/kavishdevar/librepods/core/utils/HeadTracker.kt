@@ -18,19 +18,23 @@
 
 package me.kavishdevar.librepods.core.utils
 
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.kavishdevar.librepods.core.data.apple.AppleMotionReport
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.exp
 import kotlin.math.sqrt
 
 data class HeadMotionRates(
     val pitchRate: Float = 0f,
     val yawRate: Float = 0f,
     val timestampMs: Long = 0L,
-    val sampleId: Long = 0L
+    val sampleId: Long = 0L,
+    /** Movement up and down in g, without gravity. */
+    val verticalAcceleration: Float = 0f
 )
 
 /**
@@ -40,18 +44,26 @@ data class HeadMotionRates(
  * of AirPods generation (Pro 2 / Pro 3), left vs right primary earbud, or ear fit angle.
  */
 class HeadRateEstimator {
+    private companion object {
+        const val SPREAD_SECONDS = 0.8f
+        const val AXIS_INERTIA = 1e-3f
+        const val MAX_GAP_MS = 1000L
+    }
+
     private var gHat: FloatArray? = null
     private var pHat: FloatArray? = null
-    private var pitchAxisLocked: Boolean = false
-    private var lastPerpActiveMs: Long = Long.MIN_VALUE
+
+    /** How much the head turned around each horizontal direction lately, the strongest one is the axis of a nod. */
+    private val spread = FloatArray(9)
+    private var lastMs = 0L
     private var sampleCounter: Long = 0L
 
     @Synchronized
     fun reset() {
         gHat = null
         pHat = null
-        pitchAxisLocked = false
-        lastPerpActiveMs = Long.MIN_VALUE
+        spread.fill(0f)
+        lastMs = 0L
     }
 
     @Synchronized
@@ -60,6 +72,14 @@ class HeadRateEstimator {
         val (rx, ry, rz) = report.rotationRate
         val nowMs = (report.sensorTimestampUs / 1000UL).toLong()
         val omegaNorm = sqrt(rx * rx + ry * ry + rz * rz)
+
+        // The AirPods start with one old sample of the previous time, when the head may have been in another position
+        val elapsedMs = nowMs - lastMs
+        lastMs = nowMs
+        if (elapsedMs !in 0L..MAX_GAP_MS) {
+            gHat = null
+            spread.fill(0f)
+        }
 
         val gNew = extractGravityUnit(report)
         if (gNew != null) {
@@ -72,7 +92,7 @@ class HeadRateEstimator {
                     // Sudden flip (e.g., Left <-> Right primary bud swap) -> snap immediately
                     gHat = gNew
                     pHat = null
-                    pitchAxisLocked = false
+                    spread.fill(0f)
                 } else {
                     val alpha = if (omegaNorm < 0.6f) 0.10f else 0.02f
                     val nx = prev[0] + alpha * (gNew[0] - prev[0])
@@ -102,37 +122,30 @@ class HeadRateEstimator {
         val px = rx - yawRate * g[0]
         val py = ry - yawRate * g[1]
         val pz = rz - yawRate * g[2]
-        val perpMag = sqrt(px * px + py * py + pz * pz)
+        val perp = floatArrayOf(px, py, pz)
 
-        // Ensure reference horizontal axis pHat stays strictly orthogonal to g
-        val refP = orthogonalizeRefAxis(pHat, g)
+        val elapsed = elapsedMs.coerceIn(0L, MAX_GAP_MS) / 1000f
+        val fade = exp(-elapsed / SPREAD_SECONDS)
+        val weight = elapsed.coerceAtMost(0.2f)
+        for (i in 0..2) for (j in 0..2) spread[i * 3 + j] = spread[i * 3 + j] * fade + perp[i] * perp[j] * weight
+
+        val axis = pHat ?: floatArrayOf(0.1f, -0.5f, 0.86f)
+        val widest = (0..2).maxBy { spread[it * 4] }
+        val column = FloatArray(3) { spread[it * 3 + widest] }
+        val strongest = FloatArray(3) { i -> (0..2).sumOf { (spread[i * 3 + it] * column[it]).toDouble() }.toFloat() }
+        // The old axis stays while there is little movement, and the sign never flips
+        val sign = if (strongest[0] * axis[0] + strongest[1] * axis[1] + strongest[2] * axis[2] < 0f) -1f else 1f
+        val turned = FloatArray(3) { sign * strongest[it] + AXIS_INERTIA * axis[it] }
+        val refP = orthogonalizeRefAxis(turned, g)
         pHat = refP
-
-        val isPerpDominant = perpMag >= 0.30f && perpMag > abs(yawRate)
-        if (isPerpDominant) {
-            val freshMotion = !pitchAxisLocked ||
-                lastPerpActiveMs == Long.MIN_VALUE ||
-                nowMs < lastPerpActiveMs ||
-                (nowMs - lastPerpActiveMs) > 650L
-            if (freshMotion) {
-                if (perpMag >= 0.35f) {
-                    refP[0] = px / perpMag
-                    refP[1] = py / perpMag
-                    refP[2] = pz / perpMag
-                    pitchAxisLocked = true
-                    lastPerpActiveMs = nowMs
-                }
-            } else {
-                lastPerpActiveMs = nowMs
-            }
-        }
 
         val pitchRate = px * refP[0] + py * refP[1] + pz * refP[2]
         return HeadMotionRates(
             pitchRate = pitchRate,
             yawRate = yawRate,
             timestampMs = nowMs,
-            sampleId = nextSampleId
+            sampleId = nextSampleId,
+            verticalAcceleration = report.userAcceleration.let { it[0] * g[0] + it[1] * g[1] + it[2] * g[2] }
         )
     }
 
@@ -165,8 +178,9 @@ class HeadRateEstimator {
         return null
     }
 
-    private fun orthogonalizeRefAxis(current: FloatArray?, g: FloatArray): FloatArray {
-        val candidate = current ?: if (abs(g[2]) < 0.9f) floatArrayOf(0f, 0f, 1f) else floatArrayOf(1f, 0f, 0f)
+    private fun orthogonalizeRefAxis(current: FloatArray, g: FloatArray): FloatArray {
+        val length = sqrt(current[0] * current[0] + current[1] * current[1] + current[2] * current[2]).coerceAtLeast(1e-9f)
+        val candidate = FloatArray(3) { current[it] / length }
         val dot = candidate[0] * g[0] + candidate[1] * g[1] + candidate[2] * g[2]
         var ox = candidate[0] - dot * g[0]
         var oy = candidate[1] - dot * g[1]
@@ -200,7 +214,6 @@ object HeadTracking {
     val motionReport = _motionReport.asStateFlow()
 
     private val _referenceQuaternion = MutableStateFlow<FloatArray?>(null)
-    val referenceQuaternion = _referenceQuaternion.asStateFlow()
 
     private val _headQuaternion = MutableStateFlow(floatArrayOf(0f, 0f, 0f, 1f))
     val headQuaternion = _headQuaternion.asStateFlow()
@@ -208,6 +221,11 @@ object HeadTracking {
     private val rateEstimator = HeadRateEstimator()
     private val _headRates = MutableStateFlow(HeadMotionRates())
     val headRates = _headRates.asStateFlow()
+
+    /** When the last movement arrived, in [SystemClock.elapsedRealtime]. */
+    @Volatile
+    var lastReportMs = 0L
+        private set
 
     fun recenter() {
         _motionReport.value?.quaternion?.let { rawQ ->
@@ -323,6 +341,7 @@ object HeadTracking {
             _headRates.value = rateEstimator.update(parsed)
         }
 
+        lastReportMs = SystemClock.elapsedRealtime()
         _motionReport.value = parsed
         PostureTracker.evaluatePosture(parsed)
 

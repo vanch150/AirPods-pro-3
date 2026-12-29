@@ -42,7 +42,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.pixel.MaterialCapsule
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
 import me.kavishdevar.librepods.presentation.components.common.AppInfoCard
 import me.kavishdevar.librepods.presentation.components.common.DeviceInfoCard
@@ -69,19 +68,12 @@ fun AppSettingsScreen(
     navigateToBleSettingsScreen: () -> Unit,
     navigateToAppAppearanceScreen: () -> Unit,
     navigateToAppAccessibilityScreen: () -> Unit,
-    navigateToIslandSettingsScreen: () -> Unit,
-    navigateToProxCardSizeAndPosition: () -> Unit,
-    navigateToProxCardCustomize: () -> Unit
+    navigateToPopups: () -> Unit
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val state by viewModel.uiState.collectAsState()
     val backdrop = rememberLayerBackdrop()
-
-    val capsuleInstalled = remember { MaterialCapsule.isInstalled(context) }
-    val capsuleActive = capsuleInstalled && state.settings.islandSettings.showInMaterialCapsule
-
-    val deviceSettings by viewModel.deviceSettings.collectAsState()
 
     StyledScaffold(
         title = stringResource(R.string.settings),
@@ -113,54 +105,10 @@ fun AppSettingsScreen(
                 )
 
                 styledListItem(
-                    contentText = stringResource(R.string.island_settings),
-                    supportingText = stringResource(R.string.island_settings_subtitle),
+                    contentText = stringResource(R.string.overlay_settings),
+                    supportingText = stringResource(R.string.popup_subtitle),
                     orientation = StyledListItemOrientation.Vertical,
-                    onClick = navigateToIslandSettingsScreen
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            StyledList(title = stringResource(R.string.overlay_settings)) {
-                if (capsuleInstalled) {
-                    styledToggle(
-                        label = stringResource(R.string.material_capsule),
-                        description = stringResource(R.string.material_capsule_description),
-                        checked = capsuleActive,
-                        onCheckedChange = { checked ->
-                            viewModel.updateSettings {
-                                it.copy(islandSettings = it.islandSettings.copy(showInMaterialCapsule = checked))
-                            }
-                            // Shows at once whether the capsule app accepts the event
-                            if (checked) MaterialCapsule.show(context, viewModel.currentBudsBattery() ?: 100)
-                        }
-                    )
-                }
-                if (deviceSettings.isNotEmpty()) {
-                    styledToggle(
-                        label = stringResource(R.string.island_popup),
-                        description = stringResource(
-                            if (capsuleActive) R.string.island_popup_replaced_by_capsule else R.string.island_popup_description
-                        ),
-                        checked = !capsuleActive && deviceSettings.any { it.showIslandPopup },
-                        enabled = !capsuleActive,
-                        onCheckedChange = { checked -> viewModel.updateDeviceSettings { it.copy(showIslandPopup = checked) } }
-                    )
-                    styledToggle(
-                        label = stringResource(R.string.proximity_card),
-                        description = stringResource(R.string.proximity_card_description),
-                        checked = deviceSettings.any { it.showBottomSheetPopup },
-                        onCheckedChange = { checked -> viewModel.updateDeviceSettings { it.copy(showBottomSheetPopup = checked) } }
-                    )
-                }
-                styledListItem(
-                    contentText = stringResource(R.string.proximity_card_size_and_position),
-                    onClick = navigateToProxCardSizeAndPosition
-                )
-                styledListItem(
-                    contentText = stringResource(R.string.proximity_card_customize),
-                    onClick = navigateToProxCardCustomize
+                    onClick = navigateToPopups
                 )
             }
 

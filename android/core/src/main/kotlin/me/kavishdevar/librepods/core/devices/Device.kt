@@ -53,217 +53,66 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
         psm = psm
     )
 
-    fun disableAudio() {
-        disableA2dp()
-        disableHeadset()
-    }
-
-    fun disableA2dp() {
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
-
-        if (context.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == PackageManager.PERMISSION_GRANTED) {
-            bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    if (profile == BluetoothProfile.A2DP) {
-                        try {
-                            if (proxy.getConnectionState(bluetoothDevice) == BluetoothProfile.STATE_DISCONNECTED) {
-                                Log.d(TAG, "Already disconnected from A2DP")
-                                return
-                            }
-                            val method = proxy.javaClass.getMethod("setConnectionPolicy", BluetoothDevice::class.java, Int::class.java)
-                            Log.d(TAG, "calling A2DP.setConnectionPolicy(0)")
-                            method.invoke(proxy, bluetoothDevice, 0)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        } finally {
-                            bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
-                        }
-                    }
-                }
-
-                override fun onServiceDisconnected(profile: Int) {}
-            }, BluetoothProfile.A2DP)
-        } else {
-            Log.d(TAG, "not disconnecting A2DP, no BLUETOOTH_PRIVILEGED permission")
-        }
-    }
-
-    fun disableHeadset() {
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
-
-        if (context.checkSelfPermission("android.permission.MODIFY_PHONE_STATE") == PackageManager.PERMISSION_GRANTED) {
-            bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    if (profile == BluetoothProfile.HEADSET) {
-                        try {
-                            val method = proxy.javaClass.getMethod("setConnectionPolicy", BluetoothDevice::class.java, Int::class.java)
-                            Log.d(TAG, "calling HEADSET.setConnectionPolicy(0)")
-                            method.invoke(proxy, bluetoothDevice, 0)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        } finally {
-                            bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
-                        }
-                    }
-                }
-                override fun onServiceDisconnected(profile: Int) {}
-            }, BluetoothProfile.HEADSET)
-        } else {
-            Log.d(TAG, "not disconnecting HEADSET, no MODIFIY_PHONE_STATE permission")
-        }
-    }
-
-    fun enableAudio() {
-        enableA2dp()
-        enableHeadset()
-    }
-
-    fun enableA2dp() {
-        if (context.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") != PackageManager.PERMISSION_GRANTED) {
-            return
-        }
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
-
-        bluetoothAdapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
+    /** Android hides these functions from apps, so they may be refused: then nothing changes. */
+    private fun withAudioProfile(profile: Int, block: suspend (BluetoothProfile) -> Unit) {
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
+        adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile == BluetoothProfile.A2DP) {
+                CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        val policyMethod = proxy.javaClass.getMethod("setConnectionPolicy", BluetoothDevice::class.java, Int::class.java)
-                        Log.d(TAG, "calling A2DP.setConnectionPolicy(100)")
-                        policyMethod.invoke(proxy, bluetoothDevice, 100)
+                        block(proxy)
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed A2DP.setConnectionPolicy: ${e.message}")
+                        Log.w(TAG, "Bluetooth profile $profile refused: ${e.cause ?: e}")
                     } finally {
-                        bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
+                        adapter.closeProfileProxy(profile, proxy)
                     }
                 }
             }
 
             override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.A2DP)
+        }, profile)
     }
 
-    fun enableHeadset() {
-        if (context.checkSelfPermission("android.permission.MODIFY_PHONE_STATE") != PackageManager.PERMISSION_GRANTED) {
-            return
-        }
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
+    private fun BluetoothProfile.call(method: String) {
+        javaClass.getMethod(method, BluetoothDevice::class.java).invoke(this, bluetoothDevice)
+    }
 
-        bluetoothAdapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile == BluetoothProfile.HEADSET) {
-                    try {
-                        val policyMethod = proxy.javaClass.getMethod(
-                            "setConnectionPolicy",
-                            BluetoothDevice::class.java,
-                            Int::class.java
-                        )
-                        Log.d(TAG, "calling HEADSET.setConnectionPolicy(100)")
-                        policyMethod.invoke(proxy, bluetoothDevice, 100)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed HEADSET.setConnectionPolicy: ${e.message}")
-                    } finally {
-                        bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
-                    }
-                }
+    private fun setAudioPolicy(policy: Int) {
+        listOf(
+            BluetoothProfile.A2DP to "android.permission.BLUETOOTH_PRIVILEGED",
+            BluetoothProfile.HEADSET to "android.permission.MODIFY_PHONE_STATE"
+        ).forEach { (profile, permission) ->
+            if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) return@forEach
+            withAudioProfile(profile) {
+                it.javaClass.getMethod("setConnectionPolicy", BluetoothDevice::class.java, Int::class.java)
+                    .invoke(it, bluetoothDevice, policy)
             }
-
-            override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.HEADSET)
+        }
     }
+
+    fun disableAudio() = setAudioPolicy(0)
+
+    fun enableAudio() = setAudioPolicy(100)
+
+    /** Android lets any app disconnect the calls, but connect them again only with this permission of system apps. */
+    private val canConnectCalls: Boolean
+        get() = context.checkSelfPermission("android.permission.MODIFY_PHONE_STATE") == PackageManager.PERMISSION_GRANTED
 
     fun connectAudio() {
-        connectA2dp()
-        connectHeadset()
+        withAudioProfile(BluetoothProfile.A2DP) { it.call("connect") }
+        if (canConnectCalls) withAudioProfile(BluetoothProfile.HEADSET) { it.call("connect") }
     }
 
-    fun connectA2dp() {
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
-
-        bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile == BluetoothProfile.A2DP) {
-                    try {
-                        val connectMethod = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
-                        connectMethod.invoke(proxy, bluetoothDevice)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    } finally {
-                        bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
-                    }
-                }
-            }
-
-            override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.A2DP)
-    }
-
-    fun connectHeadset() {
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
-
-        bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile == BluetoothProfile.HEADSET) {
-                    try {
-                        val connectMethod = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
-                        connectMethod.invoke(proxy, bluetoothDevice)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    } finally {
-                        bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
-                    }
-                }
-            }
-
-            override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.HEADSET)
-    }
-
+    /** Calls stay with the AirPods when they could not be brought back. */
     fun disconnectAudio() {
-        disconnectA2dp()
-        disconnectHeadset()
+        withAudioProfile(BluetoothProfile.A2DP) { it.call("disconnect") }
+        if (canConnectCalls) withAudioProfile(BluetoothProfile.HEADSET) { it.call("disconnect") }
     }
 
-    fun disconnectA2dp() {
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
-
-        bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile == BluetoothProfile.A2DP) {
-                    try {
-                        val disconnectMethod = proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java)
-                        disconnectMethod.invoke(proxy, bluetoothDevice)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    } finally {
-                        bluetoothAdapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
-                    }
-                }
-            }
-
-            override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.A2DP)
-    }
-
-    fun disconnectHeadset() {
-        val bluetoothAdapter = context.getSystemService(BluetoothManager::class.java).adapter
-
-        bluetoothAdapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (profile == BluetoothProfile.HEADSET) {
-                    try {
-                        val disconnectMethod = proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java)
-                        disconnectMethod.invoke(proxy, bluetoothDevice)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    } finally {
-                        bluetoothAdapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy)
-                    }
-                }
-            }
-
-            override fun onServiceDisconnected(profile: Int) {}
-        }, BluetoothProfile.HEADSET)
+    fun reconnectA2dp() = withAudioProfile(BluetoothProfile.A2DP) {
+        it.call("disconnect")
+        delay(500.milliseconds)
+        it.call("connect")
     }
 
     fun waitForA2dpConnection(
@@ -273,8 +122,18 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
         val appContext = context.applicationContext
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
         val timeoutHandler = android.os.Handler(android.os.Looper.getMainLooper())
-
         lateinit var receiver: BroadcastReceiver
+
+        // Nothing is announced any more when they are connected already
+        fun finish() {
+            if (finished.compareAndSet(false, true)) {
+                try {
+                    appContext.unregisterReceiver(receiver)
+                } catch (_: Exception) {}
+                onConnected()
+            }
+        }
+
         val cleanupRunnable = Runnable {
             if (finished.compareAndSet(false, true)) {
                 try {
@@ -304,12 +163,7 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
                     device?.address == macAddress.value
                 ) {
                     timeoutHandler.removeCallbacks(cleanupRunnable)
-                    if (finished.compareAndSet(false, true)) {
-                        try {
-                            appContext.unregisterReceiver(this)
-                        } catch (_: Exception) {}
-                        onConnected()
-                    }
+                    finish()
                 }
             }
         }
@@ -320,46 +174,11 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
             RECEIVER_EXPORTED
         )
         timeoutHandler.postDelayed(cleanupRunnable, 8_000L)
+        withAudioProfile(BluetoothProfile.A2DP) {
+            if (it.getConnectionState(bluetoothDevice) == BluetoothProfile.STATE_CONNECTED) finish()
+        }
 
         return receiver
-    }
-
-    fun reconnectA2dp() {
-        bluetoothAdapter.getProfileProxy(
-            context,
-            object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(
-                    profile: Int,
-                    proxy: BluetoothProfile
-                ) {
-                    if (profile != BluetoothProfile.A2DP) return
-
-                    val a2dp = proxy as BluetoothA2dp
-
-                    CoroutineScope(Dispatchers.IO).launch {
-                        try {
-                            val connectMethod = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
-                            val disconnectMethod = proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java)
-
-                            disconnectMethod.invoke(proxy, bluetoothDevice)
-                            delay(500.milliseconds)
-                            connectMethod.invoke(proxy, bluetoothDevice)
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Failed to reconnect A2DP", e)
-                        } finally {
-                            bluetoothAdapter.closeProfileProxy(
-                                BluetoothProfile.A2DP,
-                                a2dp
-                            )
-                        }
-                    }
-                }
-
-                override fun onServiceDisconnected(profile: Int) {
-                }
-            },
-            BluetoothProfile.A2DP
-        )
     }
 }
 

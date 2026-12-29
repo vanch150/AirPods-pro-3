@@ -163,8 +163,6 @@ object MediaController {
                         pausedForOtherDevice = false
                         userPlayedTheMedia = true
                         if (!pausedWhileTakingOver) {
-//                            TODO
-//                            ServiceManager.getService()?.takeOver("music")
                             musicPlayed()
                         }
                     } else {
@@ -193,8 +191,6 @@ object MediaController {
                 if (lastKnownIsMusicActive != true) {
                     if (!recentlyLostOwnership) {
                         Log.d("MediaController", "Music/movie is active and not pausedWhileTakingOver; requesting takeOver")
-//                        TODO
-//                        ServiceManager.getService()?.takeOver("music")
                         musicPlayed()
                     } else {
                         Log.d("MediaController", "Skipping take-over due to recent ownership loss")
@@ -314,40 +310,6 @@ object MediaController {
             pausedWhileTakingOver = false
         }
     }
-
-//    @Synchronized
-//    fun startSpeaking() {
-//        Log.d("MediaController", "Starting speaking max vol: ${audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}, current vol: ${audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)}, conversationAwarenessVolume: $conversationAwarenessVolume, relativeVolume: $relativeVolume")
-//
-//        if (initialVolume == null) {
-//            initialVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-//            Log.d("MediaController", "Initial Volume: $initialVolume")
-//            val targetVolume = if (relativeVolume) {
-//                (initialVolume!! * conversationAwarenessVolume / 100)
-//            } else if (initialVolume!! > (audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * conversationAwarenessVolume / 100)) {
-//                (audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * conversationAwarenessVolume / 100)
-//            } else {
-//                initialVolume!!
-//            }
-//            smoothVolumeTransition(initialVolume!!, targetVolume)
-//            if (conversationAwarenessPauseMusic) {
-//                sendPause(force = true)
-//            }
-//        }
-//        Log.d("MediaController", "Initial Volume: $initialVolume")
-//    }
-
-//    @Synchronized
-//    fun stopSpeaking() {
-//        Log.d("MediaController", "Stopping speaking, initialVolume: $initialVolume")
-//        if (initialVolume != null) {
-//            smoothVolumeTransition(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC), initialVolume!!)
-//            if (conversationAwarenessPauseMusic) {
-//                sendPlay()
-//            }
-//            initialVolume = null
-//        }
-//    }
 
     @Synchronized
     fun setVolume(volumePercent: Int, relative: Boolean = false) {

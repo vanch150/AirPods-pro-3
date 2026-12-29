@@ -20,8 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
+import me.kavishdevar.librepods.presentation.components.material.Button
+import me.kavishdevar.librepods.presentation.components.material.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
@@ -371,7 +371,7 @@ fun PermissionsPage(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Narrow)),
-                    shape = IconButtonDefaults.mediumRoundShape
+                    shapes = IconButtonDefaults.shapes(shape = IconButtonDefaults.mediumRoundShape)
                 ) {
                     Icon(
                         Icons.AutoMirrored.Default.ArrowBack,
@@ -414,7 +414,7 @@ fun PermissionsPage(
                         .size(
                             IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Narrow)
                         ),
-                    shape = IconButtonDefaults.mediumRoundShape,
+                    shapes = IconButtonDefaults.shapes(shape = IconButtonDefaults.mediumRoundShape),
                     enabled = bluetoothPermissionsState.allPermissionsGranted
                 ) {
                     Icon(

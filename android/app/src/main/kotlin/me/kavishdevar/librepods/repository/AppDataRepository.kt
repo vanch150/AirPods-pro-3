@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,15 +115,13 @@ class AppDataRepository(
 
     fun updateSettings(
         transform: (AppSettingsEntity) -> AppSettingsEntity
-    ) {
-        scope.launch {
-            initialized.await()
-            settingsMutex.withLock {
-                val newSettings = transform(_settings.value)
-                _settings.value = newSettings
-                saveBootstrapSettings(newSettings)
-                settingsDao.upsert(newSettings)
-            }
+    ): Job = scope.launch {
+        initialized.await()
+        settingsMutex.withLock {
+            val newSettings = transform(_settings.value)
+            _settings.value = newSettings
+            saveBootstrapSettings(newSettings)
+            settingsDao.upsert(newSettings)
         }
     }
 
@@ -140,7 +139,8 @@ class AppDataRepository(
         }
     }
 
-    fun resetAppSettings() {
-        updateSettings { AppSettingsEntity() }
+    /** Returns once the defaults are saved. */
+    suspend fun resetAppSettings() {
+        updateSettings { AppSettingsEntity() }.join()
     }
 }

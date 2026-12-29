@@ -18,16 +18,14 @@
 
 package me.kavishdevar.librepods.services
 
-import android.content.Intent
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
+import me.kavishdevar.librepods.pixel.PanelTileAction
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
-import me.kavishdevar.librepods.presentation.activities.QuickSettingsDialogActivity
 import me.kavishdevar.librepods.services.qs.ReactiveAirPodsTileService
-import me.kavishdevar.librepods.services.qs.launchActivityUnlocking
 
 /**
  * Primary dynamic Quick Settings tile ("Режимы AirPods").
@@ -41,18 +39,13 @@ class AirPodsQSService : ReactiveAirPodsTileService() {
         val device = AirPodsRuntimeHub.primaryAppleDevice()
         val connected = device?.connectionState?.value == ConnectionState.CONNECTED
 
-        if (config.qsPanelTileOpensSheet || !connected) {
-            launchQuickControlSheet()
-        } else {
-            AirPodsRuntimeHub.cycleListeningMode(this, device.macAddress)
+        when {
+            config.effectivePanelTileAction == PanelTileAction.PANEL -> showPanel()
+            !connected -> AirPodsRuntimeHub.connectOrTakeover(this, device?.macAddress)
+            config.effectivePanelTileAction == PanelTileAction.SWAP ->
+                AirPodsRuntimeHub.swapListeningMode(this, device.macAddress)
+            else -> AirPodsRuntimeHub.cycleListeningMode(this, device.macAddress)
         }
-    }
-
-    private fun launchQuickControlSheet() {
-        val intent = Intent(this, QuickSettingsDialogActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
-        launchActivityUnlocking(1001, intent)
     }
 
     override fun updateTile() {

@@ -85,6 +85,14 @@ class BLEManager(
         private const val MAX_REJECTED_MACS = 512
         private const val MAX_RPAS_PER_DEVICE = 8
 
+        // Not instance properties: the checker started in init could read them before they are set, and with
+        // a zero delay it would never stop spinning.
+        // How recent a packet must be to act on it: lid state, automatic takeover
+        private val timeoutDuration = 5.seconds
+
+        // Android batches scan results with the screen off, so gaps over 5 s are normal while the AirPods are still here
+        private val availabilityTimeout = 12.seconds
+
         @SuppressLint("GetInstance")
         private val aesCipher = ThreadLocal.withInitial {
             Cipher.getInstance("AES/ECB/NoPadding")
@@ -137,8 +145,6 @@ class BLEManager(
         startTimeoutChecker()
     }
 
-    private val timeoutDuration = 5.seconds
-
     private fun startTimeoutChecker() {
         connectionTimeoutJob?.cancel()
         connectionTimeoutJob = scope.launch {
@@ -154,7 +160,13 @@ class BLEManager(
                                 if (device.state.value.caseLidOpen) {
                                     device.updateState { it.copy(caseLidOpen = false) }
                                 }
-                                if (device.compareAndSetConnectionState(ConnectionState.AVAILABLE, ConnectionState.DISCONNECTED)) {
+                                val silent = nowElapsed - lastSeen > availabilityTimeout.inWholeMilliseconds
+                                if (silent) {
+                                    device.caseLid.onSilence(device.state.value.componentState.any { it.status == ComponentStatus.IN_CASE })
+                                }
+                                if (silent &&
+                                    device.compareAndSetConnectionState(ConnectionState.AVAILABLE, ConnectionState.DISCONNECTED)
+                                ) {
                                     Log.i(
                                         TAG,
                                         "Device ${device.macAddress.toRedactedString()} timed out (no packets received). setting to DISCONNECTED"
@@ -618,6 +630,8 @@ class BLEManager(
             val primaryChanged = previousState.primaryComponent != newPrimary && !anyBudChargingInCase
             val stateChanged = previousState.state != state
             val lidChanged = previousState.caseLidOpen != lidOpen
+            val caseOpened = device.caseLid.onAdvert(lidClosed = ((lid shr 3) and 0x01) == 1, budInCase = anyBudChargingInCase)
+            if (caseOpened) Log.i(TAG, "The case was opened")
 
             if (device.metadata.value.color != color) {
                 device.updateMetadata {
@@ -644,13 +658,14 @@ class BLEManager(
             val componentChanged = newComponentState != null && previousState.componentState != newComponentState
 
             // Batch all real changes into ONE StateFlow emission (zero churn on identical BLE packets!)
-            if (batteryChanged || primaryChanged || stateChanged || lidChanged || componentChanged) {
+            if (batteryChanged || primaryChanged || stateChanged || lidChanged || componentChanged || caseOpened) {
                 device.updateState { appleState ->
                     appleState.copy(
                         battery = if (batteryChanged) mergeBattery(appleState, updates) else appleState.battery,
                         primaryComponent = if (primaryChanged) newPrimary else appleState.primaryComponent,
                         state = if (stateChanged) state else appleState.state,
                         caseLidOpen = if (lidChanged) lidOpen else appleState.caseLidOpen,
+                        caseOpenings = if (caseOpened) appleState.caseOpenings + 1 else appleState.caseOpenings,
                         // Once the AACP session is live, ear state comes only from it
                         componentState = if (componentChanged && !appleState.hasReceivedAacpPacket) newComponentState else appleState.componentState
                     )
@@ -772,6 +787,12 @@ class BLEManager(
         }
     }
 
+    /** True if the device has been heard within the last few seconds. */
+    fun isNearby(macAddress: MacAddress): Boolean {
+        val lastSeen = lastSeenMap[macAddress] ?: return false
+        return SystemClock.elapsedRealtime() - lastSeen <= timeoutDuration.inWholeMilliseconds
+    }
+
     fun getCandidateDevicesForProxConnect(): List<Pair<AppleDevice, AccessoryState>> {
         val now = SystemClock.elapsedRealtime()
         return getDevices().values
@@ -785,7 +806,7 @@ class BLEManager(
                     device.connectionState.value != ConnectionState.CONNECTING
                 val hasBudInEar = device.state.value.componentState.any { it.status == ComponentStatus.IN_EAR }
 
-                if (isFresh && isNotConnectedLocally && hasBudInEar) {
+                if (isFresh && isNotConnectedLocally && hasBudInEar && !device.autoConnectPaused) {
                     device to accState
                 } else {
                     null

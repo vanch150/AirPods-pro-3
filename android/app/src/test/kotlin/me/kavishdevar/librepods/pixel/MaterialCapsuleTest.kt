@@ -71,13 +71,25 @@ class MaterialCapsuleTest {
     }
 
     @Serializable
-    private data class OldIslandSettings(val enableExpanded: Boolean, val offsetY: Float)
+    private sealed interface OldColor {
+        @Serializable
+        data class Default(val overlayType: String) : OldColor
+    }
+
+    /** With the sizes and colours that can no longer be set. */
+    @Serializable
+    private data class OldIslandSettings(
+        val enableExpanded: Boolean,
+        val offsetY: Float,
+        val expandedBackgroundColor: OldColor,
+        val showListeningModeControl: Boolean
+    )
 
     @Test
     fun `island settings saved by an older version survive the update`() {
-        val bytes = Converters.cbor.encodeToByteArray(OldIslandSettings(enableExpanded = false, offsetY = 40f))
+        val bytes = Converters.cbor.encodeToByteArray(OldIslandSettings(false, 40f, OldColor.Default("Island"), true))
         assertEquals(
-            IslandSettings(enableExpanded = false, offsetY = 40f),
+            IslandSettings(enableExpanded = false, showListeningModeControl = true),
             Converters.cbor.decodeFromByteArray<IslandSettings>(bytes)
         )
     }

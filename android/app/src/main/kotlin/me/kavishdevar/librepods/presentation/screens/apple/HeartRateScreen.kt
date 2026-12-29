@@ -27,8 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalIconToggleButton
-import androidx.compose.material3.FilterChip
+import me.kavishdevar.librepods.presentation.components.material.FilledTonalIconToggleButton
+import me.kavishdevar.librepods.presentation.components.material.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
@@ -58,11 +58,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateRecord
 import com.google.accompanist.permissions.isGranted
@@ -129,6 +131,9 @@ fun HeartRateScreen(
     val state = uiState.state
     val settings = uiState.settings
     val scrollState = rememberScrollState()
+
+    val context = LocalContext.current
+    val healthConnect = remember { HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE }
 
     var selectedRange by remember { mutableStateOf(HrRangeOption.ONE_HOUR) }
 
@@ -311,11 +316,15 @@ fun HeartRateScreen(
                 alertThreshold = settings.hrmAlertThreshold
             )
 
-            AnimatedVisibility(visible = !healthPermissions.status.isGranted) {
+            if (healthConnect) {
+                val granted = healthPermissions.status.isGranted
                 StyledListItem(
-                    contentText = stringResource(R.string.permission_healthconnect),
-                    onClick = { healthPermissions.launchPermissionRequest() },
-                    supportingText = stringResource(R.string.permission_description_healthconnect),
+                    contentText = stringResource(if (granted) R.string.health_connect_on else R.string.permission_healthconnect),
+                    onClick = {
+                        if (granted) context.startActivity(HealthConnectClient.getHealthConnectManageDataIntent(context))
+                        else healthPermissions.launchPermissionRequest()
+                    },
+                    supportingText = stringResource(if (granted) R.string.health_connect_on_desc else R.string.permission_description_healthconnect),
                     leadingContent = {
                         val softBurstShape = MaterialShapes.SoftBurst.normalized().toShape()
                         Box(

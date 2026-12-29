@@ -55,9 +55,6 @@ sealed interface Screen: NavKey {
         override val macAddress: MacAddress
     ): DeviceScreen
 
-//    @Serializable
-//    data object CameraControl: Screen
-
     @Serializable
     data object OpenSourceLicenses: Screen
 
@@ -84,6 +81,9 @@ sealed interface Screen: NavKey {
 
     @Serializable
     data object QuickSettingsConfig: Screen
+
+    @Serializable
+    data object Widgets: Screen
 
     @Serializable
     data class Equalizer(
@@ -137,19 +137,7 @@ sealed interface Screen: NavKey {
     data object AppAppearance: Screen
 
     @Serializable
-    data object IslandSettings: Screen
-
-    @Serializable
-    data object IslandCompactCustomize: Screen
-
-    @Serializable
-    data object IslandCompactSizeAndPosition: Screen
-
-    @Serializable
-    data object IslandExpandedCustomize: Screen
-
-    @Serializable
-    data object IslandExpandedSizeAndPosition: Screen
+    data object Popups: Screen
 
     @Serializable
     data object AppColorSettings: Screen
@@ -157,16 +145,6 @@ sealed interface Screen: NavKey {
     @Serializable
     data object HazeSettings: Screen
 
-    @Serializable
-    data object ProxCardSizeAndPosition: Screen
-
-    @Serializable
-    data object ProxCardCustomize: Screen
-
-    @Serializable
-    data class OverlaySettings(
-        override val macAddress: MacAddress
-    ): DeviceScreen
     @Serializable
     data class ProxConnectSettings(
         override val macAddress: MacAddress

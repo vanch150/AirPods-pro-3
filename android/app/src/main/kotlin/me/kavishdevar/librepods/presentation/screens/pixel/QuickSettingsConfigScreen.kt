@@ -1,11 +1,13 @@
 package me.kavishdevar.librepods.presentation.screens.pixel
 
 import android.app.StatusBarManager
-import android.appwidget.AppWidgetManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,9 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import me.kavishdevar.librepods.presentation.components.material.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import me.kavishdevar.librepods.presentation.components.material.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,8 +43,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.pixel.PanelTileAction
 import me.kavishdevar.librepods.pixel.PixelPrefsRepository
 import me.kavishdevar.librepods.presentation.activities.QuickSettingsDialogActivity
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
@@ -51,15 +56,19 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffol
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
-import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
+import me.kavishdevar.librepods.presentation.widgets.WidgetUpdater
 import me.kavishdevar.librepods.services.AirPodsQSService
+import me.kavishdevar.librepods.services.bluetooth.BluetoothPageInstaller
 import me.kavishdevar.librepods.services.qs.AirPodsBatteryTileService
 import me.kavishdevar.librepods.services.qs.AirPodsConversationTileService
 import me.kavishdevar.librepods.services.qs.AirPodsCycleModeTileService
+import me.kavishdevar.librepods.services.qs.AirPodsEarDetectionTileService
 import me.kavishdevar.librepods.services.qs.AirPodsFindTileService
 import me.kavishdevar.librepods.services.qs.AirPodsHearingProtectionTileService
+import me.kavishdevar.librepods.services.qs.AirPodsHeartRateTileService
+import me.kavishdevar.librepods.services.qs.AirPodsPresetTileService
+import me.kavishdevar.librepods.services.qs.AirPodsSwapModeTileService
 import me.kavishdevar.librepods.services.qs.AirPodsTakeoverTileService
-import kotlin.math.roundToInt
 
 private data class TileDescriptor(
     val serviceClass: Class<*>,
@@ -76,11 +85,6 @@ fun QuickSettingsConfigScreen(
     val pixelPrefs = remember { PixelPrefsRepository.getInstance(context) }
     val config by pixelPrefs.config.collectAsState()
     val scrollState = rememberScrollState()
-
-    val legacyPrefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    var showPhoneBatteryWidget by remember {
-        mutableFloatStateOf(if (legacyPrefs.getBoolean("show_phone_battery_in_widget", false)) 1f else 0f)
-    }
 
     val tileCatalog = remember {
         listOf(
@@ -125,6 +129,30 @@ fun QuickSettingsConfigScreen(
                 iconRes = R.drawable.ic_qs_find_radar,
                 titleRes = R.string.qs_tile_find_label,
                 descRes = R.string.qs_catalog_find_desc
+            ),
+            TileDescriptor(
+                serviceClass = AirPodsSwapModeTileService::class.java,
+                iconRes = R.drawable.ic_qs_transparency,
+                titleRes = R.string.qs_tile_swap_label,
+                descRes = R.string.qs_catalog_swap_desc
+            ),
+            TileDescriptor(
+                serviceClass = AirPodsPresetTileService::class.java,
+                iconRes = R.drawable.ic_preset_focus,
+                titleRes = R.string.qs_tile_preset_label,
+                descRes = R.string.qs_catalog_preset_desc
+            ),
+            TileDescriptor(
+                serviceClass = AirPodsEarDetectionTileService::class.java,
+                iconRes = R.drawable.ic_w_ear,
+                titleRes = R.string.qs_tile_ear_label,
+                descRes = R.string.qs_catalog_ear_desc
+            ),
+            TileDescriptor(
+                serviceClass = AirPodsHeartRateTileService::class.java,
+                iconRes = R.drawable.ic_w_heart,
+                titleRes = R.string.qs_tile_heart_label,
+                descRes = R.string.qs_catalog_heart_desc
             )
         )
     }
@@ -155,19 +183,44 @@ fun QuickSettingsConfigScreen(
                 Text(stringResource(R.string.qs_preview_sheet_button))
             }
 
+            StyledList(
+                title = stringResource(R.string.qs_tile_action_title),
+                description = stringResource(R.string.qs_tile_hold_hint)
+            ) {
+                listOf(
+                    Triple(PanelTileAction.CYCLE, R.string.qs_tile_action_cycle, R.string.qs_tile_action_cycle_desc),
+                    Triple(PanelTileAction.SWAP, R.string.qs_tile_action_swap, R.string.qs_tile_action_swap_desc),
+                    Triple(PanelTileAction.PANEL, R.string.qs_tile_action_panel, R.string.qs_tile_action_panel_desc)
+                ).forEach { (action, title, description) ->
+                    styledListItem(
+                        contentText = stringResource(title),
+                        supportingText = stringResource(description),
+                        orientation = StyledListItemOrientation.Vertical,
+                        selected = config.effectivePanelTileAction == action,
+                        onClick = { pixelPrefs.update { it.copy(panelTileAction = action) } }
+                    )
+                }
+            }
+
+            StyledList(title = stringResource(R.string.qs_sheet_section)) {
+                styledToggle(
+                    label = stringResource(R.string.qs_sheet_presets),
+                    description = stringResource(R.string.qs_sheet_presets_desc),
+                    checked = config.panelPresets,
+                    onCheckedChange = { enabled -> pixelPrefs.update { it.copy(panelPresets = enabled) } }
+                )
+                styledToggle(
+                    label = stringResource(R.string.qs_sheet_toggles),
+                    description = stringResource(R.string.qs_sheet_toggles_desc),
+                    checked = config.panelToggles,
+                    onCheckedChange = { enabled -> pixelPrefs.update { it.copy(panelToggles = enabled) } }
+                )
+            }
+
             // Behavior & Shade Notification Settings
             StyledList(
                 title = stringResource(R.string.qs_behavior_section)
             ) {
-                styledToggle(
-                    label = stringResource(R.string.open_dialog_for_controlling),
-                    description = stringResource(R.string.open_dialog_for_controlling_description),
-                    checked = config.qsPanelTileOpensSheet,
-                    onCheckedChange = { enabled ->
-                        pixelPrefs.update { it.copy(qsPanelTileOpensSheet = enabled) }
-                    }
-                )
-
                 styledToggle(
                     label = stringResource(R.string.qs_show_battery_subtitle),
                     description = stringResource(R.string.qs_show_battery_subtitle_desc),
@@ -180,10 +233,8 @@ fun QuickSettingsConfigScreen(
                 styledToggle(
                     label = stringResource(R.string.qs_shade_notification_toggle),
                     description = stringResource(R.string.qs_shade_notification_desc),
-                    checked = config.shadeNotificationEnabled,
-                    onCheckedChange = { enabled ->
-                        pixelPrefs.update { it.copy(shadeNotificationEnabled = enabled) }
-                    }
+                    checked = config.notificationPanel,
+                    onCheckedChange = { enabled -> pixelPrefs.update { it.copy(notificationPanel = enabled) } }
                 )
 
                 styledToggle(
@@ -192,19 +243,6 @@ fun QuickSettingsConfigScreen(
                     checked = config.lowBatteryAlertEnabled,
                     onCheckedChange = { enabled ->
                         pixelPrefs.update { it.copy(lowBatteryAlertEnabled = enabled) }
-                    }
-                )
-
-                styledToggle(
-                    label = stringResource(R.string.show_phone_battery_in_widget),
-                    description = stringResource(R.string.show_phone_battery_in_widget_description),
-                    checked = showPhoneBatteryWidget > 0.5f,
-                    onCheckedChange = { enabled ->
-                        showPhoneBatteryWidget = if (enabled) 1f else 0f
-                        legacyPrefs.edit().putBoolean("show_phone_battery_in_widget", enabled).apply()
-                        val appWidgetManager = AppWidgetManager.getInstance(context)
-                        val ids = appWidgetManager.getAppWidgetIds(ComponentName(context, BatteryWidget::class.java))
-                        BatteryWidget.updateAll(context, appWidgetManager, ids)
                     }
                 )
             }
@@ -275,9 +313,32 @@ fun QuickSettingsConfigScreen(
                 }
             }
 
+            StyledList(
+                title = stringResource(R.string.bt_page_title),
+                description = stringResource(R.string.bt_page_desc)
+            ) {
+                styledListItem(
+                    contentText = stringResource(R.string.bt_page_copy),
+                    supportingText = stringResource(R.string.bt_page_copy_desc),
+                    orientation = StyledListItemOrientation.Vertical,
+                    onClick = { copyBluetoothPageCommand(context) }
+                )
+            }
+
             Spacer(modifier = Modifier.height(bottomPadding))
         }
     }
+}
+
+private fun copyBluetoothPageCommand(context: Context) {
+    val copied = try {
+        val clip = ClipData.newPlainText("adb", BluetoothPageInstaller.command(context))
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip) != null
+    } catch (e: IOException) {
+        Log.w("QuickSettingsConfig", "Unable to write the script", e)
+        false
+    }
+    if (!copied) Toast.makeText(context, R.string.bt_page_copy_failed, Toast.LENGTH_SHORT).show()
 }
 
 private fun requestPinTile(

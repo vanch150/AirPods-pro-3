@@ -37,9 +37,11 @@ class RecordingRepository(
         recordingsDir
             .listFiles { f -> f.extension == "wav" }
             ?.sortedByDescending(File::lastModified)
-            ?.map {
+            ?.mapNotNull {
+                // The folder is reachable over USB, so any other .wav may turn up here
+                val uuid = Uuid.parseOrNull(it.name.substringBefore("_")) ?: return@mapNotNull null
                 Recording(
-                    uuid = Uuid.parse(it.name.split("_")[0]),
+                    uuid = uuid,
                     file = it,
                     createdAt = Instant.fromEpochMilliseconds(it.lastModified())
                 )

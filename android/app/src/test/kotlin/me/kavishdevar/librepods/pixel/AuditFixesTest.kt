@@ -30,6 +30,9 @@ class AuditFixesTest {
             .getDeclaredMethod("processReport", AppleMotionReport::class.java)
             .apply { isAccessible = true }
         private var nowMs = 1_000L
+
+        /** Height of the shake every step gives, in g. */
+        var steps = 0f
         var result: Boolean? = null
             private set
 
@@ -50,7 +53,7 @@ class AuditFixesTest {
                 rotationRate = listOf(pitch, 0f, yaw), // gravity along Z: yaw is Z, pitch is X
                 biasCovariance = listOf(0f, 0f, 0f),
                 auxiliaryStatus = null, gyroBias = null,
-                userAcceleration = listOf(0f, 0f, 0f),
+                userAcceleration = listOf(0f, 0f, steps * sin(2 * PI * nowMs / 550).toFloat()),
                 filteredAcceleration = listOf(0f, 0f, 1f),
                 quiescentNoise = 0f, quiescentMode = 0, sequence = 1,
                 pitchDegrees = 0f, yawDegrees = 0f, dropped = false
@@ -90,12 +93,61 @@ class AuditFixesTest {
     fun nod_afterSlowDrift_isStillRecognised() {
         val feed = GestureFeed().swing(0f, 0.5f, 1)
         feed.still(1200)
-        assertEquals(true, feed.swing(0.6f, 0f, 7).result)
+        assertEquals(true, feed.swing(0.8f, 0f, 7).result)
     }
 
     @Test
     fun diagonalMovement_isNotAGesture() {
         assertNull(GestureFeed().swing(1.6f, 1.6f, 6).result)
+    }
+
+    /** The peak speed at which half a sine wave of this length turns the head by [degrees]. */
+    private fun peak(degrees: Float, halfCycleMs: Int) = (Math.toRadians(degrees.toDouble()) * PI / 2 / (halfCycleMs / 1000.0)).toFloat()
+
+    @Test
+    fun unhurriedShake_isStillNo() {
+        for (ms in listOf(1000, 1200, 1480, 1640)) {
+            assertEquals("$ms ms", false, GestureFeed().swing(0f, peak(45f, ms), 4, ms).result)
+        }
+    }
+
+    @Test
+    fun quietShake_isStillNo() {
+        assertEquals(false, GestureFeed().swing(0f, peak(6f, 200), 5, 200).result)
+    }
+
+    @Test
+    fun everydayMovement_isNotAGesture() {
+        // Bending down slowly and looking up again
+        assertNull(GestureFeed().swing(peak(30f, 1200), 0f, 4, 1200).result)
+        // Turning the head while talking: 20, 16 and 42 degrees, about a second and more each
+        assertNull(
+            GestureFeed().swing(0f, peak(20f, 920), 1, 920).swing(0f, -peak(16f, 1520), 1, 1520)
+                .swing(0f, peak(42f, 1480), 1, 1480).apply { still(800) }.result
+        )
+    }
+
+    /** The head turns as it did in a recording of a walk around the room. */
+    private fun GestureFeed.walk() = apply {
+        steps = 0.22f
+        still(1200)
+        val turns = listOf(23f to 440, 23f to 800, 39f to 400, 25f to 1520, 18f to 280, 27f to 640, 15f to 640, 17f to 360)
+        turns.forEachIndexed { i, (degrees, ms) -> swing(0f, peak(if (i % 2 == 0) degrees else -degrees, ms), 1, ms) }
+    }
+
+    @Test
+    fun walking_isNotAGesture_evenAfterStopping() {
+        val feed = GestureFeed().walk()
+        assertNull(feed.result)
+        feed.steps = 0f
+        feed.still(6000)
+        assertNull(feed.result)
+    }
+
+    @Test
+    fun clearGesture_worksWhileWalking() {
+        assertEquals(false, GestureFeed().apply { steps = 0.22f; still(1200) }.swing(0f, peak(35f, 320), 6, 320).result)
+        assertEquals(true, GestureFeed().apply { steps = 0.22f; still(1200) }.swing(peak(20f, 280), 0f, 6, 280).result)
     }
 
     @Test

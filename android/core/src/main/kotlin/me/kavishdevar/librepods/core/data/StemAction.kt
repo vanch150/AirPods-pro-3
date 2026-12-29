@@ -48,11 +48,5 @@ enum class StemAction {
         fun fromString(action: String): StemAction? {
             return entries.find { it.name == action }
         }
-        val defaultActions: Map<StemPressType, StemAction> = mapOf(
-            StemPressType.SINGLE_PRESS to PLAY_PAUSE,
-            StemPressType.DOUBLE_PRESS to NEXT_TRACK,
-            StemPressType.TRIPLE_PRESS to PREVIOUS_TRACK,
-            StemPressType.LONG_PRESS to CYCLE_listening_mode_MODES,
-        )
     }
 }

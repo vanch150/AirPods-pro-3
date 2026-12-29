@@ -187,20 +187,6 @@ fun RecordingScreen(
 
                         Spacer(Modifier.height(24.dp))
 
-//                        todo: duration is wrong, don't do +30ms
-//                        Text(
-//                            text = buildString {
-//                                val total = state.microphoneState.durationMs
-//
-//                                append((total / 60000).toString().padStart(2, '0'))
-//                                append(':')
-//
-//                                append(((total / 1000) % 60).toString().padStart(2, '0'))
-//                            },
-//                            modifier = Modifier.fillMaxWidth(),
-//                            textAlign = TextAlign.Center,
-//                            style = MaterialTheme.typography.displaySmall
-//                        )
                     }
                 } else {
                     val scrollState = rememberScrollState()

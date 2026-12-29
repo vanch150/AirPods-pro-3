@@ -15,25 +15,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.tooling.preview.AndroidUiModes.UI_MODE_NIGHT_YES
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.Wallpapers.GREEN_DOMINATED_EXAMPLE
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.data.app.ColorStyle
-import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
-import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.design.sectionHeader
 
+/**
+ * Inline on purpose: otherwise a change inside [content] runs only the content again, its rows are added to a list
+ * that is already on the screen, and a row that should appear, change or go away does not.
+ */
 @Composable
-fun StyledList(
+inline fun StyledList(
     modifier: Modifier = Modifier,
     scrollEnabled: Boolean = false,
     title: String? = null,
@@ -46,7 +43,19 @@ fun StyledList(
     key(key) {
         scope.content()
     }
+    StyledListFrame(scope, modifier, scrollEnabled, title, description, surfaceColor)
+}
 
+@PublishedApi
+@Composable
+internal fun StyledListFrame(
+    scope: StyledListScope,
+    modifier: Modifier,
+    scrollEnabled: Boolean,
+    title: String?,
+    description: String?,
+    surfaceColor: Color
+) {
     val design = LocalDesign.current
     val m3eEnabled = design.system == DesignSystem.Material
 
@@ -119,45 +128,5 @@ class StyledListScope {
         content: @Composable (index: Int, count: Int) -> Unit
     ) {
         items += content
-    }
-}
-
-@Preview(showBackground = true, wallpaper = GREEN_DOMINATED_EXAMPLE, uiMode = UI_MODE_NIGHT_YES)
-@Composable
-fun StyledListDemo() {
-    LibrePodsTheme(
-        design = Design(
-            system = DesignSystem.Apple
-        ),
-        darkTheme = false
-    ) {
-        StyledScaffold(
-            title = "StyledListTest",
-            navigateBack = null
-        ) { topPadding, bottomPadding ->
-            Column (
-                modifier = Modifier.padding(horizontal = 12.dp)
-            ) {
-                Spacer(modifier = Modifier.height(topPadding))
-                StyledList(
-                    title = "hello"
-                ) {
-                    for (i in 0..2) {
-                        styledListItem(
-                            contentText = i.toString(),
-                            onClick = {}
-                        )
-                    }
-                    val checked = remember { mutableStateOf(false) }
-                    styledToggle(
-                        label = "Test",
-                        description = "Lorem ipsum dolor sit amet, consectetur adipiscing elit mollit anim id est laborum.",
-                        checked = checked.value,
-                        onCheckedChange = { checked.value = it },
-                    )
-                }
-                Spacer(modifier = Modifier.height(bottomPadding))
-            }
-        }
     }
 }

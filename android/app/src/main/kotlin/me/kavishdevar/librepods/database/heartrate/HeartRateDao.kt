@@ -11,6 +11,9 @@ interface HeartRateDao {
     @Insert
     suspend fun insert(sample: HeartRateSampleEntity)
 
+    @Query("SELECT * FROM HeartRateSampleEntity ORDER BY timestamp DESC LIMIT 1")
+    suspend fun latest(): HeartRateSampleEntity?
+
     @Query("""
         SELECT * FROM HeartRateSampleEntity
         WHERE timestamp >= :start

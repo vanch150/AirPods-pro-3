@@ -30,7 +30,6 @@ import me.kavishdevar.librepods.presentation.screens.apple.HearingProtectionScre
 import me.kavishdevar.librepods.presentation.screens.apple.HeartRateRoute
 import me.kavishdevar.librepods.presentation.screens.apple.LongPress
 import me.kavishdevar.librepods.presentation.screens.apple.MicrophoneSettingsRoute
-import me.kavishdevar.librepods.presentation.screens.apple.OverlaySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.ProxConnectSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.RecordingScreenRoute
 import me.kavishdevar.librepods.presentation.screens.apple.RenameScreen
@@ -41,19 +40,14 @@ import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
 import me.kavishdevar.librepods.presentation.screens.pixel.AutomationsScreen
 import me.kavishdevar.librepods.presentation.screens.pixel.FindAirPodsScreen
 import me.kavishdevar.librepods.presentation.screens.pixel.QuickSettingsConfigScreen
+import me.kavishdevar.librepods.presentation.screens.pixel.WidgetsScreen
 import me.kavishdevar.librepods.presentation.screens.settings.AppAccessibilitySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.AppSettingsScreen
+import me.kavishdevar.librepods.presentation.screens.settings.PopupSettingsScreen
 import me.kavishdevar.librepods.presentation.screens.settings.BLESettingsScreenRoute
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.AppAppearanceSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.AppColorSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.HazeSettingsRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandCompactCustomizeRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandCompactSizeAndPositionRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandExpandedCustomizeRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandExpandedSizeAndPositionRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandSettingsRoute
-import me.kavishdevar.librepods.presentation.screens.settings.proxcard.ProximityCardCustomizeRoute
-import me.kavishdevar.librepods.presentation.screens.settings.proxcard.ProximityCardSizeAndPositionRoute
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 import me.kavishdevar.librepods.repository.AppDataRepository
@@ -127,7 +121,8 @@ fun RenderScreenContent(
                 },
                 navigateToFindAirPods = { navigate(Screen.FindAirPods) },
                 navigateToAutomations = { navigate(Screen.Automations) },
-                navigateToQuickSettings = { navigate(Screen.QuickSettingsConfig) }
+                navigateToQuickSettings = { navigate(Screen.QuickSettingsConfig) },
+                navigateToWidgets = { navigate(Screen.Widgets) }
             )
         }
 
@@ -159,7 +154,7 @@ fun RenderScreenContent(
                 navigateToRecordingScreen = { navigate(Screen.Recording(screen.macAddress)) },
                 navigateToHeartRateScreen = { navigate(Screen.HeartRate(screen.macAddress)) },
                 navigateToDebugScreen = { navigate(Screen.Debug(screen.macAddress)) },
-                navigateToOverlaySettings = { navigate(Screen.AppSettings) },
+                navigateToOverlaySettings = { navigate(Screen.Popups) },
                 navigateToProxConnectSettings = { navigate(Screen.ProxConnectSettings(screen.macAddress)) }
             )
         }
@@ -194,9 +189,7 @@ fun RenderScreenContent(
                 navigateToBleSettingsScreen = { navigate(Screen.BLESettings) },
                 navigateToAppAppearanceScreen = { navigate(Screen.AppAppearance) },
                 navigateToAppAccessibilityScreen = { navigate(Screen.AppAccessibilitySettings) },
-                navigateToIslandSettingsScreen = { navigate(Screen.IslandSettings) },
-                navigateToProxCardSizeAndPosition = { navigate(Screen.ProxCardSizeAndPosition) },
-                navigateToProxCardCustomize = { navigate(Screen.ProxCardCustomize) }
+                navigateToPopups = { navigate(Screen.Popups) }
             )
         }
 
@@ -323,6 +316,10 @@ fun RenderScreenContent(
 
         Screen.QuickSettingsConfig -> {
             QuickSettingsConfigScreen(navigateBack = navigateBack)
+        }
+
+        Screen.Widgets -> {
+            WidgetsScreen(navigateBack = navigateBack)
         }
 
         is Screen.Equalizer -> {
@@ -474,64 +471,11 @@ fun RenderScreenContent(
             )
         }
 
-        Screen.IslandSettings -> {
+        Screen.Popups -> {
             val factory = viewModelFactory {
                 initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
             }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandSettingsRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack,
-
-                navigateToExpandedSizeAndPosition = { navigate(Screen.IslandExpandedSizeAndPosition) },
-                navigateToCompactSizeAndPosition = { navigate(Screen.IslandCompactSizeAndPosition) },
-                navigateToExpandedCustomize = { navigate(Screen.IslandExpandedCustomize) },
-                navigateToCompactCustomize = { navigate(Screen.IslandCompactCustomize) }
-            )
-        }
-
-        Screen.IslandCompactCustomize -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandCompactCustomizeRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandCompactSizeAndPosition -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandCompactSizeAndPositionRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandExpandedSizeAndPosition -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandExpandedSizeAndPositionRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandExpandedCustomize -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandExpandedCustomizeRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
+            PopupSettingsScreen(viewModel = viewModel(factory = factory), navigateBack = navigateBack)
         }
 
         Screen.AppColorSettings -> {
@@ -553,42 +497,6 @@ fun RenderScreenContent(
             HazeSettingsRoute(
                 viewModel = appSettingsViewModel,
                 navigateBack = navigateBack
-            )
-        }
-
-        Screen.ProxCardSizeAndPosition -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            ProximityCardSizeAndPositionRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.ProxCardCustomize -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            ProximityCardCustomizeRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        is Screen.OverlaySettings -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
-            OverlaySettingsRoute(
-                viewModel = appleViewModel,
-                navigateBack = navigateBack,
-                navigateToAppSettings = { navigate(Screen.AppSettings) }
             )
         }
 

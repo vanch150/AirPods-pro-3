@@ -22,14 +22,15 @@ package me.kavishdevar.librepods.presentation.activities
 import android.Manifest
 import android.app.Activity
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.IBinder
+import android.service.quicksettings.TileService
 import android.util.Log
 import android.view.Display
 import androidx.activity.ComponentActivity
@@ -46,18 +47,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.data.app.Design
+import me.kavishdevar.librepods.data.app.LibrePodsIntents
+import me.kavishdevar.librepods.pixel.AirPodsRuntimeHub
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.services.LibrePodsService
+import me.kavishdevar.librepods.services.qs.AirPodsFindTileService
+import me.kavishdevar.librepods.services.qs.AirPodsHeartRateTileService
+import me.kavishdevar.librepods.services.qs.AirPodsPresetTileService
 import me.kavishdevar.librepods.utils.XposedState
 
 class MainActivity: ComponentActivity() {
@@ -74,10 +81,19 @@ class MainActivity: ComponentActivity() {
 
     private fun extractRoute(intent: Intent?): String? {
         if (intent == null) return null
-        if (intent.action == android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES) {
-            return me.kavishdevar.librepods.data.app.LibrePodsIntents.Routes.QS_SETTINGS
+        if (intent.action == TileService.ACTION_QS_TILE_PREFERENCES) return routeOfTile(intent)
+        return intent.getStringExtra(LibrePodsIntents.Extras.OPEN_ROUTE)
+    }
+
+    /** A long press opens what the tile is about, the way the Wi-Fi tile opens the Wi-Fi settings. */
+    private fun routeOfTile(intent: Intent): String {
+        val tile = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_COMPONENT_NAME, ComponentName::class.java)
+        return when (tile?.className) {
+            AirPodsHeartRateTileService::class.java.name -> LibrePodsIntents.Routes.HEART_RATE
+            AirPodsFindTileService::class.java.name -> LibrePodsIntents.Routes.FIND_AIRPODS
+            AirPodsPresetTileService::class.java.name -> LibrePodsIntents.Routes.AUTOMATIONS
+            else -> LibrePodsIntents.Routes.AIRPODS
         }
-        return intent.getStringExtra(me.kavishdevar.librepods.data.app.LibrePodsIntents.Extras.OPEN_ROUTE)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -186,8 +202,9 @@ fun Main(
 
     val releaseNotesShown = lastVersionShown == currentVersion
 
+    // The service usually runs already: showing its devices at once saves an empty first screen
     val devicesState = remember(librepodsService.value) {
-        librepodsService.value?.devices ?: MutableStateFlow(emptyMap())
+        librepodsService.value?.devices ?: AirPodsRuntimeHub.devices
     }.collectAsState()
 
     DisposableEffect(onboardingComplete) {

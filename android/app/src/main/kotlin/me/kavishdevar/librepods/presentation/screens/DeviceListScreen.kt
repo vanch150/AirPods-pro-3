@@ -20,7 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.FilledTonalIconButton
+import me.kavishdevar.librepods.presentation.components.material.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
@@ -66,11 +66,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import me.kavishdevar.librepods.presentation.components.material.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
+import me.kavishdevar.librepods.presentation.components.material.FilledTonalButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -109,7 +109,8 @@ fun DeviceListScreen(
     navigateToHeartRateScreen: (MacAddress) -> Unit,
     navigateToFindAirPods: () -> Unit = {},
     navigateToAutomations: () -> Unit = {},
-    navigateToQuickSettings: () -> Unit = {}
+    navigateToQuickSettings: () -> Unit = {},
+    navigateToWidgets: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val design = LocalDesign.current
@@ -502,8 +503,10 @@ fun DeviceListScreen(
                                             onTap = {
                                                 coroutineScope.launch(Dispatchers.IO) {
                                                     when (connectionState) {
-                                                        ConnectionState.CONNECTED -> device.disconnect()
-                                                        ConnectionState.AVAILABLE -> device.connect()
+                                                        ConnectionState.CONNECTED ->
+                                                            (device as? AppleDevice)?.disconnectByUser() ?: device.disconnect()
+                                                        ConnectionState.AVAILABLE,
+                                                        ConnectionState.DISCONNECTED -> device.connect()
                                                         else -> {}
                                                     }
                                                 }
@@ -711,6 +714,20 @@ fun DeviceListScreen(
                         )
                     },
                     onClick = navigateToQuickSettings
+                )
+                styledListItem(
+                    contentText = stringResource(R.string.widgets_title),
+                    supportingText = stringResource(R.string.widgets_home_subtitle),
+                    orientation = StyledListItemOrientation.Vertical,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_w_panel),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    },
+                    onClick = navigateToWidgets
                 )
                 styledListItem(
                     contentText = stringResource(R.string.find_airpods),

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
@@ -125,8 +126,11 @@ class AppSettingsViewModel(
     }
 
     fun resetAppSettings(onComplete: () -> Unit = {}) {
-        appDataRepository.resetAppSettings()
         _showResetDialog.value = false
-        onComplete()
+        viewModelScope.launch {
+            // onComplete restarts the app, so the defaults must be on disk first
+            appDataRepository.resetAppSettings()
+            onComplete()
+        }
     }
 }
