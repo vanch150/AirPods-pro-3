@@ -84,6 +84,11 @@ data class PixelConfig(
     /** The package the stem opens when held, null for the assistant that is set in Android. */
     val assistant: String? = null,
 
+    /** The process behind the page in the Bluetooth menu is started without a computer, see HelperLauncher. */
+    val helperAutoStart: Boolean = false,
+    /** The user has allowed this app to debug the phone, see OwnAdb. */
+    val ownAdb: Boolean = false,
+
     // Smart Presets & App Automations
     val activePresetId: String? = null,
     /** What the user had before a preset changed it, null when none did. */

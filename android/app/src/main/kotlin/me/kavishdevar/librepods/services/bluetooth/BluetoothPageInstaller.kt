@@ -32,7 +32,7 @@ object BluetoothPageInstaller {
     private lateinit var shell: Context
     private var adapter: BluetoothAdapter? = null
 
-    private const val WATCHER = "pixelpods_page"
+    const val WATCHER = "pixelpods_page"
     private val BACKUP = File("/data/local/tmp/pixelpods_bluetooth_page.txt")
 
     // The keys of BluetoothDevice.setMetadata
@@ -41,22 +41,23 @@ object BluetoothPageInstaller {
 
     /** Writes a script the adb shell can read and returns the line to run it. */
     fun command(context: Context): String {
-        val script = File(context.getExternalFilesDir(null), "bluetooth.sh")
-        script.writeText(
-            """
-            export CLASSPATH=$(pm path ${context.packageName} | head -n 1 | cut -d: -f2)
-            page() { app_process / "$@"; }
-            main=${BluetoothPageInstaller::class.java.name}
-            case "${'$'}{1:-on}" in
-              show) page ${'$'}main show ;;
-              off) pkill -f "^$WATCHER"; page ${'$'}main off ;;
-              *) pkill -f "^$WATCHER"; page ${'$'}main on &&
-                 (nohup setsid app_process / --nice-name=$WATCHER ${'$'}main watch </dev/null >/dev/null 2>&1 &) ;;
-            esac
-            """.trimIndent() + "\n"
-        )
-        return "adb shell sh ${script.path.replace("/storage/emulated/0", "/sdcard")}"
+        val file = File(context.getExternalFilesDir(null), "bluetooth.sh")
+        file.writeText(script(context))
+        return "adb shell sh ${file.path.replace("/storage/emulated/0", "/sdcard")}"
     }
+
+    fun script(context: Context): String =
+        """
+        export CLASSPATH=$(pm path ${context.packageName} | head -n 1 | cut -d: -f2)
+        page() { app_process / "$@"; }
+        main=${BluetoothPageInstaller::class.java.name}
+        case "${'$'}{1:-on}" in
+          show) page ${'$'}main show ;;
+          off) pkill -f "^$WATCHER"; page ${'$'}main off ;;
+          *) pkill -f "^$WATCHER"; page ${'$'}main on &&
+             (nohup setsid app_process / --nice-name=$WATCHER ${'$'}main watch </dev/null >/dev/null 2>&1 &) ;;
+        esac
+        """.trimIndent() + "\n"
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -80,10 +81,7 @@ object BluetoothPageInstaller {
                 save(values.keys.associateWith { read(device, it).orEmpty() }, app)
                 values.forEach { (key, value) -> change(device, key, value) }
             }
-            "off" -> {
-                val old = saved()
-                values.keys.forEach { change(device, it, old[it].orEmpty()) }
-            }
+            "off" -> restore(device)
             "watch" -> watch(device, values.getValue(CUSTOM_FIELDS), app)
         }
         values.keys.forEach { println("$it = ${read(device, it)}") }
@@ -106,7 +104,10 @@ object BluetoothPageInstaller {
             .getMethod("addOnMetadataChangedListener", BluetoothDevice::class.java, Executor::class.java, listenerClass)
             .invoke(adapter, device, Executor { it.run() }, listener)
 
-        Thread({ HeadTrackerDevice(shell, app, ::restart).run() }, "head-tracker-link").start()
+        Thread({ HeadTrackerDevice(shell, app, ::restart, turnOff = {
+            restore(device)
+            exitProcess(0)
+        }).run() }, "head-tracker-link").start()
 
         // It may have been replaced before the listener was there
         events.offer(Unit)
@@ -159,6 +160,11 @@ object BluetoothPageInstaller {
     private fun save(values: Map<Int, String>, app: String) {
         if (values.values.any { app in it }) return
         BACKUP.writeText(values.entries.joinToString("\n") { (key, value) -> "$key=$value" })
+    }
+
+    private fun restore(device: BluetoothDevice) {
+        val old = saved()
+        intArrayOf(MAIN_ICON, CUSTOM_FIELDS).forEach { change(device, it, old[it].orEmpty()) }
     }
 
     private fun saved(): Map<Int, String> =

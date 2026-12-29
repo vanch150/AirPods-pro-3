@@ -45,6 +45,7 @@ object HeadTrackerLink {
     const val DETACH = 2
     const val POSE = 3
     const val ASSISTANT = 4
+    const val TURN_OFF = 5
 
     // To the app
     const val WANTED = 1
@@ -65,6 +66,11 @@ object HeadTrackerLink {
         val target = helper.value?.takeIf { it.isBinderAlive } ?: return false
         send(target, ASSISTANT) {}
         return true
+    }
+
+    /** The process gives the page back to the system and ends. */
+    fun turnOff() {
+        helper.value?.let { send(it, TURN_OFF) {} }
     }
 
     /** One for all sessions: Android has to learn that the reference changed between two of them. */

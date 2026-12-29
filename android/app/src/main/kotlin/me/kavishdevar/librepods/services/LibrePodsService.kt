@@ -103,6 +103,7 @@ import me.kavishdevar.librepods.presentation.widgets.WidgetRenderer
 import me.kavishdevar.librepods.presentation.widgets.WidgetSnapshots
 import me.kavishdevar.librepods.presentation.widgets.WidgetUpdater
 import me.kavishdevar.librepods.services.bluetooth.BluetoothPageService
+import me.kavishdevar.librepods.services.bluetooth.HelperLauncher
 import me.kavishdevar.librepods.utils.MediaController
 import me.kavishdevar.librepods.utils.calculateLevel
 
@@ -627,6 +628,7 @@ class LibrePodsService: Service() {
     }
 
     private fun observePixelConfig() {
+        serviceCoroutineScope.launch { HelperLauncher.keepRunning(this@LibrePodsService) }
         serviceCoroutineScope.launch {
             AirPodsRuntimeHub.isChimePlaying.collect { updateWidgets() }
         }
@@ -1073,6 +1075,8 @@ class LibrePodsService: Service() {
                 if (oldAppSettings.bleScanMode != settings.bleScanMode) {
                     bleManager.updateScanMode(settings.bleScanMode)
                 }
+
+                if (settings.islandSettings.showInMaterialCapsule && !oldAppSettings.islandSettings.showInMaterialCapsule) islandWindow.close()
 
                 oldAppSettings = settings
             }

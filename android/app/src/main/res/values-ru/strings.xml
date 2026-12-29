@@ -658,7 +658,7 @@
     <string name="bt_page_title">Страница в меню Bluetooth</string>
     <string name="bt_page_desc">Режимы, заряд и переключатели прямо на странице AirPods в настройках телефона, вместе с их картинкой. Ещё окно Gemini по удержанию ножки, а на AirPods Pro 3 и 3D-звук, который следит за головой. Android 15 и новее.</string>
     <string name="bt_page_copy">Скопировать команду</string>
-    <string name="bt_page_copy_desc">Выполните её на компьютере, к которому телефон подключён с отладкой по USB. После перезагрузки телефона повторите. Чтобы вернуть как было, добавьте в конце off.</string>
+    <string name="bt_page_copy_desc">Запуск вручную, до следующей перезагрузки. Выполните её на компьютере, к которому телефон подключён с отладкой по USB. Чтобы вернуть как было, добавьте в конце off.</string>
     <string name="bt_page_copy_failed">Не удалось подготовить команду</string>
     <string name="bt_page_quieter">Тише</string>
     <string name="bt_page_balanced">Обычно</string>
@@ -742,5 +742,17 @@
     <string name="health_connect_on">Пульс сохраняется в Health Connect</string>
     <string name="health_connect_on_desc">Оттуда его могут брать Google Fit и другие приложения, если вы разрешите. Нажмите, чтобы посмотреть.</string>
     <string name="assistant_gemini_window">Окно выезжает снизу и сразу слушает</string>
-    <string name="assistant_gemini_app">Открывается приложение. Чтобы окно выезжало снизу, выполните команду из «Страница в меню Bluetooth»</string>
+    <string name="assistant_gemini_app">Открывается приложение. Чтобы окно выезжало снизу, включите «Страница в меню Bluetooth» в «Шторка и плитки Pixel»</string>
+    <string name="bt_page_auto">Включать без компьютера</string>
+    <string name="bt_page_auto_desc">Само, в том числе после перезагрузки телефона</string>
+    <string name="bt_page_auto_on">Работает. После перезагрузки телефона включится само, как только появится Wi‑Fi</string>
+    <string name="bt_page_auto_starting">Запускается…</string>
+    <string name="bt_page_auto_wifi">Включится, когда телефон подключится к Wi‑Fi</string>
+    <string name="bt_page_auto_not_allowed">Сначала разрешите запуск, это ниже</string>
+    <string name="bt_page_auto_refused">Разрешение не получено</string>
+    <string name="bt_page_allow">Разрешить запуск без компьютера</string>
+    <string name="bt_page_allow_desc">Нужно один раз. Подключите телефон к компьютеру с отладкой по USB, выполните adb tcpip 5555, нажмите сюда и разрешите отладку, отметив «Всегда». Приложение получит постоянный доступ к отладке этого телефона. Если есть Shizuku, это не обязательно.</string>
+    <string name="bt_page_allow_done">Разрешено, компьютер больше не нужен</string>
+    <string name="bt_page_allow_asking">Ответьте на вопрос Android</string>
+    <string name="bt_page_allow_closed">Сначала выполните на компьютере adb tcpip 5555</string>
 </resources>

@@ -613,7 +613,7 @@
     <string name="bt_page_title">Page in the Bluetooth menu</string>
     <string name="bt_page_desc">Modes, charge and switches right on the page of the AirPods in the phone settings, with their picture. Also the Gemini window when the stem is held, and on AirPods Pro 3 the 3D sound that follows the head. Android 15 and newer.</string>
     <string name="bt_page_copy">Copy the command</string>
-    <string name="bt_page_copy_desc">Run it on a computer with the phone connected over USB debugging, and again after the phone restarts. Add “off” at the end to undo.</string>
+    <string name="bt_page_copy_desc">Starts it by hand, until the phone restarts. Run it on a computer with the phone connected over USB debugging. Add “off” at the end to undo.</string>
     <string name="bt_page_copy_failed">The command could not be prepared</string>
     <string name="bt_page_quieter">Quieter</string>
     <string name="bt_page_balanced">Balanced</string>
@@ -697,5 +697,17 @@
     <string name="health_connect_on">Heart rate is saved to Health Connect</string>
     <string name="health_connect_on_desc">Google Fit and other apps can take it from there if you allow them. Tap to look.</string>
     <string name="assistant_gemini_window">The window comes up from below and listens</string>
-    <string name="assistant_gemini_app">The app opens. To get the window from below, run the command from “Page in the Bluetooth menu”</string>
+    <string name="assistant_gemini_app">The app opens. To get the window from below, turn on “Page in the Bluetooth menu” in the Quick Settings section</string>
+    <string name="bt_page_auto">Turn on without a computer</string>
+    <string name="bt_page_auto_desc">By itself, also after the phone restarts</string>
+    <string name="bt_page_auto_on">Running. After the phone restarts it comes back as soon as there is Wi‑Fi</string>
+    <string name="bt_page_auto_starting">Starting…</string>
+    <string name="bt_page_auto_wifi">Starts when the phone is connected to Wi‑Fi</string>
+    <string name="bt_page_auto_not_allowed">Allow it first, see below</string>
+    <string name="bt_page_auto_refused">Not allowed</string>
+    <string name="bt_page_allow">Allow starting without a computer</string>
+    <string name="bt_page_allow_desc">Needed once. Connect the phone to a computer with USB debugging, run adb tcpip 5555, tap here and allow debugging with “Always”. The app then has lasting access to the debugging of this phone. Not required with Shizuku.</string>
+    <string name="bt_page_allow_done">Allowed, the computer is no longer needed</string>
+    <string name="bt_page_allow_asking">Answer the question of Android</string>
+    <string name="bt_page_allow_closed">First run adb tcpip 5555 on the computer</string>
 </resources>

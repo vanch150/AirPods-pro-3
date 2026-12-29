@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.presentation.components.material.Button
 import androidx.compose.material3.ButtonDefaults
 import me.kavishdevar.librepods.presentation.components.material.FilledTonalButton
@@ -59,6 +61,9 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.widgets.WidgetUpdater
 import me.kavishdevar.librepods.services.AirPodsQSService
 import me.kavishdevar.librepods.services.bluetooth.BluetoothPageInstaller
+import me.kavishdevar.librepods.services.bluetooth.HeadTrackerLink
+import me.kavishdevar.librepods.services.bluetooth.HelperLauncher
+import me.kavishdevar.librepods.services.bluetooth.OwnAdb
 import me.kavishdevar.librepods.services.qs.AirPodsBatteryTileService
 import me.kavishdevar.librepods.services.qs.AirPodsConversationTileService
 import me.kavishdevar.librepods.services.qs.AirPodsCycleModeTileService
@@ -84,6 +89,10 @@ fun QuickSettingsConfigScreen(
     val context = LocalContext.current
     val pixelPrefs = remember { PixelPrefsRepository.getInstance(context) }
     val config by pixelPrefs.config.collectAsState()
+    val access by HelperLauncher.access.collectAsState()
+    val helperReady by HeadTrackerLink.isReady.collectAsState(initial = false)
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     val tileCatalog = remember {
@@ -317,6 +326,56 @@ fun QuickSettingsConfigScreen(
                 title = stringResource(R.string.bt_page_title),
                 description = stringResource(R.string.bt_page_desc)
             ) {
+                val shizuku = access == HelperLauncher.Access.GRANTED
+                styledToggle(
+                    label = stringResource(R.string.bt_page_auto),
+                    description = stringResource(
+                        when {
+                            !config.helperAutoStart -> R.string.bt_page_auto_desc
+                            helperReady -> R.string.bt_page_auto_on
+                            shizuku -> R.string.bt_page_auto_starting
+                            config.ownAdb -> R.string.bt_page_auto_wifi
+                            else -> R.string.bt_page_auto_not_allowed
+                        }
+                    ),
+                    checked = config.helperAutoStart,
+                    onCheckedChange = { on ->
+                        when {
+                            !on -> HelperLauncher.turnOff(context)
+                            shizuku || config.ownAdb -> pixelPrefs.update { it.copy(helperAutoStart = true) }
+                            access == HelperLauncher.Access.NOT_ASKED -> HelperLauncher.ask { allowed ->
+                                if (allowed) pixelPrefs.update { it.copy(helperAutoStart = true) }
+                                else Toast.makeText(context, R.string.bt_page_auto_refused, Toast.LENGTH_LONG).show()
+                            }
+                            else -> Toast.makeText(context, R.string.bt_page_auto_not_allowed, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+
+                styledListItem(
+                    contentText = stringResource(R.string.bt_page_allow),
+                    supportingText = stringResource(
+                        when {
+                            asking -> R.string.bt_page_allow_asking
+                            config.ownAdb -> R.string.bt_page_allow_done
+                            else -> R.string.bt_page_allow_desc
+                        }
+                    ),
+                    orientation = StyledListItemOrientation.Vertical,
+                    onClick = {
+                        if (!asking) scope.launch {
+                            asking = true
+                            val text = when (OwnAdb.allow(context.applicationContext)) {
+                                OwnAdb.Answer.ALLOWED -> R.string.bt_page_allow_done
+                                OwnAdb.Answer.REFUSED -> R.string.bt_page_auto_refused
+                                OwnAdb.Answer.PORT_CLOSED -> if (config.ownAdb) R.string.bt_page_allow_done else R.string.bt_page_allow_closed
+                            }
+                            asking = false
+                            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+
                 styledListItem(
                     contentText = stringResource(R.string.bt_page_copy),
                     supportingText = stringResource(R.string.bt_page_copy_desc),

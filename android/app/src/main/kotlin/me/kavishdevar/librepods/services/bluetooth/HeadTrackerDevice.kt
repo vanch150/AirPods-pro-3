@@ -30,7 +30,12 @@ import kotlin.math.roundToInt
  * https://source.android.com/docs/core/interaction/sensors/head-tracker-hid-protocol
  */
 @SuppressLint("PrivateApi", "BlockedPrivateApi", "DiscouragedPrivateApi")
-internal class HeadTrackerDevice(private val shell: Context, private val app: String, private val restart: (apk: String) -> Unit) {
+internal class HeadTrackerDevice(
+    private val shell: Context,
+    private val app: String,
+    private val restart: (apk: String) -> Unit,
+    private val turnOff: () -> Unit
+) {
     private val apk = System.getenv("CLASSPATH")
     private var hid: Hid? = null
 
@@ -69,6 +74,7 @@ internal class HeadTrackerDevice(private val shell: Context, private val app: St
                     HeadTrackerLink.DETACH -> detach()
                     HeadTrackerLink.POSE -> hid?.report(FloatArray(6) { data.readFloat() }, data.readInt())
                     HeadTrackerLink.ASSISTANT -> pressAssistantKey()
+                    HeadTrackerLink.TURN_OFF -> turnOff()
                     else -> return super.onTransact(code, data, reply, flags)
                 }
                 return true

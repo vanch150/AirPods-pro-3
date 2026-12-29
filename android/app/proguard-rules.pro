@@ -38,3 +38,4 @@
 
 # Started by name from adb, see BluetoothPageInstaller
 -keep class me.kavishdevar.librepods.services.bluetooth.BluetoothPageInstaller { public static void main(java.lang.String[]); }
+-keep class me.kavishdevar.librepods.services.bluetooth.HelperStarter { <init>(); }
